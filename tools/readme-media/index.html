@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>pixi-marrow media</title>
+        <style>
+            html,
+            body {
+                margin: 0;
+                background: #111113;
+                overflow: hidden;
+            }
+            #frame,
+            [data-preview-canvas] {
+                width: 100vw;
+                height: 100vh;
+            }
+            /* the controls stay in the page, so a scene can press them, but out of the picture */
+            [data-preview-bar] {
+                position: absolute;
+                top: 0;
+                left: -10000px;
+                width: 640px;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="frame">
+            <div data-preview-canvas></div>
+            <div id="preview-media-panel" data-preview-bar></div>
+        </div>
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>
