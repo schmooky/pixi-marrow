@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'apps/*'
+  - 'tools/*'
 # Native postinstall scripts allowed to run.
 onlyBuiltDependencies:
   - esbuild

@@ -23,5 +23,6 @@
       "entry": ["src/layouts/Docs.astro", "scripts/*.mjs"],
       "project": ["src/**/*.{ts,astro,mdx}", "scripts/*.mjs"]
     }
-  }
+  },
+  "ignoreBinaries": ["ffmpeg"]
 }
