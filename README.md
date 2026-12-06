@@ -1,28 +1,116 @@
+<div align="center">
+
 # pixi-marrow
 
-[![npm version](https://img.shields.io/npm/v/pixi-marrow/next)](https://www.npmjs.com/package/pixi-marrow)
+**A fast Spine runtime for [PixiJS v8](https://pixijs.com/).**
+Spine 4.1, 4.2 and 4.3 in one package, on WebGL2, WebGPU and WebGL1. Its own pose core matches
+the official runtimes to the bit. Many skeletons share one draw call, and a skeleton at rest
+costs close to nothing.
+
+[![npm version](https://img.shields.io/npm/v/pixi-marrow?color=cb3837&logo=npm)](https://www.npmjs.com/package/pixi-marrow)
+[![npm downloads](https://img.shields.io/npm/dm/pixi-marrow?color=cb3837&logo=npm)](https://www.npmjs.com/package/pixi-marrow)
 [![CI](https://github.com/schmooky/pixi-marrow/actions/workflows/ci.yml/badge.svg)](https://github.com/schmooky/pixi-marrow/actions/workflows/ci.yml)
+[![Spine 4.1 to 4.3](https://img.shields.io/badge/Spine-4.1%20%7C%204.2%20%7C%204.3-f06529)](https://esotericsoftware.com/spine-versioning)
+[![PixiJS v8](https://img.shields.io/badge/PixiJS-v8-e91e63)](https://pixijs.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Licence: Spine Runtimes License](https://img.shields.io/badge/licence-Spine%20Runtimes%20License-blue)](LICENSE)
 
-pixi-marrow is a fast Spine runtime for PixiJS v8 (pixi.js <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later). It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU and WebGL1 with its own pose core and its own render path. It is an alternative to the official `@esotericsoftware/spine-pixi-v8` and to `pixi-spine`, and it does not ship `spine-core`.
+[Docs](https://pixi-marrow.schmooky.dev) |
+[Getting started](https://pixi-marrow.schmooky.dev/start/) |
+[Playground](https://pixi-marrow.schmooky.dev/playground/) |
+[Lab](https://pixi-marrow.schmooky.dev/lab/) |
+[Benchmarks](https://pixi-marrow.schmooky.dev/benchmarks/) |
+[API](https://pixi-marrow.schmooky.dev/api/) |
+[FAQ](https://pixi-marrow.schmooky.dev/faq/) |
+[llms.txt](https://pixi-marrow.schmooky.dev/llms.txt)
 
-- [Docs](https://pixi-marrow.schmooky.dev): the guide, How it works and the reference.
-- [Playground](https://pixi-marrow.schmooky.dev/playground/): drop your own Spine files on it.
-- [Lab](https://pixi-marrow.schmooky.dev/lab/): tests that measure pixi-marrow on the device that opens them.
+<img src=".github/media/hero.gif" alt="Five reels of the slot game Bzzz spin, land and show a line win. Every symbol is a Spine skeleton drawn by pixi-marrow" width="720">
+
+<sub>The reels of the slot game Bzzz. <a href="https://pixi-reels.schmooky.dev">pixi-reels</a> spins them, and pixi-marrow draws every symbol.</sub>
+
+</div>
+
+---
 
 <!-- facts:status -->
-Version 0.2, published as `pixi-marrow`. Before 1.0, a minor version can change an API. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
+Version 0.3, published as `pixi-marrow`. Before 1.0, a minor version can change an API. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
 <!-- /facts:status -->
+
+## Contents
+
+- [Why pixi-marrow](#why-pixi-marrow)
+- [Install](#install)
+- [AI agent skill](#ai-agent-skill)
+- [Quick start](#quick-start)
+- [Gallery](#gallery)
+- [Benchmarks](#benchmarks)
+- [The API on one screen](#the-api-on-one-screen)
+- [Recipes](#recipes)
+- [Many skeletons, few draw calls](#many-skeletons-few-draw-calls)
+- [Why is it slow](#why-is-it-slow)
+- [With pixi-reels](#with-pixi-reels)
+- [Coming from spine-pixi-v8](#coming-from-spine-pixi-v8)
+- [Entry points](#entry-points)
+- [What pixi-marrow does not do](#what-pixi-marrow-does-not-do)
+- [Contributors](#contributors)
+- [Work on it](#work-on-it)
+- [Licence](#licence)
+
+## Why pixi-marrow
+
+- **One runtime for three Spine versions.** Exports of Spine 4.1, 4.2 and 4.3 load from one package, also mixed in one scene. The loader reads the version of each file.
+- **Poses equal to the official cores, to the bit.** A parity suite checks every frame of the official example rigs against the `spine-core` of the file's own version.
+- **Fewer draw calls.** 200 instances of a small rig draw in one call. A slot that adds its color stays in the batch of the normal slots.
+- **Less CPU time in a frame.** 200 playing instances took 0.23 to 0.77 times the CPU time of `spine-pixi-v8` on one Apple M4.
+- **Rest costs close to nothing.** A skeleton whose animation ended runs no timeline, places no vertex and uploads nothing to the GPU.
+- **A small API.** `hero.play('run', { loop: true })`, `await track.finished`, and the names of your rig as a type from `pixi-marrow typegen`.
+- **It tells you why a frame is slow.** `perf.report()`, debug overlays and 25 performance rules with stable ids, as plain data for people and for agents.
+- **Each cost is opt-in.** Baking, GPU skinning, instancing, tight meshes, level of detail and the idle cache are off by default. The docs name the cost of each.
 
 ## Install
 
 ```bash
 npm install pixi-marrow pixi.js
+# or
+pnpm add pixi-marrow pixi.js
 ```
 
 It needs pixi.js <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. The package is ESM only, and it loads some of its code on demand, so a game needs a bundler.
 
-## Use
+The debug overlays draw with [pixi-silk](https://pixi-silk.schmooky.dev), an optional peer. Install it only where you import `pixi-marrow/debug`:
+
+```bash
+pnpm add -D pixi-silk
+```
+
+## AI agent skill
+
+[`packages/pixi-marrow/skills/pixi-marrow`](packages/pixi-marrow/skills/pixi-marrow/SKILL.md) is an agent skill. It teaches a coding agent to load, play and free skeletons, and maps 46 everyday asks to the API. It also shows the agent how to find why a scene with skeletons is slow, and how to move code from the official runtime. When pixi-marrow lacks something, the agent says so and offers to open an issue or a pull request here.
+
+| Reference | What the agent reads there |
+|---|---|
+| [`api.md`](packages/pixi-marrow/skills/pixi-marrow/references/api.md) | Play, queue, mix, tracks, events, skins, slots, bones, follow, attach, physics and destroy |
+| [`assets.md`](packages/pixi-marrow/skills/pixi-marrow/references/assets.md) | The ways to load, who owns an asset, Pixi Assets, AssetPack, outlines, `typegen` |
+| [`performance.md`](packages/pixi-marrow/skills/pixi-marrow/references/performance.md) | What ends a batch, render groups, presets and their costs, the diagnose hook, all 25 rules |
+| [`debug-and-errors.md`](packages/pixi-marrow/skills/pixi-marrow/references/debug-and-errors.md) | `MarrowError` codes, console warnings, `MarrowDebug` layers, tests in Node |
+| [`migrate.md`](packages/pixi-marrow/skills/pixi-marrow/references/migrate.md) | Every call of spine-pixi-v8 and pixi-spine, and what is not there |
+| [`reels.md`](packages/pixi-marrow/skills/pixi-marrow/references/reels.md) | Spine symbols in pixi-reels, and what a spin costs |
+| [`contributing-upstream.md`](packages/pixi-marrow/skills/pixi-marrow/references/contributing-upstream.md) | A bug report, a feature request or a pull request for this repo |
+
+The skill is plain Markdown in the open [Agent Skills](https://agentskills.io) format. Claude Code, Codex, Cursor, Gemini CLI, Copilot and other agents that read `SKILL.md` files can use it. Install it with the [skills](https://skills.sh) CLI, which finds your agents and puts the skill where each one looks:
+
+```bash
+npx skills add schmooky/pixi-marrow              # this project, pick your agents
+npx skills add schmooky/pixi-marrow -g           # every project on this machine
+npx skills add schmooky/pixi-marrow -a claude-code -y
+npx skills update                                # the latest version, later
+```
+
+The skill also ships inside the npm package, in the same version as the code. After `npm install pixi-marrow` it is in `node_modules/pixi-marrow/skills/`, next to `node_modules/pixi-marrow/AGENTS.md`, the guide for agents that use the package.
+
+Agents without skill support can read the docs as text. [llms.txt](https://pixi-marrow.schmooky.dev/llms.txt) lists the pages, and [llms-full.txt](https://pixi-marrow.schmooky.dev/llms-full.txt) holds all of them in one file. Each docs page also has a Markdown twin: `/guide/play.md` for `/guide/play/`.
+
+## Quick start
 
 ```ts
 import { Application } from 'pixi.js';
@@ -39,9 +127,106 @@ app.stage.addChild(hero);
 hero.play('run', { loop: true });
 ```
 
-pixi-marrow solves every constraint: IK, transform, path, physics and sliders. Clipping works.
+`MarrowSpine.load` loads the skeleton, the atlas and the page images. The skeleton then updates itself from the Pixi ticker. [Getting started](https://pixi-marrow.schmooky.dev/start/) goes further, and the [Playground](https://pixi-marrow.schmooky.dev/playground/) plays your own Spine files in the browser.
 
-## Wait for an animation
+## Gallery
+
+Each clip is a live preview of the docs site, recorded in Chrome. Open a page to change its controls and read the code that draws it.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://pixi-marrow.schmooky.dev/how/anatomy/"><img src=".github/media/anatomy.gif" alt="The outline of each region and the triangles of each mesh over the playing bee, then its bones" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/how/anatomy/">Anatomy of a skeleton</a></b><br>
+      <sub>The regions and meshes of the bee while it plays, then the bones that move them.</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://pixi-marrow.schmooky.dev/how/vertices/"><img src=".github/media/vertices.gif" alt="The triangles and weighted vertices of the head and a wing of the bee, next to their place on the atlas page" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/how/vertices/">Vertices and weights</a></b><br>
+      <sub>The triangles of one attachment, the bones a vertex follows, and its pixels on the atlas page.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://pixi-marrow.schmooky.dev/how/animation/"><img src=".github/media/timeline.gif" alt="A dope sheet of the win animation of the bee with a moving time line" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/how/animation/">Animation as a dope sheet</a></b><br>
+      <sub>Each key of an animation, colored by what it changes, while the bee plays it.</sub>
+    </td>
+    <td align="center">
+      <a href="https://pixi-marrow.schmooky.dev/how/pose/"><img src=".github/media/pose.gif" alt="One bone of the bee turns, and the bones below it turn with it" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/how/pose/">Local and world transforms</a></b><br>
+      <sub>One bone turns, and every bone below it follows.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://pixi-marrow.schmooky.dev/debug/"><img src=".github/media/debug.gif" alt="Bones, region boxes and mesh triangles over the bee, then the overdraw layer" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/debug/">Debug overlays</a></b><br>
+      <sub>Bones, regions, mesh triangles and overdraw from <code>pixi-marrow/debug</code>.</sub>
+    </td>
+    <td align="center">
+      <a href="https://pixi-marrow.schmooky.dev/bones-and-placeholders/"><img src=".github/media/placeholders.gif" alt="A gradient ring drawn with pixi-silk sits inside the bee and moves with it" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/bones-and-placeholders/">Bones and placeholders</a></b><br>
+      <sub>Any Pixi container inside the draw order of a skeleton, carried by a bone.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://pixi-marrow.schmooky.dev/how/fast/"><img src=".github/media/rest.gif" alt="A grid of 60 slot symbols at rest, a few of them play a win animation" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/how/fast/">Skeletons at rest</a></b><br>
+      <sub>60 symbols, five wins a second. A symbol at rest places no vertex and uploads nothing.</sub>
+    </td>
+    <td align="center">
+      <a href="https://pixi-marrow.schmooky.dev/guide/play/"><img src=".github/media/play.gif" alt="The bee mixes from idle into win, then into landing and back to idle" width="100%"></a><br>
+      <b><a href="https://pixi-marrow.schmooky.dev/guide/play/">Play and mix</a></b><br>
+      <sub>The runtime mixes from one animation into the next.</sub>
+    </td>
+  </tr>
+</table>
+
+The symbols are the rigs of the slot game Bzzz, in this repository with the leave of the owner of the game. They are not under the licence of the code. See [their notes](fixtures/bzzz/README.md).
+
+## Benchmarks
+
+200 instances of five official Spine example rigs, on one Apple M4 in Chrome 157, PixiJS 8.23.0, WebGL2. The run is from 15 November 2026.
+
+| | pixi-marrow | spine-pixi-v8 |
+|---|---|---|
+| CPU time of a frame, skeletons that play | 0.65 to 6.13 ms | 1.24 to 19.4 ms |
+| CPU time of a frame, skeletons at rest | 0.03 to 0.09 ms | 0.61 to 19.3 ms |
+| Upload of a frame, skeletons at rest | 0 KB | 206 to 3,385 KB |
+| Draw calls, 200 instances of coin-pro | 1 | 400 |
+| Draw calls, 200 instances of tank-pro | 401 | 485 to 491 |
+| Draw calls, 200 instances of a rig without a clip | 1 | 1 |
+
+The `update` call of pixi-marrow alone is slower on four of the five rigs, because pixi-marrow places its vertices there. The CPU time of the whole frame is the fair comparison. No phone ran this bench. [Benchmarks](https://pixi-marrow.schmooky.dev/benchmarks/) has the method and every row, also the rows where pixi-marrow is slower. [Compare runtimes](https://pixi-marrow.schmooky.dev/compare/spine-pixi-v8/) puts pixi-marrow, spine-pixi-v8 and pixi-spine side by side. The [Lab](https://pixi-marrow.schmooky.dev/lab/) measures pixi-marrow on the device that opens it.
+
+## The API on one screen
+
+```ts
+const hero = await MarrowSpine.load({ skeleton, atlas });  // load files and make a display object
+const track = hero.play('win', { track: 0, speed: 1.5 });  // play on a track, mix from what played
+hero.queue('idle', { loop: true, delay: 0.5 });            // play after what the track holds
+const end = await track.finished;                          // why it ended, such as 'complete'
+hero.on('event', (event, track) => {});                    // the events that the animation keys
+hero.setMix('idle', 'win', 0.3);                           // mix times, also hero.defaultMix
+hero.skins = ['skin-base', 'hair/pink'];                   // several skins active as one
+hero.slot('weapon').attachment = 'axe';                    // attachment, tint, alpha and dark tint
+hero.bone('head').rotation += 15;                          // read and write a bone
+hero.follow('gun', flash);                                 // a container that moves with a bone
+hero.attach('placeholder', symbol);                        // a container inside the draw order
+hero.physics = 'pose';                                     // the official physics modes
+hero.stop();                                               // end every track
+hero.setupPose();                                          // back to the setup pose
+console.table(await hero.perf.report());                   // what the runtime decided, and why
+hero.destroy();                                            // also unloads the asset with its last user
+```
+
+The [API reference](https://pixi-marrow.schmooky.dev/api/) lists every export. A `MarrowError` has a `code`, a `fix` and the valid names, so a typo in an animation name tells you the names the rig has.
+
+## Recipes
+
+### Wait for an animation
 
 ```ts
 const reason = await hero.play('win').finished;
@@ -51,27 +236,7 @@ if (reason === 'complete') hero.play('idle', { loop: true });
 
 `finished` resolves with the reason: `complete`, `interrupted`, `stopped` or `destroyed`. It never rejects.
 
-## Destroy and unload
-
-```ts
-hero.destroy();
-```
-
-`MarrowSpine.load` gives its hold on the asset to the display object. So `hero.destroy()` also unloads the skeleton and its page images when no other holder is left.
-
-```ts
-import { MarrowAsset, MarrowSpine } from 'pixi-marrow';
-
-const asset = await MarrowAsset.load({ skeleton: 'coin.skel', atlas: 'coin.atlas' });
-const coins = [new MarrowSpine(asset), new MarrowSpine(asset)];
-
-for (const coin of coins) coin.destroy();
-asset.destroy();
-```
-
-Each `MarrowAsset.load` that returns an asset is one owner. Call `asset.destroy()` one time for each load. The asset unloads its page images only when no owner and no display object is left. The runtime never unloads an image that the game loaded through Pixi `Assets` itself.
-
-## Pixi Assets and AssetPack
+### Pixi Assets and AssetPack
 
 ```ts
 import { Assets } from 'pixi.js';
@@ -83,94 +248,68 @@ await Assets.load(['hero.skel', 'hero.atlas']);
 const hero = MarrowSpine.from({ skeleton: 'hero.skel', atlas: 'hero.atlas' });
 ```
 
-`registerMarrowAssets` teaches Pixi `Assets` to load `.skel` files, Spine `.json` files and `.atlas` files. Call it once, before the first load. Then aliases, manifests and bundles load them too, as AssetPack writes them. `MarrowSpine.from` takes the aliases and returns at once.
+`registerMarrowAssets` teaches Pixi `Assets` to load `.skel`, Spine `.json` and `.atlas` files. Call it once, before the first load. Aliases, manifests and bundles then load them too, as AssetPack writes them. An atlas named like `hero@0.5x.webp.atlas` counts as resolution 0.5 in WebP. Do not register another Spine runtime in the same game: both claim the same file extensions.
 
-An atlas named like `hero@0.5x.webp.atlas` counts as resolution 0.5 in WebP, so `texturePreference` picks among its variants. The `data` of an atlas takes `images` and `imageMetadata`, as in the official runtime.
+### Typed names
 
-Pixi `Assets` owns an asset that it loaded. Unload the atlas or the skeleton from `Assets` to let the asset go. An asset with a display object on the stage keeps its pages until that object is destroyed. Do not register another Spine runtime in the same game: both claim the same file extensions.
-
-## Tracks and physics
-
-```ts
-hero.play('aim', { track: 1, additive: true, alpha: 0.5 });
-hero.play('walk', { start: 0.2, end: 1.1, entry: { mixDrawOrderThreshold: 0.5 } });
-
-hero.physics = 'pose';
-hero.resetPhysics();
-hero.physicsTranslate(dx, dy);
+```bash
+npx pixi-marrow typegen hero.skel --out hero.names.ts
 ```
 
-`entry` and `track.configure` take any field of the official `TrackEntry` by its official name, which depends on the Spine version. A 4.1 skeleton takes `attachmentThreshold` and `drawOrderThreshold`, and 4.2 and 4.3 take `mixAttachmentThreshold` and `mixDrawOrderThreshold`. A name the version lacks throws a `MarrowError` that lists the names it has.
-
-`physics` is the official mode: `update`, `pose`, `reset` or `none`. Physics does not follow the Pixi position by itself: tell it with `physicsTranslate` and `physicsRotate`.
-
-## The ticker
-
 ```ts
-const hero = await MarrowSpine.load({ skeleton: 'hero.skel', atlas: 'hero.atlas', ticker: app.ticker });
+import type { HeroNames } from './hero.names';
+
+const hero = await MarrowSpine.load<HeroNames>({ skeleton: 'hero.skel', atlas: 'hero.atlas' });
+
+hero.play('rnu'); // does not compile: the rig has no animation of that name
 ```
 
-A display object updates itself from `Ticker.shared` unless `ticker` names another one. Pass `app.ticker` so that its `speed`, `maxFPS` and `stop()` reach the skeleton. With `autoUpdate: false` the game calls `hero.update(seconds)` itself.
-
-## Bones and placeholders
+### Bones and placeholders
 
 ```ts
 const head = hero.bone('head');
-console.log(head.worldX, head.worldY);
+
 head.rotation += 15;
-
-hero.addChild(flash);
 hero.follow('gun', flash);
-
 hero.attach('placeholder', symbol);
 ```
 
-`bone` gives a handle: the pose next to the parent bone to read and write, and the place in the skeleton to read. `follow` moves a container with a bone. `attach` draws a container at the place of a slot in the draw order, between the parts of the skeleton. It also moves the container with the bone of the slot. Each attached slot costs one more draw call, plus the draw calls of the container.
+`bone` gives a handle to the pose of a bone. `follow` moves a container with a bone. `attach` draws a container at the place of a slot in the draw order, between the parts of the skeleton. Each attached slot costs one more draw call, plus the draw calls of the container.
 
-## Skins and slots
+### Skins and slots
 
 ```ts
 hero.skins = ['skin-base', 'hair/pink', 'clothes/hoodie-orange'];
 
 const weapon = hero.slot('weapon');
+
 weapon.attachment = 'axe';
 weapon.tint = 0xff8080;
-weapon.alpha = 0.5;
-
-const tip = hero.bone('sword').localToWorld({ x: 120, y: 0 });
-
-hero.stop();
-hero.setupPose();
 ```
 
-`skins` makes a list of skins active as one, as `Skin.addSkin` does in the official runtime. Where two skins store an attachment under one slot and name, the later one wins. The instances of an asset share the combined skin of a list.
+`skins` makes a list of skins active as one. Where two skins hold an attachment under one slot and name, the later one wins. A write of other skins also puts the slots into their setup pose, which the official `setSkin` does not do.
 
-`slot` gives a handle to the attachment, the tint, the alpha and the dark tint of one slot. A write stays until an animation keys the slot or the slot returns to its setup pose.
-
-A write of other skins also puts the slots into their setup pose. The official `setSkin` leaves the slots as they are, and a game resets them with a call of its own. A write of the skins that are active changes nothing.
-
-`localToWorld` and `worldToLocal` take points between a bone and the skeleton. `setupPose` takes `'bones'` or `'slots'` for one half.
-
-## Many skeletons
-
-Skeletons of up to <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices share draw calls: 200 instances of a small rig draw in one call. It needs no option. A Pixi object between two skeletons in draw order ends a batch. So keep skeletons next to each other in the display list where you can.
-
-A batch samples up to <!-- fact:batch.pages -->16<!-- /fact --> atlas pages, and fewer on a device that samples fewer textures. Skeletons that need more pages together take one more draw call. A skeleton with a dark tint that follows skeletons without one starts a new batch.
+### Tracks, physics and the ticker
 
 ```ts
-const boss = await MarrowSpine.load({ skeleton: 'boss.skel', atlas: 'boss.atlas', renderMode: 'mesh' });
-console.log(boss.stats.renderMode);
+hero.play('aim', { track: 1, additive: true, alpha: 0.5 });
+hero.physics = 'pose';
+hero.physicsTranslate(dx, dy);
+
+const boss = await MarrowSpine.load({ skeleton: 'boss.skel', atlas: 'boss.atlas', ticker: app.ticker });
 ```
 
-`renderMode` is `auto` by default. `mesh` draws a skeleton with meshes of its own, which is worth it for large rigs. One draw of the mesh mode samples up to <!-- fact:mesh.pages -->8<!-- /fact --> pages. In both modes the CPU places the vertices. Only `skinning: 'gpu'` moves that work to the vertex shader, in the mesh mode.
+`entry` and `track.configure` take any field of the official `TrackEntry` by its official name. Physics does not follow the Pixi position by itself: tell it with `physicsTranslate` and `physicsRotate`. Pass `app.ticker`, so that its `speed`, `maxFPS` and `stop()` reach the skeleton.
 
-`batched` forces the batch. When the device cannot sample the pages of the skeleton in one batch, the skeleton draws with meshes.
+### Destroy and unload
 
-## Skeletons at rest
+`MarrowSpine.load` gives its hold on the asset to the display object. So `hero.destroy()` also unloads the skeleton and its page images when no other holder is left. Each `MarrowAsset.load` is one owner, and `asset.destroy()` ends it. The runtime never unloads an image that the game loaded through Pixi `Assets` itself. [Assets](https://pixi-marrow.schmooky.dev/guide/assets/) explains who owns what.
 
-A skeleton whose animation ended, or that never played one, costs close to nothing. The runtime runs no timeline and places no vertex for it. It wakes with the next `play`. Physics is the exception: a skeleton with physics constraints simulates until a step changes nothing in its physics.
+## Many skeletons, few draw calls
 
-One case costs more, in the batched mode. When a display object above the skeleton moves, the runtime places every vertex of the skeleton again and uploads it. When the alpha or the tint above it changes, the runtime writes its colors again. A reel that spins and a layer that fades do that to each symbol.
+Skeletons of up to <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices share draw calls: 200 instances of a small rig draw in one call. It needs no option. A Pixi object between two skeletons in draw order ends a batch, so keep skeletons next to each other in the display list.
+
+A batch samples up to <!-- fact:batch.pages -->16<!-- /fact --> atlas pages, and fewer on a device that samples fewer textures. A slot that adds stays in the batch of the normal slots. A slot that multiplies or screens ends a batch.
 
 ```ts
 import { Container } from 'pixi.js';
@@ -181,98 +320,75 @@ reel.addChild(hero);
 reel.y += 12;
 ```
 
-A parent with `isRenderGroup: true` moves and fades on the GPU, so the skeleton below it rests. `hero.stats.frameBytes` is 0 after a frame in which the skeleton uploaded nothing. [Performance caveats](https://pixi-marrow.schmooky.dev/performance/caveats/) shows each cause, and [rule MARROW001](https://pixi-marrow.schmooky.dev/performance/rules/#marrow001) is this one.
-
-## Trade exactness for speed
+A parent that moves or fades makes the runtime place and upload the vertices of every batched skeleton below it again. A parent with `isRenderGroup: true` moves and fades on the GPU, so the skeletons below it rest. [Rule MARROW001](https://pixi-marrow.schmooky.dev/performance/rules/#marrow001) is this case.
 
 ```ts
 const coin = await MarrowSpine.load({ skeleton: 'coin.skel', atlas: 'coin.atlas', perf: 'balanced' });
 const fan = await MarrowSpine.load({ skeleton: 'fan.skel', atlas: 'fan.atlas', perf: 'fast', updateRate: 24 });
 ```
 
-`perf` is `exact` by default, which changes nothing. The presets set when a skeleton updates, and nothing else. `balanced` updates a skeleton off the screen <!-- fact:offscreen.throttleRate -->4<!-- /fact --> times a second. `fast` does not pose or draw a skeleton off the screen, and poses batched skeletons <!-- fact:presets.fast.updateRate -->30<!-- /fact --> times a second. Under `fast` the tracks, the events and `finished` of a skeleton off the screen go on. `offscreen` and `updateRate` are options of their own too.
-
-Everything that costs memory, vertices or draw calls is in no preset, because what it costs depends on the device and the scene. Set it by name where it is worth its cost:
-
-- `bake: 'auto'` bakes an animation in idle time the first time it plays alone on track 0. Until the clip is ready, the animation plays live. It does not bake an animation with another one queued after it. A clip keeps 23 KB to 0.9 MB per animation and skin. Clips that a game bakes while it plays hold at most 4 MB per skeleton.
-- `tightMesh: 'on'` draws regions as tight polygons, see below. It adds vertices, and a phone whose CPU is the limit pays for them.
-- `idleCache: 'auto'` draws a skeleton at rest as one image. Each image is a texture of its own, so many of them take memory and split batches. On a low-end phone small resting symbols drew slower with it.
-- `lod: 'auto'` skips physics and deform for a skeleton drawn smaller than <!-- fact:lod.below -->96<!-- /fact --> pixels. Its meshes then show their setup shape.
-- `instancing: 'auto'` with `skinning: 'gpu'` draws instances of one rig that follow each other in the display list in one instanced call. It is worth it for many instances of one rig, and not for a grid of different symbols. The batched mode draws such a grid in fewer calls.
-
-`bakeAnimations` of `pixi-marrow/bake` bakes at build time. The first two rows of `perf.report()` say which settings are in effect and how often the skeleton updates.
+`perf` is `exact` by default. The presets `balanced` and `fast` set when a skeleton off the screen updates, and nothing else. What costs memory, vertices or draw calls is in no preset: `bake`, `tightMesh`, `idleCache`, `lod`, `instancing` and `skinning: 'gpu'`. Set each by name where it is worth its cost. [Performance](https://pixi-marrow.schmooky.dev/performance/) says what each one costs, and on which devices.
 
 ## Why is it slow
 
 ```ts
 console.table(await hero.perf.report());
-console.log(await hero.perf.memory());
 console.log(hero.stats.transformReplaces, hero.stats.tintRewrites, hero.stats.frameBytes);
 ```
 
-The report lists what the runtime decided for this instance and why: draw calls, blend ranges, tight meshes, covered slots, clipping, physics and more. `stats` counts what the view did. `transformReplaces` and `tintRewrites` grow while a display object above a batched skeleton moves or fades. For timings, `createProbe(hero)` from `pixi-marrow/perf` measures the pose, geometry and event work of every update.
+The report lists what the runtime decided for this instance and why: draw calls, blend ranges, tight meshes, covered slots, clipping, physics and more. `stats` counts what the view did. `createProbe(hero)` from `pixi-marrow/perf` times the pose, geometry and event work of every update.
 
-## Less overdraw
-
-With the outlines of its atlas, a skeleton draws no region without a visible pixel. It also skips a slot behind the opaque part of a later slot. The picture stays the same, bit for bit. Outlines are off by default.
-
-```bash
-npx pixi-marrow outlines hero.atlas
-```
-
-The command writes the outlines to `hero.outlines.json` at build time. `--out <file>` names another file. The tool reads PNG pages. For an atlas with WebP or AVIF pages, `--pages <dir>` names the folder with the PNG sources of the pages. The command line tool needs Node <!-- fact:floor.node -->24.0<!-- /fact --> or later.
+For a whole scene, `pixi-marrow/diagnose` reads every skeleton of a Pixi tree as plain data. It names each cause of cost with a rule id and a docs address:
 
 ```ts
-const hero = await MarrowSpine.load({
-    skeleton: 'hero.skel',
-    atlas: 'hero.atlas',
-    outlines: 'hero.outlines.json',
-    tightMesh: 'on',
-});
+import { installDevtools } from 'pixi-marrow/diagnose';
+
+installDevtools({ root: app.stage, renderer: app.renderer });
+// in the console: const watching = __PIXI_MARROW__.watch(), then watching.report() after two seconds
 ```
 
-Pass the URL of that file as `outlines` in the load options. Then the runtime reads no page image at load time. `MarrowSpine.from` and `MarrowAsset.get` take `outlines` too: `'auto'`, `'off'`, the parsed file, or the alias or URL that Pixi `Assets` loaded the file under.
+The [performance rules](https://pixi-marrow.schmooky.dev/performance/rules/) have one anchor for each rule id, such as `#marrow001`, and `pixi-marrow/perf-rules.json` holds them as data. Without code in the page, `npx pixi-marrow diagnose tree.json` reads a saved tree.
 
-`tightMesh: 'on'` also draws every region as the polygon around its visible pixels. On five rigs of the bench, that shades 2.6 to 12.9 percent less triangle area. A scene bound by fill rendered 3 to 12 percent faster on one desktop GPU. The picture is the same to the eye and not to the bit: some pixels move by 1 of 255 levels.
-
-`outlines: 'auto'` reads the page images in idle time after the load instead. Assets that draw from one page image share one scan of it. The scans read one page at a time, a premultiplied page through one WebGL context, and outline its regions in slices of 4 ms. A read takes 4 bytes for each pixel of the page, on top of the canvas that holds the page. For a moment, a page of 2048 by 2048 takes 32 MB. A phone with little memory can fail on that.
-
-These cuts are off while the renderer has `antialias: true` or `roundPixels`, and for a page texture with mipmaps. [Performance caveats](https://pixi-marrow.schmooky.dev/performance/caveats/) lists every such case.
-
-## Debug overlays
+### Debug overlays
 
 ```ts
 import { MarrowDebug } from 'pixi-marrow/debug';
 
 const debug = new MarrowDebug(hero, { layers: { meshTriangles: true, overdraw: true } });
-debug.layers.bones = false;
 ```
 
-`MarrowDebug` draws over a skeleton: bones, region and mesh shapes, bounding boxes, clipping, paths, point attachments, event names and overdraw. The shapes are the ones the official runtime computes, to the bit. The `overdraw` layer fills every triangle that the skeleton draws with an additive color. So the bright parts are where the GPU paints a pixel many times. The overlays draw with [pixi-silk](https://pixi-silk.schmooky.dev), an optional peer: `npm install pixi-silk` to use them.
+`MarrowDebug` draws bones, region and mesh shapes, bounding boxes, clipping, paths, points, event names and overdraw over a skeleton. The `overdraw` layer adds a color for every triangle, so the bright parts are where the GPU paints a pixel many times.
 
-## For AI agents
-
-- [llms.txt](https://pixi-marrow.schmooky.dev/llms.txt) lists the pages of the docs, and [llms-full.txt](https://pixi-marrow.schmooky.dev/llms-full.txt) holds all of them in one file.
-- Each docs page has a Markdown twin: `/guide/play.md` for `/guide/play/`.
-- The entry `pixi-marrow/diagnose` reads a running scene. `inspect(hero)` returns the state of one skeleton as plain data, and `diagnose(root)` lists the performance rules that a Pixi tree breaks.
-- [Performance rules](https://pixi-marrow.schmooky.dev/performance/rules/) has one anchor for each rule id, such as `#marrow001`.
-- A `MarrowError` has a `code`, a `fix` and the valid names, and `hero.info` describes a skeleton as plain data.
-
-## Docs site
+### Less overdraw
 
 ```bash
-pnpm site:dev
+npx pixi-marrow outlines hero.atlas
 ```
 
-The site in `apps/site` holds the guide, How it works with its diagrams and live previews, a lab and a playground. It is at [pixi-marrow.schmooky.dev](https://pixi-marrow.schmooky.dev). The previews show the symbols of the slot game Bzzz, whose rigs are in `fixtures/bzzz`.
+The command writes the outlines of the atlas regions to `hero.outlines.json` at build time. Pass that file as `outlines` in the load options. A skeleton then draws no region without a visible pixel, and skips a slot behind the opaque part of a later slot. The picture stays the same, bit for bit. The command line tool needs Node <!-- fact:floor.node -->24.0<!-- /fact --> or later.
 
-## Goals
+## With pixi-reels
 
-- One runtime for 4.1, 4.2 and 4.3 files, mixed in one scene.
-- Less overdraw, fewer batch breaks, and one premultiplied pipeline with additive slots in the same batch.
-- A pose core built for speed and low memory. Typed arrays, no allocation in an update that reports no event, no work that cannot change the picture. `packages/pixi-marrow/tests/pose/heap.test.ts` measures the heap of playing engines.
-- A small API that people and AI agents can use from one page of docs.
-- Every frame checked against the official `spine-core` of the file's own version.
+[pixi-reels](https://pixi-reels.schmooky.dev) draws its Spine symbols with pixi-marrow, on its `pixi-reels/spine` subpath. The reels at the top of this page are the [reels example](https://pixi-marrow.schmooky.dev/reels/) of the docs. A symbol plays `blur_in` while its reel spins, `landing` when it stops and `win` on a line win.
+
+pixi-reels places each symbol of a spinning reel again in every frame. In the batched mode, each skeleton on a spinning reel then places and uploads its vertices in every frame, also at rest. A render group on the reel container does not change that, because the symbols move inside it. `StaticSpinSymbol` of pixi-reels shows a snapshot of a symbol while its reel spins, and the skeleton waits. The [agent skill](packages/pixi-marrow/skills/pixi-marrow/references/reels.md) has the setup.
+
+## Coming from spine-pixi-v8
+
+pixi-marrow is not a drop-in replacement for `@esotericsoftware/spine-pixi-v8`. The Spine files stay as they are. The import, the load and the calls on `spine.state` and `spine.skeleton` change.
+
+| spine-pixi-v8 | pixi-marrow |
+|---|---|
+| `Spine.from({ skeleton, atlas })` | `registerMarrowAssets()` once, then `MarrowSpine.from({ skeleton, atlas })` |
+| `state.setAnimation(0, 'idle', true)` | `hero.play('idle', { loop: true })` |
+| `state.addAnimation(0, 'win', false, 0)` | `hero.queue('win')` |
+| `state.addListener({ complete })` | `hero.on('complete', (track) => {})` or `await track.finished` |
+| `skeleton.setSkinByName('gold')` | `hero.skin = 'gold'` |
+| `skeleton.findBone('head')` | `hero.bone('head')` |
+| `spine.addSlotObject(slot, container)` | `hero.attach(slot, container)` |
+| `entry.timeScale = 1.5` | `hero.play('win', { speed: 1.5 })` |
+
+[Migrate](https://pixi-marrow.schmooky.dev/migrate/) maps every call, from spine-pixi-v8 and from pixi-spine, and lists what is not there.
 
 ## Entry points
 
@@ -289,6 +405,35 @@ The site in `apps/site` holds the guide, How it works with its diagrams and live
 | `pixi-marrow/perf` | `createProbe`: times the pose, geometry and event work of every update of one `MarrowSpine` and counts what the renderer did. For benchmarks and profiling. |
 <!-- /facts:entry-points -->
 
+Peer dependencies:
+
+- `pixi.js` ^8.23.0
+- `pixi-silk` ^1.0.1 (optional, only for `pixi-marrow/debug`)
+
+## What pixi-marrow does not do
+
+pixi-marrow plays and draws Spine skeletons. These stay with the official runtime, or with your game:
+
+- `spine.skeleton`, `spine.state` and the other `spine-core` objects. The API is its own.
+- Skins that the game builds from single attachments. `skins` combines whole skins of the file.
+- Constraints that the game reads or changes at run time, and hit tests against bounding boxes.
+- The Canvas renderer. On WebGL1, `skinning: 'gpu'` and instancing draw no skeleton.
+- Spine 4.0 and earlier. Export such a project again from a newer Spine editor.
+- A single-file build. The package is ES modules that load on demand.
+
+[Migrate](https://pixi-marrow.schmooky.dev/migrate/#what-is-not-there) has the full list.
+
+## Contributors
+
+Thanks to everyone who has written code, docs and fixes for pixi-marrow.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="120"><a href="https://github.com/schmooky"><img src="https://avatars.githubusercontent.com/u/39442692?v=4" width="72" alt="schmooky"><br><sub><b>schmooky</b></sub></a><br><sub>code, design, docs, maintenance</sub></td>
+    <td align="center" valign="top" width="120"><a href="https://github.com/igaming-bulochka"><img src="https://avatars.githubusercontent.com/u/279965791?v=4" width="72" alt="igaming-bulochka"><br><sub><b>igaming-bulochka</b></sub></a><br><sub>code, docs</sub></td>
+  </tr>
+</table>
+
 ## Work on it
 
 Node <!-- fact:floor.node -->24.0<!-- /fact --> or later and pnpm 10. CI runs Node 24.
@@ -297,14 +442,13 @@ Node <!-- fact:floor.node -->24.0<!-- /fact --> or later and pnpm 10. CI runs No
 pnpm install
 pnpm check        # every gate CI runs
 pnpm test         # unit tests and the parity suite
+pnpm site:dev     # the docs site, with its live previews
 pnpm parity:ref   # one line per fixture: the poses the official cores give
 ```
 
-The parity suite runs on the official Spine example exports. `pnpm fixtures` downloads them into `fixtures/.cache`. The repo does not hold them.
+The parity suite runs on the official Spine example exports. `pnpm fixtures` downloads them into `fixtures/.cache`, and the repo does not hold them. Your own rigs go into `fixtures/local/`: a `.json` or `.skel` file with its `.atlas` next to it. The suite includes them.
 
-Your own rigs go into `fixtures/local/`: a `.json` or `.skel` file with its `.atlas` next to it. The suite includes them. The repo does not hold that folder either.
-
-[AGENTS.md](AGENTS.md) explains the layout and the rules. The design and its history are in [docs/DESIGN.md](docs/DESIGN.md).
+[AGENTS.md](AGENTS.md) explains the layout and the rules for people and agents who work on the repo. The design and its history are in [docs/DESIGN.md](docs/DESIGN.md). The clips in this README come from the live previews of the docs, recorded by [tools/readme-media](tools/readme-media/README.md).
 
 ## Licence
 
