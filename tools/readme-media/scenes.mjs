@@ -15,12 +15,12 @@
  *   before?: string[],
  *   settle?: number,
  *   actions?: (Press | Pointer)[],
- *   gif?: { width?: number, fps?: number, colors?: number },
+ *   clip?: { width?: number, fps?: number, quality?: number },
  * }} Scene
  *   `frame` is the CSS size of the page, in the shape of the preview. It records at twice that.
  *   `before` names controls to press before the recording, and `settle` is how many ms to wait
- *   after them. `gif` overrides the GIF width, frame rate and palette for a clip that changes many
- *   pixels.
+ *   after them. `clip` overrides the width (default the frame width), frame rate (30) and WebP
+ *   quality (90, of 100) of the README clip, for a clip that changes many pixels.
  */
 
 /** @type {Scene[]} */
@@ -32,7 +32,7 @@ export const SCENES = [
         frame: [760, 480],
         duration: 7000,
         settle: 600,
-        gif: { width: 600, fps: 15, colors: 128 },
+        clip: { fps: 24 },
     },
     {
         name: 'play',
