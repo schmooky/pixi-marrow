@@ -24,7 +24,7 @@ costs close to nothing.
 [FAQ](https://pixi-marrow.schmooky.dev/faq/) |
 [llms.txt](https://pixi-marrow.schmooky.dev/llms.txt)
 
-<img src=".github/media/hero.gif" alt="Five reels of the slot game Bzzz spin, land and show a line win. Every symbol is a Spine skeleton drawn by pixi-marrow" width="720">
+<img src=".github/media/hero.webp" alt="Five reels of the slot game Bzzz spin, land and show a line win. Every symbol is a Spine skeleton drawn by pixi-marrow" width="720">
 
 <sub>The reels of the slot game Bzzz. <a href="https://pixi-reels.schmooky.dev">pixi-reels</a> spins them, and pixi-marrow draws every symbol.</sub>
 
@@ -136,48 +136,48 @@ Each clip is a live preview of the docs site, recorded in Chrome. Open a page to
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="https://pixi-marrow.schmooky.dev/how/anatomy/"><img src=".github/media/anatomy.gif" alt="The outline of each region and the triangles of each mesh over the playing bee, then its bones" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/how/anatomy/"><img src=".github/media/anatomy.webp" alt="The outline of each region and the triangles of each mesh over the playing bee, then its bones" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/how/anatomy/">Anatomy of a skeleton</a></b><br>
       <sub>The regions and meshes of the bee while it plays, then the bones that move them.</sub>
     </td>
     <td width="50%" align="center">
-      <a href="https://pixi-marrow.schmooky.dev/how/vertices/"><img src=".github/media/vertices.gif" alt="The triangles and weighted vertices of the head and a wing of the bee, next to their place on the atlas page" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/how/vertices/"><img src=".github/media/vertices.webp" alt="The triangles and weighted vertices of the head and a wing of the bee, next to their place on the atlas page" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/how/vertices/">Vertices and weights</a></b><br>
       <sub>The triangles of one attachment, the bones a vertex follows, and its pixels on the atlas page.</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <a href="https://pixi-marrow.schmooky.dev/how/animation/"><img src=".github/media/timeline.gif" alt="A dope sheet of the win animation of the bee with a moving time line" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/how/animation/"><img src=".github/media/timeline.webp" alt="A dope sheet of the win animation of the bee with a moving time line" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/how/animation/">Animation as a dope sheet</a></b><br>
       <sub>Each key of an animation, colored by what it changes, while the bee plays it.</sub>
     </td>
     <td align="center">
-      <a href="https://pixi-marrow.schmooky.dev/how/pose/"><img src=".github/media/pose.gif" alt="One bone of the bee turns, and the bones below it turn with it" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/how/pose/"><img src=".github/media/pose.webp" alt="One bone of the bee turns, and the bones below it turn with it" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/how/pose/">Local and world transforms</a></b><br>
       <sub>One bone turns, and every bone below it follows.</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <a href="https://pixi-marrow.schmooky.dev/debug/"><img src=".github/media/debug.gif" alt="Bones, region boxes and mesh triangles over the bee, then the overdraw layer" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/debug/"><img src=".github/media/debug.webp" alt="Bones, region boxes and mesh triangles over the bee, then the overdraw layer" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/debug/">Debug overlays</a></b><br>
       <sub>Bones, regions, mesh triangles and overdraw from <code>pixi-marrow/debug</code>.</sub>
     </td>
     <td align="center">
-      <a href="https://pixi-marrow.schmooky.dev/bones-and-placeholders/"><img src=".github/media/placeholders.gif" alt="A gradient ring drawn with pixi-silk sits inside the bee and moves with it" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/bones-and-placeholders/"><img src=".github/media/placeholders.webp" alt="A gradient ring drawn with pixi-silk sits inside the bee and moves with it" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/bones-and-placeholders/">Bones and placeholders</a></b><br>
       <sub>Any Pixi container inside the draw order of a skeleton, carried by a bone.</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <a href="https://pixi-marrow.schmooky.dev/how/fast/"><img src=".github/media/rest.gif" alt="A grid of 60 slot symbols at rest, a few of them play a win animation" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/how/fast/"><img src=".github/media/rest.webp" alt="A grid of 60 slot symbols at rest, a few of them play a win animation" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/how/fast/">Skeletons at rest</a></b><br>
       <sub>60 symbols, five wins a second. A symbol at rest places no vertex and uploads nothing.</sub>
     </td>
     <td align="center">
-      <a href="https://pixi-marrow.schmooky.dev/guide/play/"><img src=".github/media/play.gif" alt="The bee mixes from idle into win, then into landing and back to idle" width="100%"></a><br>
+      <a href="https://pixi-marrow.schmooky.dev/guide/play/"><img src=".github/media/play.webp" alt="The bee mixes from idle into win, then into landing and back to idle" width="100%"></a><br>
       <b><a href="https://pixi-marrow.schmooky.dev/guide/play/">Play and mix</a></b><br>
       <sub>The runtime mixes from one animation into the next.</sub>
     </td>
