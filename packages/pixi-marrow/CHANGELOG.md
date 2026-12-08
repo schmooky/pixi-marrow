@@ -1,5 +1,27 @@
 # pixi-marrow
 
+## 0.4.0
+
+### Minor Changes
+
+- [#58](https://github.com/schmooky/pixi-marrow/pull/58) [`67cba45`](https://github.com/schmooky/pixi-marrow/commit/67cba45a032fdd236ab20fd60b3c293d498fbf7e) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - Skeletons draw on the Canvas renderer of Pixi, in a mode of their own. Before, a Canvas renderer drew no skeleton and the console warned once.
+  
+  - The renderer decides. A view that a Canvas renderer is about to draw changes to the canvas mode, and `stats.renderMode` is then `'canvas'`. The option `renderMode` keeps its values and does not apply there. The code of the mode loads on demand, so a game on WebGL or WebGPU never loads it.
+  - A region is one image. A mesh that no bone bends is one image. A mesh that bends is one image for each triangle, each 0.5 pixels larger so that no seam shows.
+  - Alpha, the blend modes additive, multiply and screen, clipping attachments and containers of `attach` draw there. A tint and a dark color (tint black) draw from tinted copies of the regions. A page with premultiplied alpha gets one copy with straight alpha.
+  - Skeletons share no draw call there. The cuts of overdraw, the idle cache, `skinning: 'gpu'` and instancing are off, and the perf report says why.
+  - The new rule MARROW027 names a skeleton that draws more than 256 images in a frame on the Canvas renderer.
+  - The warning `this renderer draws no skeleton` is gone. A new warning says once that an atlas page of another origin without CORS shows no dark color on the Canvas renderer.
+  - `pnpm check:render` ends with a pixel check of the Canvas renderer against WebGL, and `pnpm bench:canvas` measures both.
+  
+  The type of `stats.renderMode` has the new value `'canvas'`. Code that switches over its values needs a branch for it.
+
+### Patch Changes
+
+- [#55](https://github.com/schmooky/pixi-marrow/pull/55) [`5a8efe6`](https://github.com/schmooky/pixi-marrow/commit/5a8efe6d74b0a0d7af0f11a2be2beefa84165d95) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The README on npm has clips of the live previews, a table of benchmarks and a map of calls from `spine-pixi-v8`. The skill in `skills/pixi-marrow` covers more of the API, with references that an agent reads on demand.
+
+- [#57](https://github.com/schmooky/pixi-marrow/pull/57) [`857bcf5`](https://github.com/schmooky/pixi-marrow/commit/857bcf52963f7927b8b938cada4b48edb5019c10) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The clips in the README are animated WebP in place of GIF. They keep every colour and lose the dither of a 256-colour palette.
+
 ## 0.3.1
 
 ### Patch Changes
