@@ -63,9 +63,26 @@ export interface LabTest extends LabInfo {
 /** Types a test module. */
 export const defineTest = (test: LabTest): LabTest => test;
 
+/** The renderers of Pixi that a run can draw with. */
+export type LabRenderer = 'webgpu' | 'webgl2' | 'webgl1' | 'canvas';
+
+/** What the lab and its results call each renderer. */
+export const RENDERER_NAMES: Record<LabRenderer, string> = {
+    webgpu: 'WebGPU',
+    webgl2: 'WebGL2',
+    webgl1: 'WebGL1',
+    canvas: 'Canvas',
+};
+
 /** The settings of a run, from the address of the page. */
 export interface RunSettings {
-    renderer: 'webgl' | 'webgpu';
+    /** The renderer the run asks Pixi for. Without `?renderer=` it is WebGL2. */
+    renderer: LabRenderer;
+    /**
+     * True when the address names the renderer. The run then draws with that renderer or does
+     * not start. Without it, Pixi falls back to what the browser has, and the result says so.
+     */
+    exact: boolean;
     /** Seconds the scene plays for its result, or null for the time of the test. */
     seconds: number | null;
     /** The number of skeletons, or null for the default of the test. */
@@ -79,15 +96,34 @@ function wholeNumber(query: URLSearchParams, name: string, low: number, high: nu
     return query.has(name) && Number.isInteger(value) && value >= low && value <= high ? value : null;
 }
 
+const isRenderer = (name: string): name is LabRenderer => Object.hasOwn(RENDERER_NAMES, name);
+
+/** The renderer the address names. `webgl` is the name that WebGL2 had before the lab knew four. */
+function askedRenderer(query: URLSearchParams): LabRenderer | null {
+    const asked = query.get('renderer');
+
+    if (asked === null) return null;
+    const name = asked === 'webgl' ? 'webgl2' : asked.toLowerCase();
+
+    if (isRenderer(name)) return name;
+    throw new Error(
+        `The address asks for the renderer "${asked}". The lab knows ${Object.keys(RENDERER_NAMES).join(', ')}. Change ?renderer= in the address, or remove it.`,
+    );
+}
+
 /**
  * Reads the settings of a run from the address. Every one has a default, so a plain link runs.
+ * It throws for a renderer that the lab does not know.
  *
  * @example
- * readSettings(new URLSearchParams('?renderer=webgpu&n=100'));
+ * readSettings(new URLSearchParams('?renderer=canvas&n=100'));
  */
 export function readSettings(query: URLSearchParams): RunSettings {
+    const renderer = askedRenderer(query);
+
     return {
-        renderer: query.get('renderer') === 'webgpu' ? 'webgpu' : 'webgl',
+        renderer: renderer ?? 'webgl2',
+        exact: renderer !== null,
         seconds: wholeNumber(query, 'seconds', 3, 120),
         count: wholeNumber(query, 'n', 1, 2000),
     };

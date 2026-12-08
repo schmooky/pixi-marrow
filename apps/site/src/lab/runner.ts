@@ -1,8 +1,8 @@
-import { Application, Container, type Rectangle, RendererType } from 'pixi.js';
+import { Application, Container, type Rectangle, type Renderer, RendererType } from 'pixi.js';
 import { MarrowAsset, MarrowSpine } from 'pixi-marrow';
 import { type CardActions, type Status, showFailure, showResult, status } from './card';
 import { describeDevice } from './device';
-import { type BuiltScene, type LabTest, readSettings } from './lab';
+import { type BuiltScene, type LabRenderer, type LabTest, RENDERER_NAMES, readSettings } from './lab';
 import {
     type Clock,
     countDraws,
@@ -225,6 +225,14 @@ interface Run {
     say(text: string): void;
 }
 
+/** The renderer Pixi made, which is not always the one it was asked for. */
+function rendererOf(renderer: Renderer): LabRenderer {
+    if (renderer.type === RendererType.WEBGPU) return 'webgpu';
+    if (renderer.type === RendererType.CANVAS) return 'canvas';
+
+    return Reflect.get(Reflect.get(renderer, 'context') ?? {}, 'webGLVersion') === 1 ? 'webgl1' : 'webgl2';
+}
+
 /** The whole run of a test. */
 async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabResult> {
     const settings = readSettings(new URLSearchParams(window.location.search));
@@ -246,7 +254,9 @@ async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabR
     await app.init({
         resizeTo: page.canvas,
         background: BACKGROUND,
-        preference: settings.renderer,
+        preference: settings.renderer === 'webgpu' || settings.renderer === 'canvas' ? settings.renderer : 'webgl',
+        // WebGL1 is what Pixi falls back to where a browser has no WebGL2: the address can ask for it
+        preferWebGLVersion: settings.renderer === 'webgl1' ? 1 : 2,
         antialias: false,
         autoDensity: true,
         resolution: Math.min(window.devicePixelRatio, 2),
@@ -254,6 +264,14 @@ async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabR
         sharedTicker: false,
     });
     app.ticker.stop();
+    const renderer = rendererOf(app.renderer);
+
+    // Pixi makes another renderer where the one it was asked for does not start
+    if (settings.exact && renderer !== settings.renderer) {
+        throw new Error(
+            `The address asks for ${RENDERER_NAMES[settings.renderer]}, which did not start in this browser. Pixi made a ${RENDERER_NAMES[renderer]} renderer in its place, so the lab did not run. Remove ?renderer= from the address to run on what the browser has.`,
+        );
+    }
     page.canvas.append(app.canvas);
     app.canvas.addEventListener('webglcontextlost', () => {
         lost = true;
@@ -309,9 +327,6 @@ async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabR
     if (lost) throw new Error('The browser removed the WebGL context during the run.');
     const seconds = (performance.now() - started) / 1000;
     const device = await describeDevice(app.renderer, { refresh: runs.rate(), idleRefresh, timerStep: clock.step });
-    // Pixi makes a WebGL renderer where WebGPU was asked for and does not start
-    const renderer = app.renderer.type === RendererType.WEBGPU ? 'webgpu' : 'webgl';
-
     freeRun();
 
     return {

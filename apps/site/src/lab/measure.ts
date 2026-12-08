@@ -94,8 +94,9 @@ export async function play(
 }
 
 /**
- * Counts the draw calls of the page on WebGL2 and on WebGPU. A draw of any kind counts once.
- * It wraps the methods of the prototypes, so it counts every context of the page.
+ * Counts the draw calls of the page on WebGPU, WebGL2 and WebGL1. A draw of any kind counts once.
+ * On a 2D context it counts the images, since each `drawImage` is a draw of its own. It wraps the
+ * methods of the prototypes, so it counts every context of the page.
  */
 export function countDraws(): { count: number } {
     const draws = { count: 0 };
@@ -105,6 +106,8 @@ export function countDraws(): { count: number } {
             Reflect.get(globalThis, 'WebGL2RenderingContext'),
             ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced', 'drawRangeElements'],
         ],
+        [Reflect.get(globalThis, 'WebGLRenderingContext'), ['drawElements', 'drawArrays']],
+        [Reflect.get(globalThis, 'CanvasRenderingContext2D'), ['drawImage']],
     ];
 
     for (const [type, names] of counted) {
