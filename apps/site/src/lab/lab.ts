@@ -98,8 +98,15 @@ function wholeNumber(query: URLSearchParams, name: string, low: number, high: nu
 
 const isRenderer = (name: string): name is LabRenderer => Object.hasOwn(RENDERER_NAMES, name);
 
-/** The renderer the address names. `webgl` is the name that WebGL2 had before the lab knew four. */
-function askedRenderer(query: URLSearchParams): LabRenderer | null {
+/**
+ * The renderer the address of a page names, or null where it names none. `webgl` is the name
+ * that WebGL2 had before the lab knew four. It throws for a name that Pixi has no renderer for.
+ *
+ * @param page What the message calls the page: the lab or the playground.
+ * @example
+ * askedRenderer(new URLSearchParams('?renderer=canvas'), 'playground');
+ */
+export function askedRenderer(query: URLSearchParams, page: string): LabRenderer | null {
     const asked = query.get('renderer');
 
     if (asked === null) return null;
@@ -107,7 +114,7 @@ function askedRenderer(query: URLSearchParams): LabRenderer | null {
 
     if (isRenderer(name)) return name;
     throw new Error(
-        `The address asks for the renderer "${asked}". The lab knows ${Object.keys(RENDERER_NAMES).join(', ')}. Change ?renderer= in the address, or remove it.`,
+        `The address asks for the renderer "${asked}". The ${page} knows ${Object.keys(RENDERER_NAMES).join(', ')}. Change ?renderer= in the address, or remove it.`,
     );
 }
 
@@ -119,7 +126,7 @@ function askedRenderer(query: URLSearchParams): LabRenderer | null {
  * readSettings(new URLSearchParams('?renderer=canvas&n=100'));
  */
 export function readSettings(query: URLSearchParams): RunSettings {
-    const renderer = askedRenderer(query);
+    const renderer = askedRenderer(query, 'lab');
 
     return {
         renderer: renderer ?? 'webgl2',

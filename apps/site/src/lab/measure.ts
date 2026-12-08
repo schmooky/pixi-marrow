@@ -93,35 +93,72 @@ export async function play(
     }
 }
 
+/** Makes some methods of a prototype count each call. */
+function countCalls(prototype: object, names: readonly string[], draws: { count: number }): void {
+    for (const name of names) {
+        const original: unknown = Reflect.get(prototype, name);
+
+        if (typeof original !== 'function') continue;
+        Reflect.set(prototype, name, function (this: unknown, ...args: unknown[]) {
+            draws.count++;
+
+            return original.apply(this, args);
+        });
+    }
+}
+
 /**
  * Counts the draw calls of the page on WebGPU, WebGL2 and WebGL1. A draw of any kind counts once.
  * On a 2D context it counts the images, since each `drawImage` is a draw of its own. It wraps the
  * methods of the prototypes, so it counts every context of the page.
+ *
+ * WebGL1 draws instances through the extension `ANGLE_instanced_arrays`, whose type has no global
+ * name. Its methods are wrapped when a context first asks for the extension. So call this before
+ * Pixi makes its renderer.
+ *
+ * @example
+ * const draws = countDraws();
+ * await app.init({ preference: 'webgl' });
  */
 export function countDraws(): { count: number } {
     const draws = { count: 0 };
+    const webgl1: { prototype: object } | undefined = Reflect.get(globalThis, 'WebGLRenderingContext');
     const counted: [{ prototype: object } | undefined, string[]][] = [
         [Reflect.get(globalThis, 'GPURenderPassEncoder'), ['draw', 'drawIndexed']],
         [
             Reflect.get(globalThis, 'WebGL2RenderingContext'),
             ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced', 'drawRangeElements'],
         ],
-        [Reflect.get(globalThis, 'WebGLRenderingContext'), ['drawElements', 'drawArrays']],
+        [webgl1, ['drawElements', 'drawArrays']],
         [Reflect.get(globalThis, 'CanvasRenderingContext2D'), ['drawImage']],
     ];
 
     for (const [type, names] of counted) {
-        if (type === undefined) continue;
-        for (const name of names) {
-            const original: unknown = Reflect.get(type.prototype, name);
+        if (type !== undefined) countCalls(type.prototype, names, draws);
+    }
+    const getExtension: unknown = webgl1 === undefined ? undefined : Reflect.get(webgl1.prototype, 'getExtension');
+    let instanced = false;
 
-            if (typeof original !== 'function') continue;
-            Reflect.set(type.prototype, name, function (this: unknown, ...args: unknown[]) {
-                draws.count++;
+    if (webgl1 !== undefined && typeof getExtension === 'function') {
+        Reflect.set(webgl1.prototype, 'getExtension', function (this: unknown, ...args: unknown[]) {
+            const extension: unknown = getExtension.apply(this, args);
 
-                return original.apply(this, args);
-            });
-        }
+            if (
+                !instanced &&
+                args[0] === 'ANGLE_instanced_arrays' &&
+                typeof extension === 'object' &&
+                extension !== null
+            ) {
+                instanced = true;
+                countCalls(
+                    Object.getPrototypeOf(extension),
+                    ['drawElementsInstancedANGLE', 'drawArraysInstancedANGLE'],
+                    draws,
+                );
+            }
+
+            return extension;
+        });
     }
 
     return draws;

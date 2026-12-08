@@ -1,8 +1,8 @@
-import { Application, Container, type Rectangle, type Renderer, RendererType } from 'pixi.js';
+import { Application, Container, type Rectangle } from 'pixi.js';
 import { MarrowAsset, MarrowSpine } from 'pixi-marrow';
 import { type CardActions, type Status, showFailure, showResult, status } from './card';
 import { describeDevice } from './device';
-import { type BuiltScene, type LabRenderer, type LabTest, RENDERER_NAMES, readSettings } from './lab';
+import { type BuiltScene, type LabTest, readSettings } from './lab';
 import {
     type Clock,
     countDraws,
@@ -14,6 +14,7 @@ import {
     refreshRate,
     timerStep,
 } from './measure';
+import { notStarted, rendererOf, rendererOptions } from './renderer';
 import { atFullRate, type LabResult, type PlayResult, summarize } from './report';
 
 /*
@@ -225,14 +226,6 @@ interface Run {
     say(text: string): void;
 }
 
-/** The renderer Pixi made, which is not always the one it was asked for. */
-function rendererOf(renderer: Renderer): LabRenderer {
-    if (renderer.type === RendererType.WEBGPU) return 'webgpu';
-    if (renderer.type === RendererType.CANVAS) return 'canvas';
-
-    return Reflect.get(Reflect.get(renderer, 'context') ?? {}, 'webGLVersion') === 1 ? 'webgl1' : 'webgl2';
-}
-
 /** The whole run of a test. */
 async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabResult> {
     const settings = readSettings(new URLSearchParams(window.location.search));
@@ -251,12 +244,12 @@ async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabR
     page.scene.textContent = test.scene(start);
     let lost = false;
 
+    // before the renderer exists, so that the draws of a WebGL1 extension count too
+    draws ??= countDraws();
     await app.init({
         resizeTo: page.canvas,
         background: BACKGROUND,
-        preference: settings.renderer === 'webgpu' || settings.renderer === 'canvas' ? settings.renderer : 'webgl',
-        // WebGL1 is what Pixi falls back to where a browser has no WebGL2: the address can ask for it
-        preferWebGLVersion: settings.renderer === 'webgl1' ? 1 : 2,
+        ...rendererOptions(settings.renderer),
         antialias: false,
         autoDensity: true,
         resolution: Math.min(window.devicePixelRatio, 2),
@@ -268,15 +261,12 @@ async function run(test: LabTest, page: LabPage, progress: Status): Promise<LabR
 
     // Pixi makes another renderer where the one it was asked for does not start
     if (settings.exact && renderer !== settings.renderer) {
-        throw new Error(
-            `The address asks for ${RENDERER_NAMES[settings.renderer]}, which did not start in this browser. Pixi made a ${RENDERER_NAMES[renderer]} renderer in its place, so the lab did not run. Remove ?renderer= from the address to run on what the browser has.`,
-        );
+        throw new Error(notStarted(settings.renderer, renderer, 'lab'));
     }
     page.canvas.append(app.canvas);
     app.canvas.addEventListener('webglcontextlost', () => {
         lost = true;
     });
-    draws ??= countDraws();
     const clock: Clock = {
         renderer: app.renderer,
         stage: app.stage,
