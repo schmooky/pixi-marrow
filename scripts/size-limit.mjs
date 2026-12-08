@@ -13,8 +13,12 @@
  * The fixes of the audit of 2026-11-15 added 0.25 kB that must run at once: the check for
  * WebGL1, pacing that sees a hidden parent, a skin that is set again as a no-op, the reuse of
  * freed skin indices and the hook of the outline warning: 32.5 kB.
+ * The canvas mode of 2026-12-08 is a chunk on demand, and its hooks are not. A view must see at
+ * draw time that a Canvas renderer draws it. It then waits for the chunk, hides the body of the
+ * batch and places the containers of `attach` between the runs of the canvas mode. That is
+ * 0.75 kB that must run at once: 33 kB.
  */
-export const ROOT_IMPORT_LIMIT = 32.5 * 1024;
+export const ROOT_IMPORT_LIMIT = 33 * 1024;
 
 /** The import of scripts/size-check.mjs, and the entry of ci/size-baseline.json, that the limit is for. */
 export const ROOT_IMPORT_ENTRY = 'root (MarrowSpine)';
@@ -27,6 +31,9 @@ export const ROOT_IMPORT_ENTRY = 'root (MarrowSpine)';
  *
  * The root import stays small because code moves into these chunks. Without a limit they can
  * grow without a word. Raise one as the root limit is raised: in a commit of its own that says why.
+ *
+ * The mesh mode went from 18 to 18.5 kB on 2026-12-08. Its display object now tells the view
+ * which renderer draws it, so that a Canvas renderer gets the canvas mode.
  */
 export const ON_DEMAND_LIMITS = {
     'on demand (reader of 4.1 and 4.2 JSON)': 9.5 * 1024,
@@ -35,7 +42,7 @@ export const ON_DEMAND_LIMITS = {
     'on demand (reader of 4.3 binary)': 9 * 1024,
     'on demand (pose engine of 4.1 and 4.2)': 32.5 * 1024,
     'on demand (pose engine of 4.3)': 34 * 1024,
-    'on demand (mesh mode)': 18 * 1024,
+    'on demand (mesh mode)': 18.5 * 1024,
     'on demand (clipping)': 8 * 1024,
 };
 
