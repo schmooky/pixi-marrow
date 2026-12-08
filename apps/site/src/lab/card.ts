@@ -1,4 +1,4 @@
-import { type LabResult, ms, rendererText, resultText, verdicts } from './report';
+import { drawNoun, type LabResult, ms, rendererText, resultText, verdicts } from './report';
 
 /*
  * What the page shows over the canvas: the status while a run goes, and the result at its end.
@@ -146,7 +146,7 @@ export function showResult(host: HTMLElement, result: LabResult, saved: string |
             `${ms(result, play.cpu)} ms`,
             `update ${ms(result, play.update)}, render ${ms(result, play.render)}, 95th percentile ${ms(result, play.cpuP95)}`,
         ),
-        box('Draw calls', String(play.draws), `per frame, with ${result.count} ${result.noun}`),
+        box(drawNoun(result), String(play.draws), `per frame, with ${result.count} ${result.noun}`),
     );
     area.readOnly = true;
     area.value = text;

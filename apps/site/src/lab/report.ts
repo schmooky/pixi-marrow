@@ -1,5 +1,5 @@
 import type { DeviceInfo } from './device';
-import type { RunSettings } from './lab';
+import { type LabRenderer, RENDERER_NAMES, type RunSettings } from './lab';
 import { coarseTimer, type FrameTimes, formatMs, median, quantile } from './measure';
 
 /*
@@ -45,8 +45,8 @@ export interface LabResult {
     /** True for a test that adds skeletons until the frames drop. */
     grows: boolean;
     settings: RunSettings;
-    /** The renderer that ran. Pixi falls back to WebGL where WebGPU was asked for and does not start. */
-    renderer: RunSettings['renderer'];
+    /** The renderer that ran. Where the address names none, Pixi falls back to what the browser has. */
+    renderer: LabRenderer;
     device: DeviceInfo;
     /** Seconds the run took. */
     seconds: number;
@@ -110,12 +110,18 @@ const rateChanged = ({ device }: LabResult): boolean =>
 
 /** The renderer that ran, and what was asked for where Pixi fell back. */
 export function rendererText(result: LabResult): string {
-    const name = (renderer: RunSettings['renderer']): string => (renderer === 'webgpu' ? 'WebGPU' : 'WebGL');
+    const ran = RENDERER_NAMES[result.renderer];
 
     return result.renderer === result.settings.renderer
-        ? name(result.renderer)
-        : `${name(result.renderer)} (the lab requested ${name(result.settings.renderer)}, which did not start)`;
+        ? ran
+        : `${ran} (the lab requested ${RENDERER_NAMES[result.settings.renderer]}, which did not start)`;
 }
+
+/**
+ * What the lab counts as a draw on the renderer of a result. A 2D context has no draw call: it
+ * draws one image at a time.
+ */
+export const drawNoun = (result: LabResult): string => (result.renderer === 'canvas' ? 'Images' : 'Draw calls');
 
 /** A count with its noun, as in 1 draw call and 3 draw calls. */
 export const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
@@ -202,7 +208,7 @@ export function resultText(result: LabResult): string {
         `${result.count} ${result.noun}: ${play.fps.toFixed(1)} fps over ${play.seconds.toFixed(1)} s, ${play.dropped} of ${play.frames + play.dropped} frames dropped.`,
         `CPU per frame: ${ms(result, play.cpu)} ms (update ${ms(result, play.update)}, render ${ms(result, play.render)}), 95th percentile ${ms(result, play.cpuP95)} ms.`,
         `Frames that came late: ${play.late}, and ${play.lateAfterSlowCpu} of them after CPU work that took most of a frame.`,
-        `Draw calls per frame: ${play.draws}.`,
+        `${drawNoun(result)} per frame: ${play.draws}.`,
         ...(result.over === null
             ? []
             : [

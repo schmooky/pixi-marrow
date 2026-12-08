@@ -31,7 +31,12 @@ import Lab from '../../layouts/Lab.astro';
         </p>
         <h2 class="lab-subtitle">Settings in the address</h2>
         <ul class="lab-settings">
-            <li><code>?renderer=webgpu</code> draws with WebGPU where the browser has it. WebGL2 is the default.</li>
+            <li>
+                <code>?renderer=webgpu</code>, <code>webgl2</code>, <code>webgl1</code> or <code>canvas</code> draws with exactly that renderer of Pixi.
+                Where the browser does not start it, the test does not run and says so. Without the setting the lab asks for WebGL2 and takes
+                what the browser has.
+            </li>
+            <li>On the Canvas renderer the result counts images in place of draw calls.</li>
             <li><code>?n=100</code> sets the number of skeletons.</li>
             <li><code>?seconds=30</code> plays the scene for 30 seconds. The default is 10, and 12 for the slot grid.</li>
         </ul>

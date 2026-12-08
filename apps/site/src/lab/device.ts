@@ -116,9 +116,11 @@ function describeGpu(renderer: Renderer): string {
 
         return `WebGPU, ${fields.filter(Boolean).join(' ') || 'unknown GPU'}`;
     }
+    // a 2D context names no GPU, and the browser does not say whether it draws with one
+    if (renderer.type === RendererType.CANVAS) return 'Canvas 2D, no GPU name';
     const gl: unknown = Reflect.get(renderer, 'gl');
 
-    if (!(gl instanceof WebGL2RenderingContext)) return 'WebGL, unknown GPU';
+    if (!(gl instanceof WebGL2RenderingContext || gl instanceof WebGLRenderingContext)) return 'WebGL, unknown GPU';
     const names = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = names === null ? gl.getParameter(gl.RENDERER) : gl.getParameter(names.UNMASKED_RENDERER_WEBGL);
 
