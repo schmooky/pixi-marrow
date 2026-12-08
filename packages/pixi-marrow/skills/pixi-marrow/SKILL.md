@@ -21,7 +21,7 @@ Your job with this skill: ship Spine code that plays what the animator made, at 
 - A game moves from `@esotericsoftware/spine-pixi-v8` or from `pixi-spine`.
 - A slot game draws Spine symbols with `pixi-reels/spine`.
 
-pixi-marrow does not cover the Spine editor, exports of Spine 4.0 or older, PixiJS v7 or the Canvas renderer. Say so when a task needs one of them.
+pixi-marrow does not cover the Spine editor, exports of Spine 4.0 or older or PixiJS v7. Say so when a task needs one of them. On the Canvas renderer of Pixi a skeleton draws in the canvas mode. It shares no draw call there, and a mesh that bends costs one image for each triangle.
 
 ## Workflow for any pixi-marrow task
 
@@ -252,7 +252,7 @@ Read only what the task needs:
 
 - [references/api.md](references/api.md): the display object, its options, play, queue, mix, tracks, events, bones, slots, skins, follow, attach, physics, the ticker and destroy
 - [references/assets.md](references/assets.md): the ways to load, ownership and unload, Pixi `Assets`, AssetPack, atlas resolutions, outlines, `typegen` and the command line tool
-- [references/performance.md](references/performance.md): batching, render groups, presets, every setting with its cost, stats, the perf report, the diagnose workflow and the 25 rules
+- [references/performance.md](references/performance.md): batching, render groups, presets, every setting with its cost, stats, the perf report, the diagnose workflow and the 26 rules
 - [references/debug-and-errors.md](references/debug-and-errors.md): `MarrowError` codes, console warnings, debug overlays, a symptom table and tests in Node
 - [references/migrate.md](references/migrate.md): from `@esotericsoftware/spine-pixi-v8` and `pixi-spine`, call by call, and what is not there
 - [references/reels.md](references/reels.md): pixi-marrow inside pixi-reels, and what a spin costs

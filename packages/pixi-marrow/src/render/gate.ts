@@ -33,8 +33,11 @@ export function drawsPlain(container: Container): boolean {
     return true;
 }
 
-/** What a renderer does that moves edges inside a pixel: it rounds positions, or its target is multisampled. */
-export type EdgeBend = 'roundPixels' | 'multisample';
+/**
+ * What a renderer does that moves edges inside a pixel: it rounds positions, or its target is
+ * multisampled. `canvas` is the Canvas renderer, whose 2D context smooths every edge.
+ */
+export type EdgeBend = 'roundPixels' | 'multisample' | 'canvas';
 
 /** A view that is told how Pixi is about to draw it, right before each draw. */
 export interface DrawGate {
@@ -49,6 +52,12 @@ export interface DrawGate {
      * than a run of the skeleton needs. The view draws with meshes from then on.
      */
     refuseBatch(): void;
+    /**
+     * Tells the view which kind of renderer is about to draw it. With true it is the Canvas
+     * renderer of Pixi: the view draws in the canvas mode from then on, and nothing until the
+     * code of that mode is loaded. With false it is a renderer of the GPU again.
+     */
+    useCanvas(flat: boolean): void;
 }
 
 /**

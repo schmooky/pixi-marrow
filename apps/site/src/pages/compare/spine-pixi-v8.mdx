@@ -4,7 +4,7 @@ title: pixi-marrow vs spine-pixi-v8 vs pixi-spine
 description: Which Spine runtime for PixiJS v8. A table of versions, renderers, draw calls, cost at rest, bundle size, features, API and maturity, checked on 15 November 2026.
 ---
 
-For PixiJS v8 there are two Spine runtimes: the official `@esotericsoftware/spine-pixi-v8`, and pixi-marrow. Take the official runtime when you need a released runtime, the Canvas renderer or the full `spine-core` API. Take pixi-marrow when many skeletons, or skeletons at rest, cost your game too much frame time. pixi-spine is for PixiJS v7 and earlier.
+For PixiJS v8 there are two Spine runtimes: the official `@esotericsoftware/spine-pixi-v8`, and pixi-marrow. Take the official runtime when you need a released runtime or the full `spine-core` API. Take pixi-marrow when many skeletons, or skeletons at rest, cost your game too much frame time. pixi-spine is for PixiJS v7 and earlier.
 
 pixi-marrow is before version 1.0. Its version is `0.2.0`, and its API can still change. Read [what pixi-marrow does not have](#not-in-pixi-marrow) before you choose it.
 
@@ -27,7 +27,7 @@ A skeleton is the bones, slots, skins and animations of one Spine export. A draw
 | WebGL2 | Yes | Yes | Not checked |
 | WebGPU | Yes | Yes | No. PixiJS v7 has no WebGPU renderer |
 | WebGL1 | Yes, without `skinning: 'gpu'` and instancing | Yes | Not checked |
-| Canvas | No. It warns once and draws no skeleton | Yes, through `spine-canvas` | Not checked |
+| Canvas | Yes, in a mode of its own. Skeletons share no draw call there | Yes, through `spine-canvas` | Not checked |
 | Draw calls, 200 instances of a rig without a clip | 1 | 1 | Not measured |
 | Draw calls, 200 instances of coin-pro | 1 | 400 | Not measured |
 | Draw calls, 200 instances of tank-pro | 401 | 485 to 491 | Not measured |
@@ -69,7 +69,6 @@ The official runtime has these, and pixi-marrow does not:
 
 - A version 1.0. pixi-marrow is `0.2.0`, and a minor version before 1.0 can break an API.
 - Support from the maker of Spine.
-- The Canvas renderer.
 - PixiJS 8.16 to 8.20.
 - The `spine-core` objects: `spine.skeleton`, `spine.state`, a `Skin` that the game builds, and constraints that the game changes.
 - A listener on one track entry, and `getCurrent(track)`.
@@ -99,7 +98,6 @@ Each option has a cost. [Performance](/performance/) lists what each one trades.
 ## Which one to take
 
 1. Your game runs on PixiJS v7 or earlier: take pixi-spine. pixi-marrow and the official runtime for v8 do not run there.
-2. Your game must run on the Canvas renderer: take the official runtime.
-3. Your code uses `spine.skeleton` and `spine.state` in many places: stay with the official runtime, or read [Migrate](/migrate/) first.
-4. Your game shows many skeletons at once, as the symbols of a slot game: measure pixi-marrow in your scene.
-5. Your game ships soon and cannot take a breaking change: take the official runtime, and look at pixi-marrow again at 1.0.
+2. Your code uses `spine.skeleton` and `spine.state` in many places: stay with the official runtime, or read [Migrate](/migrate/) first.
+3. Your game shows many skeletons at once, as the symbols of a slot game: measure pixi-marrow in your scene.
+4. Your game ships soon and cannot take a breaking change: take the official runtime, and look at pixi-marrow again at 1.0.

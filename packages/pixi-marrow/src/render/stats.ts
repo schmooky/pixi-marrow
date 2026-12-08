@@ -1,5 +1,9 @@
-/** How a view draws: with meshes of its own, or as a part of the batches of its render group. */
-export type DrawMode = 'mesh' | 'batched';
+/**
+ * How a view draws: with meshes of its own, as a part of the batches of its render group, or
+ * with the 2D context of the Canvas renderer of Pixi. No option asks for `canvas`: a view draws
+ * that way when a Canvas renderer draws it, see `canvas-paint.ts`.
+ */
+export type DrawMode = 'mesh' | 'batched' | 'canvas';
 
 /**
  * Bytes a view handed to the GPU, by what they hold.
@@ -35,7 +39,9 @@ export interface ViewStats {
      * which it shares with the skeletons next to it in the render group. That is 1 unless a
      * slot multiplies or screens. A skeleton that shows nothing has 0. Once it was in a batch it
      * stays there with triangles without area, so that Pixi builds no instructions again.
-     * Polygons and skipped slots never change this number.
+     * Polygons and skipped slots never change this number. In the canvas mode they are the
+     * images the 2D context draws: one per region, one per triangle of a mesh that bends, and
+     * one for a mesh that does not.
      */
     drawCalls: number;
     /** Vertices in the buffers at the moment. A region that is laid out as a polygon has the vertices of the polygon. */
@@ -82,7 +88,7 @@ export interface ViewStats {
     /**
      * Draw calls of {@link drawCalls} that draw clip masks at the moment: two for every applied
      * clipping attachment that has a visible slot to cut. 0 in the batched mode, which cuts the
-     * triangles and draws no mask.
+     * triangles and draws no mask, and in the canvas mode, where the 2D context clips.
      */
     maskDraws: number;
     /** How often the polygon of a clip mask was uploaded: once per mask in an update that moved the polygon or changed the list. */

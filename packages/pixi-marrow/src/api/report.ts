@@ -51,6 +51,9 @@ function modeWhy({ option, reason, vertices, limit }: ReportSource['view']['mode
     const asked = `the option renderMode is "${option}"`;
     const count = `the skeleton has ${vertices} ${vertices === 1 ? 'vertex' : 'vertices'} in a batch`;
 
+    if (reason === 'canvas') {
+        return 'the Canvas renderer of Pixi draws the skeleton. It has a 2D context and no batch or mesh for a skeleton, so the option renderMode does not apply';
+    }
     if (reason === 'option') return asked;
     if (reason === 'small') return `${asked}: ${count}, which is at most ${limit}`;
     if (reason === 'large') return `${asked}: ${count}, which is more than ${limit}`;
@@ -59,8 +62,12 @@ function modeWhy({ option, reason, vertices, limit }: ReportSource['view']['mode
 }
 
 /** What a view does while it should draw with meshes and does not: the code of the mesh mode loads on demand. */
-function waitingFor({ meshCode, drawn }: ReportSource['view']['mode']): string {
+function waitingFor({ meshCode, drawn, wanted }: ReportSource['view']['mode']): string {
     const batch = drawn ? 'draws in a batch' : 'cannot draw in a batch: it draws nothing';
+
+    if (wanted === 'canvas') {
+        return 'The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. Every update asks for it again after a load that failed';
+    }
 
     if (meshCode === 'loaded') {
         return `The code of the mesh mode has loaded, and the skeleton changes over with its next update. Until then it ${batch}`;
@@ -78,10 +85,14 @@ function renderModeRow({ view }: ReportSource): PerfEntry {
     const owns = gpu
         ? 'It has draw calls of its own, and its vertex shader places the vertices from the bones, except where they deform'
         : 'It has draw calls of its own, and the CPU places its vertices in the space of the skeleton';
+    const flat =
+        'The CPU places its vertices, and the 2D context draws one image for each region and each mesh that does not bend, and one image for each triangle of a mesh that bends';
     const does =
         mode === 'batched'
             ? 'It shares draw calls with the skeletons next to it, and the CPU places its vertices'
-            : owns;
+            : mode === 'canvas'
+              ? flat
+              : owns;
 
     if (wanted !== mode) {
         return {

@@ -11,6 +11,8 @@ const BATCH_PAGES = 16;
 const MESH_PAGES = 8;
 /** How many instances of an asset in the mesh mode make MARROW009 hit. */
 const MANY = 4;
+/** The images of one frame above which a skeleton on the Canvas renderer is named. */
+const CANVAS_IMAGES = 256;
 
 /** What a rule about one skeleton reads besides the skeleton. */
 export interface RuleScene {
@@ -255,6 +257,20 @@ function physics(seen: Seen, hits: Hits): void {
     );
 }
 
+function canvasImages(seen: Seen, hits: Hits): void {
+    const { drawCalls } = seen.marrow.render;
+
+    if (drawCalls <= CANVAS_IMAGES) return;
+    hits.add(
+        'MARROW027',
+        seen.node.path,
+        '',
+        { images: drawCalls, triangles: seen.marrow.counts.indices / 3 },
+        `The Canvas renderer draws the skeleton with ${drawCalls} images in a frame: one for each region and each mesh that does not bend, and one for each triangle of a mesh that bends.`,
+        assetGroup(seen),
+    );
+}
+
 /**
  * Runs every static rule about one skeleton that Pixi draws.
  *
@@ -262,6 +278,17 @@ function physics(seen: Seen, hits: Hits): void {
  * for (const seen of drawn) skeletonRules(seen, hits, { renderer: dump.renderer, drawn });
  */
 export function skeletonRules(seen: Seen, hits: Hits, scene: RuleScene): void {
+    if (seen.marrow.render.mode === 'canvas') {
+        // the rules about batches, draw ranges, instances and the cuts of overdraw are about the GPU
+        canvasImages(seen, hits);
+        attached(seen, hits);
+        offScreen(seen, hits);
+        filterOrMask(seen, hits);
+        cached(seen, hits);
+        physics(seen, hits);
+
+        return;
+    }
     alphaOrBlend(seen, hits);
     blendRuns(seen, hits);
     ownPages(seen, hits);

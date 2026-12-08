@@ -83,6 +83,7 @@ pixi-marrow rules --json
 | [MARROW023](#marrow023) | The runtime builds the vertex layout again and again | `warn` | two looks |
 | [MARROW024](#marrow024) | More mesh draws on WebGPU than the shared uniform buffer of Pixi holds | `info` | one look |
 | [MARROW025](#marrow025) | A Spine 4.3 track changes its animation faster than the mix | `warn` | two looks |
+| [MARROW027](#marrow027) | A skeleton draws many images on the Canvas renderer | `warn` | one look |
 
 ## MARROW001
 
@@ -433,6 +434,20 @@ pixi-marrow rules --json
 | Source | `src/pose/v43/player.ts` |
 | Check | The `start` events of the skeleton outnumber its `end` events from frame to frame. |
 | Fix | Let a mix end before the next change, or change with `mix: 0`. |
+
+## MARROW027
+
+**A skeleton draws many images on the Canvas renderer.** Its short name is `canvas-many-images`, and its level is `warn`.
+
+| What | Details |
+| --- | --- |
+| Cost | draw calls |
+| Found by | one look |
+| Pattern | The Canvas renderer of Pixi draws the skeleton, and one frame of it takes more than 256 images. That is a skeleton with meshes that bend. |
+| Runtime | A 2D context has no triangles. The runtime draws one image for a region and for a mesh that does not bend. A mesh that bends takes one clipped image for each triangle. A desktop draws some thousand such images in a frame of 60 per second, a 2D context without a GPU fewer. |
+| Source | `src/render/canvas-draw.ts` |
+| Check | `render.mode` is `canvas` and `render.drawCalls` is above 256. |
+| Fix | Draw with WebGL or WebGPU where the device has one. For the Canvas renderer, show fewer such skeletons at a time, or use rigs of regions and of meshes with few triangles. |
 
 ## Retired rules
 

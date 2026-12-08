@@ -33,6 +33,8 @@ import type { VisibleList } from './visible';
  *   up to the first container. Behind every container sits a tail, which adds the runs up to the
  *   next one. All runs stay in the room of the skeleton, so its vertices are written as before.
  *   The children never move while the containers keep their order.
+ * - In the canvas mode the body draws the slots up to the first container, and a tail behind
+ *   every container draws the slots up to the next one, see `canvas-pipe.ts`.
  *
  * No clip cuts a container, in both modes, and no slot is left out as covered for a slot on the
  * other side of a container, see `cover-search.ts`.
@@ -200,19 +202,16 @@ export class ViewInserts {
      * instructions again only when a container moved.
      */
     place(paints: ViewPaints, parent: Container): void {
-        const { body, mesh } = paints;
+        const { body, mesh, flatPaint } = paints;
         const batched = paints.mode === 'batched' ? body : undefined;
+        const { ordered, tails } = this;
 
         this.showTails(batched);
-        if (batched !== undefined) {
-            let at = parent.getChildIndex(batched) + 1;
-
-            // behind the body: a container, its tail, the next container, its tail
-            for (let k = 0; k < this.ordered.length; k++) {
-                at = put(parent, this.ordered[k], at);
-                at = put(parent, this.tails[k], at);
-            }
-        } else if (mesh !== undefined) this.placeBetween(mesh.ranges, parent);
+        // behind the body: a container, its tail, the next container, its tail
+        if (batched !== undefined) interleave(parent, batched, ordered, (k) => tails[k]);
+        else if (flatPaint !== undefined) interleave(parent, flatPaint.body, ordered, (k) => flatPaint.tail(k));
+        else if (mesh !== undefined) this.placeBetween(mesh.ranges, parent);
+        paints.canvas?.showTails(flatPaint === undefined ? 0 : ordered.length);
     }
 
     /** Creates the tails the batched mode needs, and shows the ones that draw: as many as containers, while the body draws. */
@@ -285,6 +284,21 @@ export class ViewInserts {
 
         pass.all = true;
         seen.dirty = true;
+    }
+}
+
+/** Puts every container behind a body, each with its tail behind it, in the batched and in the canvas mode. */
+function interleave(
+    parent: Container,
+    body: Container,
+    ordered: readonly Container[],
+    tailOf: (index: number) => Container | undefined,
+): void {
+    let at = parent.getChildIndex(body) + 1;
+
+    for (let k = 0; k < ordered.length; k++) {
+        at = put(parent, ordered[k], at);
+        at = put(parent, tailOf(k), at);
     }
 }
 

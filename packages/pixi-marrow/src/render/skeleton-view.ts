@@ -16,7 +16,7 @@ import { checkPose } from './entry-pose';
 import { type DrawGate, drawsPlain, type EdgeBend } from './gate';
 import type { ViewParts } from './inspect';
 import { releaseTemplate } from './layouts';
-import { meshCode, wantMeshCode } from './mesh-code';
+import { wantMeshCode } from './mesh-code';
 import type { RenderMode } from './mode';
 import { pageSources } from './pages';
 import { ViewPaints } from './paints';
@@ -202,10 +202,9 @@ export class SkeletonView implements DrawGate {
         const { pass, paints, seen, stats } = this;
         const stale = this.outdated() || state.skin !== this.template.skin;
         const same = state === this.last && state.version === pass.seen && !pass.all;
-        const arrived = paints.waits && meshCode() !== undefined;
 
         stats.frameBytes = 0;
-        if (same && !stale && !this.restyle && !this.cover.owes && !arrived) {
+        if (same && !stale && !this.restyle && !this.cover.owes && !paints.due) {
             stats.skips++;
             pass.skipped = true;
             return;
@@ -283,11 +282,21 @@ export class SkeletonView implements DrawGate {
         if (this.last !== undefined && !this.destroyed) this.update(this.last);
     }
 
+    /** Draws in the canvas mode from now on, or with the GPU again, see {@link DrawGate.useCanvas}. Both cuts of overdraw are off from then on. */
+    useCanvas(flat: boolean): void {
+        if (flat === this.paints.flat) return;
+        this.paints.flat = flat;
+        this.restyle = true;
+        this.seen.dirty = true;
+        if (flat) this.cutState.forbid('canvas');
+        if (this.last !== undefined && !this.destroyed) this.update(this.last);
+    }
+
     /** The state of the view as it is, for `inspectView` and the debug overlays, which load on demand. */
     get parts(): ViewParts {
         const { template, seen, cover, cutState, paints, choice, refused, pass, last } = this;
 
-        if (last !== undefined) paints.mesh?.settle(template, last, seen);
+        if (last !== undefined) paints.meshes?.settle(template, last, seen);
 
         return { template, seen, cover, cutState, paints, renderMode: choice, refused, pass, pose: last };
     }
@@ -319,7 +328,7 @@ export class SkeletonView implements DrawGate {
 
     /** Adds the child that calls {@link beforeDraw} in the mesh mode, once the view cuts. */
     private watch(): void {
-        if (this.paints.mode === 'mesh' && this.cutState.wanted) this.paints.mesh?.watch(this);
+        if (this.cutState.wanted) this.paints.meshes?.watch(this);
     }
 
     /** Picks the mode for what the view shows now, and changes to it. */
@@ -394,13 +403,15 @@ export class SkeletonView implements DrawGate {
         if (seen.clipped > 0 && clipCode() === undefined) throw clipCodeMissing();
         stats.clips = seen.applied;
         this.choose();
-        const { mesh, element } = this.paints;
+        const { meshes: mesh, element } = this.paints;
+        // what draws in the mesh mode and in the canvas mode poses the entries itself
+        const paint = mesh ?? this.paints.flatPaint;
 
         pass.listed = listed || pass.all;
         pass.tracked = cover.covered > 0;
-        if (element === undefined && mesh !== undefined) mesh.pose(pass, template, state, seen);
+        if (paint !== undefined) paint.pose(pass, template, state, seen);
         else poseEntries(pass, template, state, bones, hasDark, seen, element);
-        notePass(stats, pass, element === undefined && mesh?.instanced !== undefined);
+        notePass(stats, pass, mesh?.instanced !== undefined);
         const moved = pass.placed > 0 || pass.skinned > 0 || pass.reshaped || listed;
 
         if (moved) this.box.moved(listed);
@@ -409,9 +420,7 @@ export class SkeletonView implements DrawGate {
         // the slots that can hide others are chosen again when the list or their alpha changed
         const relisted = seen.dirty || pass.recolored || pass.all;
 
-        const settles = element ? undefined : mesh;
-
-        if (cover.follow(template, seen, state, bones, this.container, moved, relisted, settles)) seen.dirty = true;
+        if (cover.follow(template, seen, state, bones, this.container, moved, relisted, mesh)) seen.dirty = true;
         stats.coveredSlots = cover.covered;
         const indexed = seen.dirty;
 
@@ -426,7 +435,7 @@ export class SkeletonView implements DrawGate {
     /** Shapes the mask of a clip again when its polygon moved or the list changed, see `pose-pass.ts`. */
     private clip(state: PoseState, indexed: boolean): void {
         const { pass, seen, stats } = this;
-        const { mesh, element, body } = this.paints;
+        const { meshes: mesh, element, body } = this.paints;
         const shaped =
             seen.clipped > 0 && (indexed || pass.all || clipsMoved(state, seen, this.model.slots.bones, pass.seen));
 
@@ -444,32 +453,23 @@ export class SkeletonView implements DrawGate {
     /** Brings the indices in line with the visible entries, in the meshes or in the batch. Vertex data stays where it is. */
     private reindex(count: number): void {
         const { stats, template, seen } = this;
-        const visible = seen.list;
         const { skipped } = this.cover;
-        const { element, mesh } = this.paints;
+        const { element, meshes: mesh, flatPaint, body } = this.paints;
         let tight = 0;
         let indices = 0;
 
         for (let i = 0; i < count; i++) {
-            const entry = i32(visible, i);
+            const entry = i32(seen.list, i);
 
             if (i32(template.tightAt, entry) >= 0 || u8(template.hollow, entry) === 1) tight++;
             if (u8(skipped, i) === 0) indices += template.triangles[entry]?.length ?? 0;
         }
         if (element !== undefined) {
-            const runs = element.plan();
-            // One that no renderer can batch draws nothing while it waits for the code of the mesh mode
-            const { body } = this.paints;
-            const shows = count > 0 && !(this.refused && this.paints.waits);
-
-            // A skeleton that shows nothing joins no batch. One that is in a batch stays there with
-            // triangles without area: to leave would make Pixi build the instructions again
-            if (body !== undefined) body.visible = shows || (count === 0 && body.visible && element.placed);
-            stats.drawCalls = shows ? runs : 0;
-            stats.maskDraws = 0;
-            stats.indices = indices;
-            stats.bufferBytes = templateBytes(template) + element.bytes;
-        } else mesh?.reindex(template, seen, skipped, indices, stats);
+            // One that no renderer can batch draws nothing while it waits for the code of another mode
+            const shows = count > 0 && !((this.refused || this.paints.flat) && this.paints.waits);
+            body?.reindex(template, shows, count === 0, indices, stats);
+        } else if (flatPaint !== undefined) flatPaint.reindex(template, seen, indices);
+        else mesh?.reindex(template, seen, skipped, indices, stats);
         seen.dirty = false;
         this.inserts?.place(this.paints, this.container);
         stats.indexRebuilds++;
@@ -490,7 +490,7 @@ export class SkeletonView implements DrawGate {
         else {
             const { list, count } = this.seen;
 
-            this.paints.mesh?.settle(this.template, last, this.seen);
+            this.paints.meshes?.settle(this.template, last, this.seen);
             measureEntries(bounds, this.template, list, count, last.world, this.model.slots.bones);
         }
 

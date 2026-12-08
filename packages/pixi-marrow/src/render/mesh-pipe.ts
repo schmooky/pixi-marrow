@@ -1,4 +1,5 @@
 import { type MeshAdaptor, MeshPipe, type Renderer } from 'pixi.js';
+import { DOCS_SITE } from '../base/errors';
 import { watchContext } from './context-watch';
 import { watchUniformBatch } from './mesh-uniforms';
 
@@ -56,4 +57,24 @@ export function linkMeshPipe(renderer: Renderer): void {
     }
     // on WebGPU the uniforms of a mesh take a slot of a batch that holds about 2000, see `mesh-uniforms.ts`
     watchUniformBatch(renderer);
+}
+
+/** Whether the warning of {@link warnGpuOnWebGL1} was given. */
+let warnedGpu = false;
+
+/**
+ * Says once that `skinning: 'gpu'` draws nothing on WebGL1, and returns true.
+ *
+ * @example
+ * const blind = gpu && isWebGL1(renderer) && warnGpuOnWebGL1();
+ */
+export function warnGpuOnWebGL1(): boolean {
+    if (!warnedGpu) {
+        warnedGpu = true;
+        console.warn(
+            `pixi-marrow: skinning: 'gpu' and instancing need WebGL2. Set skinning: 'cpu' for WebGL1. ${DOCS_SITE}good-to-know/#limits`,
+        );
+    }
+
+    return true;
 }

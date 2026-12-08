@@ -11,6 +11,7 @@ function alone(source: ReportSource): string {
     const { why } = source.view.instancing;
 
     if (why === 'batched') return 'the skeleton draws in a batch, and instancing acts on the mesh mode alone';
+    if (why === 'canvas') return 'the Canvas renderer draws the skeleton, and instancing acts on the mesh mode alone';
     if (why === 'off') return 'the option instancing is "off"';
     if (why === 'cpu') {
         return `the option skinning is "${source.perf.skinning}": the CPU places the vertices, and an instanced draw needs the vertex shader to place them`;

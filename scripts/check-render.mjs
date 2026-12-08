@@ -146,6 +146,11 @@
  * with `MarrowSpine.from` and the official runtime with `Spine.from`, on pages of their own. The
  * frames are held to `TOLERANCE.match`. Both runtimes must load the same files, of the variant
  * the preference asks for. It runs on WebGL alone.
+ * The Canvas renderer. Last of all, `render/canvas-check.mjs` draws rigs and stages with
+ * `preference: 'canvas'` and with `preference: 'webgl'`, each on a page of its own, and holds the
+ * pictures of the same frames to the bounds of that file. A 2D context smooths every edge and
+ * samples a page at other points, so the two pictures are close and never equal. It runs when
+ * WebGL runs, which is its reference.
  * The lazy mesh mode. The code of the mesh mode is a chunk that loads on demand. The scenes
  * whose name starts with `lazy` draw the default options alone, each on a page of its own:
  *
@@ -230,6 +235,7 @@ import { rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkAssets } from './render/assets-check.mjs';
+import { checkCanvas } from './render/canvas-check.mjs';
 import { findMeshChunk, meshChunkCase } from './render/chunks.mjs';
 import { checkGame } from './render/game-check.mjs';
 import { planRigs } from './render/plan.mjs';
@@ -581,6 +587,9 @@ async function main() {
             only: args.only ?? null,
             tolerance: TOLERANCE.match,
         });
+    // the Canvas renderer of Pixi against WebGL, which the steps above hold to the official runtime
+    if (!selfTest && wanted.includes('webgl'))
+        failed += await checkCanvas({ root, pkg, pixi, outDir: join(outDir, 'canvas'), only: args.only ?? null });
     if (ran === 0) {
         console.log('check-render: no renderer came up, so nothing was checked');
         failed++;

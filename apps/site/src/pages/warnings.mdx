@@ -101,7 +101,7 @@ A warning starts with `pixi-marrow:`. Each one shows once: once per page load, o
 
 | Warning | Shows | Cause | Fix |
 |---|---|---|---|
-| `pixi-marrow: this renderer draws no skeleton. Use WebGL2 or WebGPU.` | Once per renderer | The renderer is Canvas. No skeleton draws, and the rest of the game goes on. | Use a browser with WebGL, or `preference: 'webgpu'`. |
+| `pixi-marrow: the Canvas renderer cannot read the pixels of an atlas page of another origin.` | Once per page | The renderer is Canvas, a slot has a dark color, and its atlas page comes from another origin without CORS. The slot shows its light color alone. | Load the page with CORS: serve it with `Access-Control-Allow-Origin`. |
 | `pixi-marrow: skinning: 'gpu' and instancing need WebGL2. Set skinning: 'cpu' for WebGL1.` | Once per page | A skeleton with `skinning: 'gpu'` draws on WebGL1. It draws nothing there, its clip masks included. | Set `skinning: 'cpu'` when `app.renderer.context.webGLVersion` is 1. |
 | `pixi-marrow: this WebGL1 device has no 32-bit indices. A batch or a mesh of more than 65535 vertices draws nothing.` | Once per renderer | The renderer is WebGL1, and the device has no `OES_element_index_uint`. | Keep a batch under 65535 vertices: fewer skeletons on screen at once, or `renderMode: 'mesh'` for large rigs. |
 | `pixi-marrow: tightMesh: 'on' has no effect, because the asset has no outlines of the atlas regions.` | Once per asset | `tightMesh` or `occlusion: 'auto'` was set by name on an asset without outlines. | Load the asset with an outlines file, or with `outlines: 'auto'`. |

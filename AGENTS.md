@@ -50,7 +50,7 @@ Entry points:
 
 | Out of scope | Where it belongs |
 |---|---|
-| Canvas 2D | Not supported. No skeleton draws, and the console warns once: `pixi-marrow: this renderer draws no skeleton. Use WebGL2 or WebGPU.` The rest of the app goes on. |
+| Shared draw calls, the cuts of overdraw and the idle cache on the Canvas renderer | Not supported. A 2D context has no batch, and it smooths every edge. A skeleton draws there in the canvas mode, one image for each region and for each triangle of a mesh that bends. |
 | `skinning: 'gpu'` and instancing on WebGL1 | Not supported. These views draw nothing on WebGL1, and the console warns once. The batched mode and the mesh mode with `skinning: 'cpu'` draw on WebGL1. |
 | Spine 3.8 and 4.0 | Not planned |
 | A runtime dependency on `spine-core` | The official cores are dev dependencies for the parity suite |
@@ -75,6 +75,8 @@ Every folder of the table has files. Each entry point also has one file in `src`
 
 `src/render` turns a pose into a picture (`SkeletonView`) in one of two modes. The batched mode feeds Pixi's batch pipe through batchers of our own, so skeletons share draw calls. The mesh mode draws Pixi meshes with our shader, for large rigs. `src/api` is the public display object (`MarrowSpine`) on top of a pose engine and a view.
 
+The Canvas renderer of Pixi has a third mode, the canvas mode. No option asks for it: the renderer that is about to draw a view decides. It draws the vertex ranges of the template with images and clip paths of a 2D context. Its code is the files `src/render/canvas-*.ts`, one chunk that loads on demand. `docs/DESIGN.md` section 7.7 has the design.
+
 `src/pose` has two engines behind one interface: `legacy` plays 4.1 and 4.2 skeletons, `v43` plays 4.3 skeletons. The official runtimes mix animations differently, so the two engines do not share a player. Each engine ports the constraint solvers and the update order of its own official runtime.
 
 The engines solve every constraint: IK, transform, path, physics and sliders. A slider of 4.3 writes the applied pose. So `PoseState` holds what the view draws, and the animated pose of what a slider touches stays inside the engine. `PoseState.yDown` is the official static `Skeleton.yDown`: the display object sets it, and physics reads it for the direction of gravity.
@@ -97,6 +99,7 @@ The engines solve every constraint: IK, transform, path, physics and sliders. A 
 - An optimization that is on by default must be exact. It needs a test that runs it on and off.
 - An optimization that is not exact to the bit is an option. Its doc states what changes in the picture, and the pixel check bounds it. `tightMesh: 'on'` is the first one.
 - The two render modes each pass the pixel check against the official runtime. They are not equal to each other to the bit, and the pixel check bounds their difference.
+- The canvas mode passes a pixel check against pixi-marrow on WebGL. A 2D context smooths every edge, so the two pictures are close and never equal. `scripts/render/canvas-check.mjs` holds the bounds and says what they rest on.
 - A change of draw order, visibility, attachment or color never makes Pixi rebuild the instructions of a render group. The runtime rewrites the data in place.
 - The package registers nothing with Pixi at import. It has no side effects.
 - Work follows change. A pose state has a version and stamps per bone and slot. A value never changes without its stamp, and the parity suite checks that. Code that writes a pose array calls `touchPose` or sets the stamps.
@@ -116,7 +119,7 @@ The engines solve every constraint: IK, transform, path, physics and sliders. A 
 | Add an official fixture | Add the rig name to `rigs` in `fixtures/manifest.json`, then run `pnpm fixtures:refresh`. |
 | Add your own fixture | Put the skeleton and its atlas into `fixtures/local/`. |
 | Add an error code | Extend `MarrowErrorCode` in `src/base/errors.ts` and throw it with a `fix`. |
-| Accept a size change | Run `pnpm size:update`, which writes `ci/size-baseline.json`. `pnpm size:check` fails when an import grew more than 10 percent over that baseline. It also fails above the fixed limits of `scripts/size-limit.mjs`. The root import is <!-- fact:size.root -->32<!-- /fact --> kB gzipped, and its limit is <!-- fact:size.limit.root -->32.5<!-- /fact --> kB. The readers, the pose engines, the mesh mode and the clip code load on demand, and each has a limit of its own. Raise a limit only in a commit of its own that says why. |
+| Accept a size change | Run `pnpm size:update`, which writes `ci/size-baseline.json`. `pnpm size:check` fails when an import grew more than 10 percent over that baseline. It also fails above the fixed limits of `scripts/size-limit.mjs`. The root import is <!-- fact:size.root -->33<!-- /fact --> kB gzipped, and its limit is <!-- fact:size.limit.root -->33<!-- /fact --> kB. The readers, the pose engines, the mesh mode and the clip code load on demand, and each has a limit of its own. Raise a limit only in a commit of its own that says why. |
 | Add a docs page | Add an `.mdx` file under `apps/site/src/pages` with `layout`, `title` and `description` in its frontmatter. Add an entry to `PAGES` in `apps/site/src/lib/site.ts` for the navigation, and one to `SEO` in `apps/site/src/lib/seo.ts`. A code sample is a region of a file in `apps/site/src/snippets`, shown with `<Snippet>`. A number comes from `scripts/facts.json` by an import. The build writes the sitemap, `llms.txt`, `llms-full.txt` and the `.md` twin of the page. |
 | Accept a change in bytes per instance | Run `pnpm memory:update`. |
 | Release a version | Follow section 8. |
@@ -162,13 +165,17 @@ The pixel check ends with a game check. Its cases come from a bundle built as a 
 
 Then, in both render modes, it makes a running game lose its WebGL context and restores the context. The frames after the restore must equal the frames of a run that kept its context. `node scripts/render/restore-check.mjs` runs that step alone.
 
-Its last step builds three rigs with AssetPack and loads them through a Pixi manifest, at resolutions 1 and 0.5. With `MarrowSpine.from`, pixi-marrow must load the same files and draw the same frames as the official runtime with `Spine.from`. `node scripts/render/assets-check.mjs` runs that step alone.
+The next step builds three rigs with AssetPack and loads them through a Pixi manifest, at resolutions 1 and 0.5. With `MarrowSpine.from`, pixi-marrow must load the same files and draw the same frames as the official runtime with `Spine.from`. `node scripts/render/assets-check.mjs` runs that step alone.
+
+Its last step is for the Canvas renderer. It draws rigs with `preference: 'canvas'` and with `preference: 'webgl'`, and holds the frames of the two to the bounds of the canvas mode. `node scripts/render/canvas-check.mjs` runs that step alone, and `--software` runs it with Chrome in software.
 
 `apps/site` is the docs site: `pnpm site:dev`, `pnpm site:build`. It is the one real bundle in the repo. Build it after a change to what loads on demand.
 
 `fixtures/bzzz` holds the symbol rigs of a real slot game: they run in the parity suite like the official examples.
 
 Measure every change that may cost or save time. `pnpm bench:ab` runs pixi-marrow against the official Pixi runtime in headless Chrome: CPU time, frame time, draw calls and heap per instance. `--scene=rest`, `little`, `mixed` and `moved` measure skeletons that stand still or move little. `pnpm bench:ab --mode=overdraw` compares tight meshes on and off. It prints the spread between runs: a difference inside the spread is not a result. It measures this one machine, not phones.
+
+`pnpm bench:canvas` measures how many instances of a rig hold 60 frames per second on the Canvas renderer and on WebGL.
 
 Library changes need a changeset. Run `pnpm changeset`.
 

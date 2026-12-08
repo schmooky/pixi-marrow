@@ -6,10 +6,15 @@ import { ruleOf } from '../../src/diagnose/hits';
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 describe('the catalogue of the performance rules', () => {
-    it('has the ids MARROW001 to MARROW025 in order, each with its docs address', () => {
-        expect(RULES).toHaveLength(25);
+    it('has the ids MARROW001 to MARROW027 in order without the retired one, each with its docs address', () => {
+        // MARROW026 is retired, so the rule after MARROW025 is MARROW027
+        const ids = Array.from({ length: 27 }, (_, index) => `MARROW${String(index + 1).padStart(3, '0')}`).filter(
+            (id) => id !== 'MARROW026',
+        );
+
+        expect(RULES).toHaveLength(26);
         RULES.forEach((rule, index) => {
-            expect(rule.id).toBe(`MARROW${String(index + 1).padStart(3, '0')}`);
+            expect(rule.id).toBe(ids[index]);
             expect(rule.docs).toBe(`${RULES_DOCS}#${rule.id.toLowerCase()}`);
             expect(rule.slug).toMatch(/^[a-z0-9-]+$/);
             expect(ruleOf(rule.id)).toBe(rule);

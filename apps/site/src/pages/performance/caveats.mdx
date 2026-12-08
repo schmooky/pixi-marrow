@@ -318,11 +318,13 @@ Rule: [MARROW024](/performance/rules/#marrow024).
 
 ## WebGL1 and Canvas
 
-**What you see.** On WebGL1, a skeleton with `skinning: 'gpu'` or instancing does not draw. On Canvas, no skeleton draws. The rest of the game goes on.
+**What you see.** On WebGL1, a skeleton with `skinning: 'gpu'` or instancing does not draw. The rest of the game goes on. On Canvas, a frame with many skeletons that have meshes takes long.
 
-**Why.** Pixi uses WebGL1 where a browser has no WebGL2. The batched mode and the mesh mode with `skinning: 'cpu'` draw there with programs of GLSL 1.00. The shaders of `skinning: 'gpu'` and instancing need WebGL2 or WebGPU. On WebGL1 the runtime warns once about them. The Canvas renderer of Pixi draws no skeleton and warns once: `pixi-marrow: this renderer draws no skeleton. Use WebGL2 or WebGPU.`
+**Why.** Pixi uses WebGL1 where a browser has no WebGL2. The batched mode and the mesh mode with `skinning: 'cpu'` draw there with programs of GLSL 1.00. The shaders of `skinning: 'gpu'` and instancing need WebGL2 or WebGPU. On WebGL1 the runtime warns once about them.
 
-**Fix.** On WebGL1, set `skinning: 'cpu'`. Check `app.renderer.context.webGLVersion` after `app.init`. On Canvas, show a message to a player whose browser has no WebGL.
+The Canvas renderer of Pixi has a 2D context and no triangles. The runtime draws one image for each region there, and one image for each triangle of a mesh that bends. Skeletons share no draw call. `stats.drawCalls` counts the images of a frame, and rule [MARROW027](/performance/rules/#marrow027) names a skeleton of more than 256.
+
+**Fix.** On WebGL1, set `skinning: 'cpu'`. Check `app.renderer.context.webGLVersion` after `app.init`. On Canvas, show fewer skeletons with meshes at a time, or use rigs of regions. Keep a tint constant: a tint that changes in every frame makes new copies of the regions. [Good to know](/good-to-know/#canvas) lists what the canvas mode does.
 
 ## Context loss
 

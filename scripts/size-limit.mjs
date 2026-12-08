@@ -33,7 +33,8 @@ export const ROOT_IMPORT_ENTRY = 'root (MarrowSpine)';
  * grow without a word. Raise one as the root limit is raised: in a commit of its own that says why.
  *
  * The mesh mode went from 18 to 18.5 kB on 2026-12-08. Its display object now tells the view
- * which renderer draws it, so that a Canvas renderer gets the canvas mode.
+ * which renderer draws it, so that a Canvas renderer gets the canvas mode. The canvas mode is the
+ * size of that day plus 3 percent, rounded up to half a kilobyte.
  */
 export const ON_DEMAND_LIMITS = {
     'on demand (reader of 4.1 and 4.2 JSON)': 9.5 * 1024,
@@ -44,6 +45,7 @@ export const ON_DEMAND_LIMITS = {
     'on demand (pose engine of 4.3)': 34 * 1024,
     'on demand (mesh mode)': 18.5 * 1024,
     'on demand (clipping)': 8 * 1024,
+    'on demand (canvas mode)': 6.5 * 1024,
 };
 
 /**

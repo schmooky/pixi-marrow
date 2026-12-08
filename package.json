@@ -32,6 +32,7 @@
     "check:dead": "knip",
     "check:render": "node scripts/fixtures.mjs && node scripts/check-render.mjs",
     "bench:ab": "node scripts/fixtures.mjs && node scripts/bench/ab.mjs",
+    "bench:canvas": "node scripts/fixtures.mjs && node scripts/bench/canvas.mjs",
     "site:dev": "pnpm build && pnpm --filter @pixi-marrow/site dev",
     "site:build": "pnpm build && pnpm --filter @pixi-marrow/site build",
     "site:typecheck": "pnpm --filter @pixi-marrow/site typecheck",
