@@ -1,5 +1,6 @@
 import { Container, Texture } from 'pixi.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { viewOf } from '../../src/api/view-of';
 import { type MarrowAsset, MarrowSpine, type PerfEntry, type PerfFeature } from '../../src/index';
 import { loadMeshCode } from '../../src/render/mesh-code';
 import type { SkeletonView } from '../../src/render/skeleton-view';
@@ -253,6 +254,22 @@ describe('the rows of the perf report about the cuts of overdraw', () => {
                 { value: 'off', reason },
                 { value: 'off', reason },
             ]);
+            expect(spine.stats.tightRanges).toBe(0);
+        });
+
+        it('is off for good after the Canvas renderer drew the skeleton, and names no rule for it', async () => {
+            const spine = create(await shapesAsset(), { tightMesh: 'on' });
+
+            spine.update(FRAME);
+            expect((await row(spine, 'tightMesh')).value).toBe('on');
+            // what draws the view says so when a Canvas renderer is about to draw it
+            viewOf(spine)?.useCanvas(true);
+            spine.update(FRAME);
+            const reason = `the Canvas renderer drew the skeleton, and its 2D context smooths every edge. ${STAYS}`;
+
+            for (const feature of ['tightMesh', 'occlusion'] as const) {
+                expect(await row(spine, feature)).toEqual({ feature, value: 'off', reason });
+            }
             expect(spine.stats.tightRanges).toBe(0);
         });
     });

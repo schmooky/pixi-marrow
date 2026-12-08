@@ -57,6 +57,7 @@ The import of `MarrowSpine` is not all the code that a game downloads. The first
 | Pose engine for 4.3 | First skeleton of 4.3 | {facts.size.engines.v43} |
 | Mesh mode | First skeleton that draws with meshes | {facts.size.meshMode} |
 | Clipping | First skeleton with a clipping attachment | {facts.size.clipping} |
+| Canvas mode | First skeleton that a Canvas renderer draws | {facts.size.canvasMode} |
 
 So the first skeleton costs the root, one reader and one engine. A game with skeletons of 4.2 and of 4.3 loads both engines. A game that never clips never loads the clipper. The cuts of overdraw, the idle cache, baked playback and the perf report load on demand too, and this table does not count them.
 

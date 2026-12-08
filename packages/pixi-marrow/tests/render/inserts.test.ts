@@ -54,7 +54,7 @@ interface Scene {
     sizes(): number[];
 }
 
-async function scene(renderMode: DrawMode, slots: readonly CoverSlot[] = SLOTS): Promise<Scene> {
+async function scene(renderMode: Exclude<DrawMode, 'canvas'>, slots: readonly CoverSlot[] = SLOTS): Promise<Scene> {
     const stage = createStage();
     const rig = await coverRig(slots, { renderMode, occlusion: 'off' });
     const inserts = new ViewInserts(rig.view);

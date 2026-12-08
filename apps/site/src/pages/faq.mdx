@@ -44,7 +44,7 @@ The pixel check of the repo compares both renderers with the official runtime. [
 
 WebGL1: yes. Pixi uses WebGL1 where a browser has no WebGL2. The batched mode and the mesh mode with `skinning: 'cpu'` draw there. The default options draw there. `skinning: 'gpu'` and instancing need WebGL2 or WebGPU: on WebGL1 they draw no skeleton and warn once.
 
-Canvas: no. On the Canvas renderer, pixi-marrow draws no skeleton and warns once in the console. The rest of the app goes on. The official runtime has a Canvas renderer. So a game that must run on Canvas needs the official runtime.
+Canvas: yes, in a mode of its own. The 2D context draws one image for each region and for each triangle of a mesh that bends. Clipping, blend modes, tint and dark colors draw there. Skeletons share no draw call, and the cuts of overdraw are off. [Good to know](/good-to-know/#canvas) lists what works and what it costs.
 
 ## How many draw calls does a Spine skeleton take in PixiJS?
 

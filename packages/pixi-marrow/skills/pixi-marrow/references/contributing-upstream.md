@@ -10,7 +10,7 @@ Ask the user before you file an issue or open a pull request. Show the draft fir
 2. Read the `fix` and the `code` of the `MarrowError`. Most errors name the change that makes the call work.
 3. Search the open and the closed issues for the code, the warning or the feature.
 4. For a slow scene, run the diagnose hook first. A rule that fires has a fix of its own. See [performance.md](performance.md).
-5. Check the scope. These are not planned: the Canvas 2D renderer, Spine 3.8 and 4.0, a runtime dependency on `spine-core`, and edits of skeletons.
+5. Check the scope. These are not planned: Spine 3.8 and 4.0, a runtime dependency on `spine-core`, and edits of skeletons.
 6. Make the smallest case that shows it: one skeleton, one call. With `pixi-marrow/core`, a case can run in Node with no renderer.
 
 ## A bug
@@ -52,7 +52,7 @@ Open https://github.com/schmooky/pixi-marrow/issues/new?template=feature.yml. Th
 |---|---|
 | What do you need to do | The game or the tool, not the API. The maintainers can find a better API than the one you thought of |
 | What do you do today | The stand-in that the game uses now, or how the official runtime does it |
-| Scope | A box that says that the need is not Canvas 2D, Spine 3.8 or Spine 4.0 |
+| Scope | A box that says that the need is not Spine 3.8 or Spine 4.0 |
 
 A draft:
 

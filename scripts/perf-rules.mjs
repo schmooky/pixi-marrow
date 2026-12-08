@@ -392,7 +392,22 @@ export const RULES = [
         check: 'The `start` events of the skeleton outnumber its `end` events from frame to frame.',
         fix: 'Let a mix end before the next change, or change with `mix: 0`.',
     },
-].map((rule) => ({ ...rule, since: SINCE, docs: `${DOCS}#${rule.id.toLowerCase()}` }));
+    {
+        id: 'MARROW027',
+        slug: 'canvas-many-images',
+        title: 'A skeleton draws many images on the Canvas renderer',
+        severity: 'warn',
+        cost: ['draw-calls'],
+        detect: 'static',
+        pattern:
+            'The Canvas renderer of Pixi draws the skeleton, and one frame of it takes more than 256 images. That is a skeleton with meshes that bend.',
+        does: 'A 2D context has no triangles. The runtime draws one image for a region and for a mesh that does not bend. A mesh that bends takes one clipped image for each triangle. A desktop draws some thousand such images in a frame of 60 per second, a 2D context without a GPU fewer.',
+        source: 'src/render/canvas-draw.ts',
+        check: '`render.mode` is `canvas` and `render.drawCalls` is above 256.',
+        fix: 'Draw with WebGL or WebGPU where the device has one. For the Canvas renderer, show fewer such skeletons at a time, or use rigs of regions and of meshes with few triangles.',
+        since: '0.4.0',
+    },
+].map((rule) => ({ ...rule, since: rule.since ?? SINCE, docs: `${DOCS}#${rule.id.toLowerCase()}` }));
 
 /**
  * The rules that left the catalogue. Their ids stay reserved, so no later rule takes one. The

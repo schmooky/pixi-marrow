@@ -68,15 +68,25 @@ describe('the docs address of a warning', () => {
         expect(stray).toMatch(/ https:\S+\/bones-and-placeholders\/#follow-a-bone$/);
     });
 
-    it('ends the warning of a renderer that draws no skeleton', () => {
+    it('ends the warning of a WebGL1 device without 32-bit indices', () => {
         const renderer = {
-            type: 4,
+            gl: { isContextLost: () => false },
+            context: { webGLVersion: 1, supports: { uint32Indices: false } },
             runners: { prerender: { add: () => undefined }, postrender: { add: () => undefined } },
         };
         const [text] = warnings(() => watchContext(renderer as never));
 
-        expect(text).toBe(
-            'pixi-marrow: this renderer draws no skeleton. Use WebGL2 or WebGPU. https://pixi-marrow.schmooky.dev/good-to-know/#limits',
+        expect(text).toMatch(
+            /^pixi-marrow: this WebGL1 device has no 32-bit indices\. .* https:\S+\/good-to-know\/#limits$/,
         );
+    });
+
+    it('gives no warning for the Canvas renderer, which draws skeletons in the canvas mode', () => {
+        const renderer = {
+            type: 4,
+            runners: { prerender: { add: () => undefined }, postrender: { add: () => undefined } },
+        };
+
+        expect(warnings(() => watchContext(renderer as never))).toEqual([]);
     });
 });

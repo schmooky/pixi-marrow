@@ -32,11 +32,9 @@ import { DOCS_SITE } from '../base/errors';
  * another renderer, from a callback. So each render keeps the answers it found and gives them
  * back when it ends, and the outer render goes on with its own.
  *
- * A renderer that is neither WebGL nor WebGPU, as the Canvas renderer of Pixi, counts as lost for
- * good, and says so once with `console.warn`. The skeletons draw nothing there, and the rest of
- * the app goes on. An error thrown in a render would stop the ticker of Pixi, and with it the
- * whole app. The words of the warning are short: this is in the root import, which is near its
- * limit.
+ * The Canvas renderer of Pixi has no context to lose, and never counts as lost. A skeleton draws
+ * there in a mode of its own, see `canvas-paint.ts`: {@link isCanvas} tells what draws a view
+ * that such a renderer is about to draw it.
  */
 
 /** The renderers that tell this module before each of their renders. */
@@ -84,14 +82,14 @@ export function isWebGL1(renderer: Renderer): boolean {
 }
 
 /**
- * Whether a renderer can draw no skeleton at all: one that is neither WebGL nor WebGPU, as the
- * Canvas renderer of Pixi.
+ * Whether a renderer is the Canvas renderer of Pixi, which draws with a 2D context. A skeleton
+ * draws there in the canvas mode.
  *
  * @example
- * if (drawsNothing(renderer)) stats.drawCalls = 0;
+ * gate.useCanvas(isCanvas(renderer));
  */
-export function drawsNothing(renderer: Renderer): boolean {
-    // the types of Pixi are bits: 1 is WebGL and 2 is WebGPU. A renderer of a test has none
+export function isCanvas(renderer: Renderer): boolean {
+    // the types of Pixi are bits: 1 is WebGL, 2 is WebGPU and 4 is Canvas. A renderer of a test has none
     return renderer.type > 2;
 }
 
@@ -100,9 +98,8 @@ export function drawsNothing(renderer: Renderer): boolean {
  * call for a renderer adds one listener to it, later calls do nothing. Call it before the
  * renderer first draws a skeleton: the answer for the render that is under way is set at once.
  *
- * A renderer without a WebGL context, as the one of WebGPU, never counts as lost. A renderer
- * whose `type` names neither WebGL nor WebGPU always counts as lost, and warns once. A renderer
- * of WebGL1 without 32-bit indices warns once too.
+ * A renderer without a WebGL context, as the one of WebGPU or the Canvas renderer, never counts
+ * as lost. A renderer of WebGL1 without 32-bit indices warns once.
  *
  * @example
  * watchContext(renderer);
@@ -111,13 +108,8 @@ export function drawsNothing(renderer: Renderer): boolean {
 export function watchContext(renderer: Renderer): void {
     if (watched.has(renderer)) return;
     watched.add(renderer);
-    const none = drawsNothing(renderer);
     const one = isWebGL1(renderer);
 
-    if (none)
-        console.warn(
-            `pixi-marrow: this renderer draws no skeleton. Use WebGL2 or WebGPU. ${DOCS_SITE}good-to-know/#limits`,
-        );
     // WebGL1 has 32-bit indices only with OES_element_index_uint, and Pixi draws nothing without it
     if (one && 'gl' in renderer && !renderer.context.supports.uint32Indices)
         console.warn(
@@ -127,7 +119,7 @@ export function watchContext(renderer: Renderer): void {
     const watch = {
         prerender(): void {
             outer.push((lost ? 1 : 0) | (old ? 2 : 0));
-            lost = none || ('gl' in renderer && renderer.gl.isContextLost());
+            lost = 'gl' in renderer && renderer.gl.isContextLost();
             old = one;
         },
         postrender(): void {

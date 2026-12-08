@@ -8,7 +8,7 @@ pixi-marrow is not a drop-in replacement for `@esotericsoftware/spine-pixi-v8` o
 
 1. **The Spine version of the files.** pixi-marrow plays exports of Spine 4.1, 4.2 and 4.3. Export older projects again from a newer editor.
 2. **The PixiJS version.** pixi-marrow needs PixiJS 8.23 or later. A game on pixi-spine is on PixiJS v7 or older, so it moves to v8 first.
-3. **The renderer.** pixi-marrow draws on WebGL2, WebGPU and WebGL1. It draws nothing on the Canvas renderer.
+3. **The renderer.** pixi-marrow draws on WebGL2, WebGPU, WebGL1 and Canvas. On the Canvas renderer skeletons share no draw call, and `stats.renderMode` is `canvas`.
 4. **What the code uses.** Read [What is not there](#what-is-not-there). When the game needs one of those, stay with the official runtime, or ask the user.
 
 Find the calls that change:
@@ -147,7 +147,6 @@ pixi-marrow has no call for these. Say so to the user, and use the stand-in when
 | `skeletonBounds` for hit tests on bounding box attachments | A Pixi `hitArea`, or a container on a bone with `follow` |
 | `allowMissingRegions` | Fix the atlas. A missing region throws `invalid-data` |
 | `beforeUpdateWorldTransforms`, `afterUpdateWorldTransforms` | None inside an update. A write through `hero.bone(name)` takes effect with the next update, until an animation that keys the bone writes it again |
-| The Canvas renderer | None |
 | Spine 4.0 and older | Export again from Spine 4.1 or newer |
 | A single-file build | None. The package is ES modules that load on demand |
 | PixiJS before 8.23 | Update Pixi to 8.23 or later |

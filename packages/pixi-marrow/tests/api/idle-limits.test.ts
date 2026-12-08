@@ -219,4 +219,15 @@ describe('the limits of the idle cache', () => {
         ]);
         expect(fake.renders).toHaveLength(crowd.length);
     });
+
+    it('makes no image on the Canvas renderer, which has no render texture to hold one', async () => {
+        const spine = await resting();
+        const fake = fakeRenderer(spine);
+
+        // the Canvas renderer of Pixi has the type 4
+        Reflect.set(fake.renderer, 'type', 4);
+        expect(framesUntilCached(spine, fake, IDLE_WAIT + 10)).toBe(-1);
+        expect(fake.renders).toEqual([]);
+        expect(viewContainer(spine).visible).toBe(true);
+    });
 });

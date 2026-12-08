@@ -15,8 +15,14 @@ import type { PagePixels } from '../geometry/outlines';
 /** The formats of four bytes per pixel with alpha in the last one. */
 const BYTE_FORMATS: readonly string[] = ['rgba8unorm', 'rgba8unorm-srgb', 'bgra8unorm', 'bgra8unorm-srgb'];
 
-/** An image a 2D canvas can draw: an object with a size. Typed arrays and lists do not pass. */
-function isDrawable(resource: unknown): resource is CanvasImageSource {
+/**
+ * Whether a value is an image a 2D canvas can draw: an object with a size. Typed arrays and
+ * lists do not pass.
+ *
+ * @example
+ * if (isDrawable(source.resource)) context.drawImage(source.resource, 0, 0);
+ */
+export function isDrawable(resource: unknown): resource is CanvasImageSource {
     if (typeof resource !== 'object' || resource === null) return false;
     if (ArrayBuffer.isView(resource) || Array.isArray(resource)) return false;
 

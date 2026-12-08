@@ -17,8 +17,8 @@ import { buildTemplate } from './template';
  * meshes draws in a batch until that code is there.
  */
 
-/** The `renderMode` option: a mode by name, or `auto`, which lets the view pick. */
-export type RenderMode = 'auto' | DrawMode;
+/** The `renderMode` option: a mode of the GPU by name, or `auto`, which lets the view pick. */
+export type RenderMode = 'auto' | 'mesh' | 'batched';
 
 /**
  * Why a view should draw in a mode.
@@ -27,8 +27,9 @@ export type RenderMode = 'auto' | DrawMode;
  * - `small`: `auto` batches a skeleton of up to {@link AUTO_BATCH_VERTICES} vertices.
  * - `large`: `auto` draws a larger skeleton with meshes.
  * - `limit`: a renderer drew the view whose batches sample fewer textures than a run needs.
+ * - `canvas`: the Canvas renderer of Pixi drew the view last. The option does not count there.
  */
-export type ModeReason = 'option' | 'small' | 'large' | 'limit';
+export type ModeReason = 'option' | 'small' | 'large' | 'limit' | 'canvas';
 
 /**
  * The most vertices a skeleton can have for `auto` to batch it. The count is that of the batch:
@@ -52,13 +53,15 @@ export const AUTO_BATCH_VERTICES = 1024;
  * Why a view should draw in the mode it should, for its option. {@link modeFor} names the mode.
  *
  * `vertices` are the vertices the skeleton has in a batch. `refused` says that a renderer could
- * not batch the skeleton, see `DrawGate.refuseBatch`.
+ * not batch the skeleton, see `DrawGate.refuseBatch`. `flat` says that a Canvas renderer drew the
+ * view last, see `DrawGate.useCanvas`.
  *
  * @example
  * const reason = modeReason('auto', layout.plain, false);
  * console.log(modeFor('auto', reason), reason); // 'batched' 'small'
  */
-export function modeReason(choice: RenderMode, vertices: number, refused: boolean): ModeReason {
+export function modeReason(choice: RenderMode, vertices: number, refused: boolean, flat = false): ModeReason {
+    if (flat) return 'canvas';
     if (choice === 'mesh') return 'option';
     if (refused) return 'limit';
     if (choice === 'auto') return vertices > AUTO_BATCH_VERTICES ? 'large' : 'small';
@@ -73,6 +76,8 @@ export function modeReason(choice: RenderMode, vertices: number, refused: boolea
  * modeFor('auto', 'large'); // 'mesh'
  */
 export function modeFor(choice: RenderMode, reason: ModeReason): DrawMode {
+    if (reason === 'canvas') return 'canvas';
+
     return reason === 'small' || (reason === 'option' && choice === 'batched') ? 'batched' : 'mesh';
 }
 

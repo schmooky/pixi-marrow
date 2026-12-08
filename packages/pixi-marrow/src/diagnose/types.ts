@@ -92,10 +92,11 @@ export interface SkeletonInspection {
         constraints: Record<string, number>;
     };
     render: {
-        mode: 'mesh' | 'batched';
+        /** The mode the skeleton draws in. `canvas` is the mode of the Canvas renderer. */
+        mode: 'mesh' | 'batched' | 'canvas';
         /** The `renderMode` option. */
         option: 'auto' | 'mesh' | 'batched';
-        /** Why the skeleton draws in its mode: `option`, `small`, `large` or `limit`. */
+        /** Why the skeleton draws in its mode: `option`, `small`, `large`, `limit` or `canvas`. */
         modeReason: string;
         /** The vertices the skeleton has in a batch, which `auto` decides by, and the limit. */
         batchVertices: number;

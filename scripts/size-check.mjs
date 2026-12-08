@@ -122,6 +122,7 @@ export const ON_DEMAND = {
     'on demand (pose engine of 4.3)': { module: 'pose/v43/index.js', fact: 'engines.v43' },
     'on demand (mesh mode)': { module: 'render/mesh-paint.js', fact: 'meshMode' },
     'on demand (clipping)': { module: 'render/batch-clip.js', fact: 'clipping' },
+    'on demand (canvas mode)': { module: 'render/canvas-paint.js', fact: 'canvasMode' },
 };
 
 const gzip = (code) => gzipSync(code, { level: 9 }).length;

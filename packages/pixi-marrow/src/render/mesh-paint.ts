@@ -1,15 +1,15 @@
 import { type Bounds, type Buffer, type Container, RenderContainer, type Renderer, type TextureSource } from 'pixi.js';
-import { DOCS_SITE, MarrowError } from '../base/errors';
+import { MarrowError } from '../base/errors';
 import { i16, i32 } from '../geometry/read';
 import type { SkeletonModel } from '../model/model';
 import { isNewer, type PoseState } from '../pose/state';
 import { clipCode, clipCodeMissing } from './clip-code';
-import { drawsNothing, isWebGL1 } from './context-watch';
+import { isCanvas, isWebGL1 } from './context-watch';
 import { bendsEdges, type DrawGate } from './gate';
 import { instanceBlock, instanceLayout, setupVertices, unionSpread } from './instance-layout';
 import { InstancePaint, type InstanceWhy } from './instance-paint';
 import type { MeshCode } from './mesh-code';
-import { linkMeshPipe } from './mesh-pipe';
+import { linkMeshPipe, warnGpuOnWebGL1 } from './mesh-pipe';
 import { vertexBuffer } from './pages';
 import { type PosePass, poseEntries } from './pose-pass';
 import { RangeMesh, type VertexBuffers } from './range-mesh';
@@ -47,21 +47,6 @@ export interface MeshPaintOptions extends Omit<DrawRangesOptions, 'buffers' | 'b
     readonly gate: DrawGate;
     /** The counters of the view. The paint counts the bytes it uploads. */
     readonly stats: ViewStats;
-}
-
-/** Whether the warning of {@link warnGpuOnWebGL1} was given. */
-let warnedGpu = false;
-
-/** Says once that `skinning: 'gpu'` draws nothing on WebGL1, and returns true. */
-function warnGpuOnWebGL1(): boolean {
-    if (!warnedGpu) {
-        warnedGpu = true;
-        console.warn(
-            `pixi-marrow: skinning: 'gpu' and instancing need WebGL2. Set skinning: 'cpu' for WebGL1. ${DOCS_SITE}good-to-know/#limits`,
-        );
-    }
-
-    return true;
 }
 
 /**
@@ -130,14 +115,18 @@ export class MeshPaint {
         // a renderer that was created before this code loaded may have no pipe for meshes
         this.stats = stats;
         this.container.onRender = (renderer): void => {
+            const flat = isCanvas(renderer);
+
             if (renderer !== this.linked) {
-                linkMeshPipe(renderer);
                 this.linked = renderer;
+                // the Canvas renderer draws no mesh: the view leaves the mesh mode before Pixi collects it
+                gate.useCanvas(flat);
+                if (!flat) linkMeshPipe(renderer);
                 // the shaders of skinning: 'gpu' are GLSL 3.00 alone, see `glsl100.ts`
-                this.blind = drawsNothing(renderer) || (gpu && isWebGL1(renderer) && warnGpuOnWebGL1());
+                this.blind = !flat && gpu && isWebGL1(renderer) && warnGpuOnWebGL1();
                 if (this.blind) stats.drawCalls = stats.maskDraws = stats.indices = 0;
             }
-            this.flush();
+            if (!flat) this.flush();
         };
         this.positions = vertexBuffer(template.positions, 'marrow-positions');
         this.statics = vertexBuffer(template.statics, 'marrow-uvs');
@@ -329,7 +318,7 @@ export class MeshPaint {
 
         ranges.build(template, seen.list, seen.clips, skipped, seen.count, seen);
         this.note('indices', sent.indices - before);
-        // a renderer that can draw no skeleton drew the view last: nothing draws
+        // a renderer that cannot run the shaders of the view drew it last: nothing draws
         stats.maskDraws = this.blind ? 0 : ranges.masks * 2;
         stats.drawCalls = this.blind ? 0 : ranges.active + stats.maskDraws;
         stats.indices = this.blind ? 0 : ranges.indices;

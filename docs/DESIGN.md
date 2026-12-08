@@ -69,8 +69,9 @@ Goals, in priority order:
 
 Non-goals:
 
-- Canvas 2D. On the Canvas renderer no skeleton draws, and `console.warn` says so once. The rest of the app continues, because an error thrown in a render would stop Pixi's ticker.
 - `skinning: 'gpu'` and instancing on WebGL1. Their shaders read data textures with `texelFetch` and integer math, which GLSL 1.00 does not have. On WebGL1 these views draw nothing, and `console.warn` says so once.
+
+The Canvas renderer of Pixi was a non-goal until 0.4. A skeleton draws there in a third mode since then, see 7.7.
 
 WebGL1 draws the batched mode, the mesh mode with `skinning: 'cpu'` and clip masks. Pixi uses WebGL1 where a browser has no WebGL2: old machines, old phones and some blocked drivers. Every program is GLSL 3.00. A shader of these three also has a program of GLSL 1.00, made from the same sources, see `src/render/glsl100.ts`:
 
@@ -376,7 +377,7 @@ Baked animations replace steps 2 to 4 with one number: the clip time.
 
 ### 7.2 Two render modes
 
-Both modes exist, the batched mode since M5.
+Both modes exist, the batched mode since M5. They are the modes of a GPU renderer. The Canvas renderer has a third mode, see 7.7.
 
 | Mode | For | Draw calls | Placement of vertices |
 |---|---|---|---|
@@ -580,6 +581,62 @@ Built after M6, for games that put their own Pixi objects into a rig.
 - Cost of `attach`: each attached slot costs one more draw call of the skeleton, plus the draw calls of the container. That holds in both render modes, because a foreign object ends a batch. A draw order key that moves slots across an attached slot rewrites indices and rebuilds nothing. The official runtime rebuilds 15 times in the scene that measures this.
 - A skeleton at rest with containers still rests: a container moves only when the stamp of its bone is newer.
 - The code that draws attached containers is a chunk of 1.4 kB that loads with the first `attach` of a web page. The container does not show for a frame or two until then.
+
+### 7.7 The canvas mode
+
+The Canvas renderer of Pixi has a 2D context and no GPU program. It draws images under an affine transform, clip paths and four blend modes that matter here. A skeleton draws there in a third mode, `canvas`. `DrawMode` is `mesh`, `batched` or `canvas`. The option `renderMode` keeps its three values, because no game asks for the canvas mode: the renderer decides.
+
+Why a third mode and not another backend below the two modes:
+
+- The batched mode writes into the buffer of a batch, and the mesh mode into buffers of meshes. A 2D context takes neither. The canvas mode reads the vertex ranges of the template, which the pose core fills in both other modes too.
+- The view already changes its mode at run time, and what draws in a mode already loads on demand. The canvas mode uses both. Its code is one chunk, and a game on WebGL or WebGPU never loads it.
+
+How a view gets there. The display object of each mode has `onRender`, which Pixi calls with the renderer before it collects the object. For a Canvas renderer it calls `DrawGate.useCanvas(true)`. The view then asks for the chunk, hides the body of the batched mode and draws nothing until the chunk is there. For a GPU renderer it calls `useCanvas(false)`, and the view goes back to the mode of its option. `ModeReason` has the value `canvas`, which comes before every other reason.
+
+How it draws, in `src/render/canvas-draw.ts`:
+
+- A region is one `drawImage`. Three of its corners give the affine transform from the pixels of the page to the canvas. A region that the atlas holds rotated needs nothing more, because its texture coordinates are rotated.
+- A mesh is tested first: do all its vertices lie within 0.1 pixels of the transform of its first triangle? Then no bone bends it, and one image draws it, clipped to the union of its triangles.
+- A mesh that bends draws one image for each triangle, clipped to the triangle. A 2D context smooths the edge of a clip path, so two triangles that touch would show a seam. Each triangle is therefore drawn 0.5 pixels larger: its corners move away from its center.
+- The alpha of a slot is `globalAlpha`. Additive is `lighter`, multiply and screen have their own names. An additive slot under a display object with a blend mode takes the mode of the display object, as the batch does.
+- A clipping attachment is a clip path between `save` and `restore`. An inverse clip of 4.3 adds a large rectangle and uses the even-odd rule.
+- A container that is attached between two slots splits the draw. The body draws up to the container, and a tail behind each container draws the next run.
+
+Color. A 2D context has no color to multiply an image by. A tinted slot draws from a copy of its region, made with `getImageData` and kept in `src/render/canvas-tint.ts`. The copy holds the light color and the dark color at once. A channel `c` becomes `c * light + (1 - c) * dark`, which is the two color tint of the shaders.
+
+A color is rounded to 65 steps for each channel, so a fade makes at most 65 copies of a region. All copies hold at most 8 million pixels, and the copy that was drawn longest ago goes first.
+
+To read pixels back is the slow part of a copy. So the pixels of a tinted region are read once and kept, up to 2 million pixels. A new copy is then one pass over the kept pixels with a table of 256 values for each channel. The animation of the coin changes its colors in every frame. With the kept pixels the bench held 66 instances of it, and 25 without them.
+
+A page of another origin without CORS gives no pixels. The 2D context then multiplies it, which has no dark color, and the console warns once.
+
+Premultiplied pages. A 2D context takes straight alpha. A premultiplied page gets one copy with every color divided by its alpha, in `src/render/canvas-pages.ts`. The bytes come from a WebGL context of the page reader, because a 2D canvas rounds low alpha away. Without WebGL the copy is the one Pixi makes.
+
+The arithmetic is in the headless core. `straightenPixels` and `tintPixels` of `src/geometry/straight-alpha.ts` change the pixels, and `src/geometry/canvas-map.ts` has the transforms. Both have unit tests.
+
+What is off. Both cuts of overdraw are off for a view that a Canvas renderer drew, for good: a smoothed edge is not exact. The idle cache makes no image, instancing and `skinning: 'gpu'` do not apply, and skeletons share nothing.
+
+The pixel check. `scripts/render/canvas-check.mjs` draws 20 cases with `preference: 'canvas'` and with `preference: 'webgl'` and compares the frames. The reference is pixi-marrow on WebGL, which the render check holds to the official runtime. The check proves that it can fail: a rig that stands 3 pixels off must be rejected.
+
+The two pictures are never equal, so the check has two bounds. At most 2 percent of the pixels of a rig may differ by more than 48 of 255 in a channel. The mean difference of a channel, over blocks of 4 by 4 pixels, may be at most 2.5 levels. With the GPU, the largest values of a run were 0.30 percent and 1.09 levels. With Chrome in software they were 0.16 percent and 1.54 levels.
+
+The cost. `pnpm bench:canvas` finds the most instances of a rig that hold 60 frames per second on a canvas of 1280 by 720 pixels. The run of 2026-12-08 is from an Apple M4 in headless Chrome 158, on PixiJS 8.23.0. It measures this one machine, not phones.
+
+| Rig | Canvas: instances, triangles, images | Canvas without a GPU | WebGL: instances, triangles |
+|---|---|---|---|
+| dragon-ess, 31 regions | 480, 29,760, 14,880 | 168 instances, 5,208 images | 4,096 and more, 253,952 |
+| coin-pro, 5 regions | 66, 660, 330 | 60 instances, 300 images | 4,096 and more, 61,440 |
+| goblins-pro, small meshes | 66, 14,916, 11,814 | 21 instances, 3,612 images | 3,584, 809,984 |
+| owl-pro, meshes with deforms | 52, 13,780, 10,660 | 20 instances, 4,640 images | 3,712, 983,680 |
+| spineboy-pro, regions and meshes | 44, 15,092, 11,308 | 15 instances, 3,855 images | 2,368, 812,224 |
+| celestial-circus-pro, large meshes | 16, 11,712, 11,040 | 5 instances, 3,440 images | 256, 187,392 |
+| raptor-pro, large weighted meshes | 15, 11,640, 11,325 | 5 instances, 3,775 images | 1,120, 869,120 |
+
+A frame of the canvas mode holds 11,000 to 15,000 images on that machine, and 3,400 to 5,200 without a GPU. The JavaScript of the render fills the frame: 12 to 15 ms of `renderer.render`. On WebGL the mesh rigs draw 16 to 75 times the triangles. The run stops at 4,096 instances, which the two rigs of regions reach on WebGL.
+
+The coin is the worst case of the tint. Its animation changes the colors of its slots in every frame, and its regions are about 300 by 300 pixels. So each instance needs new copies in most frames, and 330 images fill the frame. With one tint on every instance, spineboy held 42 instances, and 46 with a tint that changes in every frame. Its regions are small, and the 65 steps of a channel bound its copies.
+
+Rule MARROW027 names a skeleton that draws more than 256 images in a frame on the Canvas renderer.
 
 ## 8. Optimizations
 
@@ -1233,6 +1290,7 @@ Settled:
 3. Own pose core. No `spine-core` at run time.
 4. Must-haves: less overdraw, fewer batch breaks, premultiplied pipeline with additive in the batch.
 5. Licence: the Spine Runtimes License, chosen on 2026-11-12. The pose core is a port of the official source, so it is a derivative work of the Spine Runtimes.
+6. The Canvas renderer draws skeletons in a third mode, the canvas mode, decided on 2026-12-08. It was a non-goal before. Section 7.7 has the reasons and the limits.
 
 Open, each with a recommendation the design assumes:
 

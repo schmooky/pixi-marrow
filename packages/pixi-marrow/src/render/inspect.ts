@@ -1,7 +1,7 @@
 import { type Buffer, type Container, Mesh } from 'pixi.js';
 import { i16, i32 } from '../geometry/read';
 import { isNewer, type PoseState } from '../pose/state';
-import { GROUP_PAGES, layoutSlots } from './batch-layout';
+import { GROUP_PAGES, layoutSlots, type SlotLayout } from './batch-layout';
 import type { CoverTest } from './cover';
 import { type CutCodeState, cutCodeState } from './cut-code';
 import type { CutState } from './cut-state';
@@ -72,7 +72,7 @@ interface ModeReport {
     option: RenderMode;
     /** The mode the view draws in at the moment. */
     mode: DrawMode;
-    /** The mode the view should draw in. It is the mesh mode while {@link mode} is not, until the code of that mode is loaded. */
+    /** The mode the view should draw in. It is the mesh mode or the canvas mode while {@link mode} is not, until the code of that mode is loaded. */
     wanted: DrawMode;
     /** Why it should draw in that mode. */
     reason: ModeReason;
@@ -80,7 +80,7 @@ interface ModeReport {
     meshCode: MeshCodeState;
     /** Whether the vertex shader of the mesh mode places the vertices from the bone matrices: `skinning: 'gpu'`. */
     gpu: boolean;
-    /** Whether the view draws something. A view that no renderer can batch draws nothing until the code of the mesh mode is loaded. */
+    /** Whether the view draws something. A view that no renderer can batch draws nothing until the code of the mesh mode is loaded. A view on the Canvas renderer draws nothing until the code of the canvas mode is loaded. */
     drawn: boolean;
     /** The vertices the skeleton has in a batch when every region is a quad. `auto` decides by this number. */
     vertices: number;
@@ -99,8 +99,8 @@ interface ModeReport {
 
 /** How a view draws instanced, as plain data. */
 interface InstancingReport {
-    /** Why the view draws alone, or null while it draws instanced. `batched` in the batched mode. */
-    why: InstanceWhy | 'batched';
+    /** Why the view draws alone, or null while it draws instanced. `batched` in the batched mode, `canvas` in the canvas mode. */
+    why: InstanceWhy | 'batched' | 'canvas';
     /** The bodies of its run at the last build of the instructions. 0 before Pixi built them with it. */
     run: number;
     /** The instanced draws of that run in the last frame. */
@@ -320,7 +320,7 @@ function describeInstancing({ paints, template }: ViewParts, batched: boolean): 
     }
 
     return {
-        why: batched || mesh === undefined ? 'batched' : mesh.why,
+        why: paints.mode === 'canvas' ? 'canvas' : batched || mesh === undefined ? 'batched' : mesh.why,
         run: instance?.body.run?.members.length ?? 0,
         draws: instance?.body.run?.draws ?? 0,
         drawnWith: instance?.body.drawnWith ?? 0,
@@ -333,6 +333,30 @@ function describeInstancing({ paints, template }: ViewParts, batched: boolean): 
     };
 }
 
+/** How a view draws and why. */
+function describeMode({ paints, renderMode, refused }: ViewParts, layout: SlotLayout, batchBytes: number): ModeReport {
+    const { element } = paints;
+    const placed = element?.placed === true ? element : undefined;
+
+    return {
+        option: renderMode,
+        mode: paints.mode,
+        wanted: paints.waits ? (paints.flat ? 'canvas' : 'mesh') : paints.mode,
+        reason: paints.reason,
+        meshCode: meshCodeState(),
+        gpu: paints.mesh?.gpu ?? false,
+        drawn: !((refused || paints.flat) && paints.waits),
+        vertices: layout.plain,
+        limit: AUTO_BATCH_VERTICES,
+        batches: placed?.runs ?? 0,
+        // the images of the idle cache share batches too, and are no skeletons
+        sharedBy: placed?.batches[0]?.elements.filter((other) => !('quad' in other)).length ?? 0,
+        batchBytes,
+        clipVertices: element?.clipVertices ?? 0,
+        clipIndices: element?.clipIndices ?? 0,
+    };
+}
+
 /**
  * Reads a view into plain data: its visible slots, its cuts and its bytes. The GPU bytes are
  * those of the buffers of its meshes, which a view that was destroyed no longer has.
@@ -342,7 +366,7 @@ function describeInstancing({ paints, template }: ViewParts, batched: boolean): 
  * console.log(report.visible.filter((slot) => slot.covered).length, report.arrayBytes, report.gpuBytes);
  */
 export function inspectView(view: SkeletonView): ViewReport {
-    const { template, seen, cover, cutState, paints, renderMode, refused, pass, pose } = view.parts;
+    const { template, seen, cover, cutState, paints, pass, pose } = view.parts;
     const { element } = paints;
     const visible: VisibleSlot[] = [];
     // the batch buffers hold the data of a skeleton once Pixi has built the instructions with it
@@ -364,25 +388,7 @@ export function inspectView(view: SkeletonView): ViewReport {
 
     return {
         visible,
-        mode: {
-            option: renderMode,
-            mode: paints.mode,
-            wanted: paints.waits ? 'mesh' : paints.mode,
-            reason: paints.reason,
-            meshCode: meshCodeState(),
-            gpu: paints.mesh?.gpu ?? false,
-            drawn: !(refused && paints.waits),
-            vertices: layout.plain,
-            limit: AUTO_BATCH_VERTICES,
-            batches: element?.placed ? element.runs : 0,
-            // the images of the idle cache share batches too, and are no skeletons
-            sharedBy: element?.placed
-                ? (element.batches[0]?.elements.filter((other) => !('quad' in other)).length ?? 0)
-                : 0,
-            batchBytes,
-            clipVertices: element?.clipVertices ?? 0,
-            clipIndices: element?.clipIndices ?? 0,
-        },
+        mode: describeMode(view.parts, layout, batchBytes),
         motion: {
             skipped: pass.skipped,
             bones: pose === undefined ? 0 : newerThan(pose.boneStamps, pass.before),

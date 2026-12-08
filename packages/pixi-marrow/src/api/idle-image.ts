@@ -2,6 +2,7 @@ import { Bounds, Container, getLocalBounds, Matrix, type Renderer, RenderTexture
 import type { PoseState } from '../pose/state';
 import { ImageBody } from '../render/batch-image';
 import { linkRenderer } from '../render/batch-pipe';
+import { isCanvas } from '../render/context-watch';
 import { drawsPlain } from '../render/gate';
 import type { SkeletonView } from '../render/skeleton-view';
 import type { IdleCache, IdleCode } from './idle-cache';
@@ -358,7 +359,8 @@ class IdleImage implements IdleCache {
         // an alpha or a blend mode above the skeleton blends each slot, which an image cannot
         const plain = drawsPlain(owner) && unmasked(owner) && this.untinted();
 
-        this.ready = still && !lost && !multisampled && plain ? renderer : null;
+        // the image is drawn in a batch of the GPU, which the Canvas renderer has none of
+        this.ready = still && !lost && !multisampled && plain && !isCanvas(renderer) ? renderer : null;
     }
 
     /**

@@ -3,7 +3,7 @@
 # pixi-marrow
 
 **A fast Spine runtime for [PixiJS v8](https://pixijs.com/).**
-Spine 4.1, 4.2 and 4.3 in one package, on WebGL2, WebGPU and WebGL1. Its own pose core matches
+Spine 4.1, 4.2 and 4.3 in one package, on WebGL2, WebGPU, WebGL1 and Canvas. Its own pose core matches
 the official runtimes to the bit. Many skeletons share one draw call, and a skeleton at rest
 costs close to nothing.
 
@@ -64,7 +64,7 @@ Version 0.3, published as `pixi-marrow`. Before 1.0, a minor version can change 
 - **Less CPU time in a frame.** 200 playing instances took 0.23 to 0.77 times the CPU time of `spine-pixi-v8` on one Apple M4.
 - **Rest costs close to nothing.** A skeleton whose animation ended runs no timeline, places no vertex and uploads nothing to the GPU.
 - **A small API.** `hero.play('run', { loop: true })`, `await track.finished`, and the names of your rig as a type from `pixi-marrow typegen`.
-- **It tells you why a frame is slow.** `perf.report()`, debug overlays and 25 performance rules with stable ids, as plain data for people and for agents.
+- **It tells you why a frame is slow.** `perf.report()`, debug overlays and 26 performance rules with stable ids, as plain data for people and for agents.
 - **Each cost is opt-in.** Baking, GPU skinning, instancing, tight meshes, level of detail and the idle cache are off by default. The docs name the cost of each.
 
 ## Install
@@ -91,7 +91,7 @@ pnpm add -D pixi-silk
 |---|---|
 | [`api.md`](packages/pixi-marrow/skills/pixi-marrow/references/api.md) | Play, queue, mix, tracks, events, skins, slots, bones, follow, attach, physics and destroy |
 | [`assets.md`](packages/pixi-marrow/skills/pixi-marrow/references/assets.md) | The ways to load, who owns an asset, Pixi Assets, AssetPack, outlines, `typegen` |
-| [`performance.md`](packages/pixi-marrow/skills/pixi-marrow/references/performance.md) | What ends a batch, render groups, presets and their costs, the diagnose hook, all 25 rules |
+| [`performance.md`](packages/pixi-marrow/skills/pixi-marrow/references/performance.md) | What ends a batch, render groups, presets and their costs, the diagnose hook, all 26 rules |
 | [`debug-and-errors.md`](packages/pixi-marrow/skills/pixi-marrow/references/debug-and-errors.md) | `MarrowError` codes, console warnings, `MarrowDebug` layers, tests in Node |
 | [`migrate.md`](packages/pixi-marrow/skills/pixi-marrow/references/migrate.md) | Every call of spine-pixi-v8 and pixi-spine, and what is not there |
 | [`reels.md`](packages/pixi-marrow/skills/pixi-marrow/references/reels.md) | Spine symbols in pixi-reels, and what a spin costs |
@@ -417,7 +417,7 @@ pixi-marrow plays and draws Spine skeletons. These stay with the official runtim
 - `spine.skeleton`, `spine.state` and the other `spine-core` objects. The API is its own.
 - Skins that the game builds from single attachments. `skins` combines whole skins of the file.
 - Constraints that the game reads or changes at run time, and hit tests against bounding boxes.
-- The Canvas renderer. On WebGL1, `skinning: 'gpu'` and instancing draw no skeleton.
+- On WebGL1, `skinning: 'gpu'` and instancing draw no skeleton. On the Canvas renderer, skeletons share no draw call.
 - Spine 4.0 and earlier. Export such a project again from a newer Spine editor.
 - A single-file build. The package is ES modules that load on demand.
 

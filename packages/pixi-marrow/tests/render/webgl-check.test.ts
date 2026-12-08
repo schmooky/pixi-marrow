@@ -215,7 +215,7 @@ describe('the GLSL of WebGL1', () => {
 });
 
 describe('a renderer of WebGL1', () => {
-    it('links every pipe without a warning. The Canvas renderer still warns once and draws nothing', () => {
+    it('links every pipe without a warning, and so does the Canvas renderer, which has no context to lose', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const old = fakeRenderer(1);
 
@@ -225,14 +225,13 @@ describe('a renderer of WebGL1', () => {
             expect(thrown(() => link(fakeRenderer('gpu')))).toBeUndefined();
         }
         expect(thrown(() => linkMeshPipe(old))).toBeUndefined();
-        expect(warnings(warn, /draws no skeleton/)).toBe(0);
-        // the Canvas renderer of Pixi is neither WebGL nor WebGPU
+        // the Canvas renderer of Pixi is neither WebGL nor WebGPU: a skeleton draws there in the canvas mode
         const canvas = fakeRenderer('canvas');
 
         expect(thrown(() => linkRenderer(canvas))).toBeUndefined();
         expect(thrown(() => linkMeshPipe(canvas))).toBeUndefined();
-        expect(warnings(warn, /draws no skeleton/)).toBe(1);
-        expect(contextLost()).toBe(true);
+        expect(warn).not.toHaveBeenCalled();
+        expect(contextLost()).toBe(false);
     });
 
     it('warns once when it has no 32-bit indices', () => {

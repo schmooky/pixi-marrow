@@ -59,7 +59,7 @@ A warning starts with `pixi-marrow:`. Each one shows once: per renderer, per pag
 
 | The warning says | Cause | Fix |
 |---|---|---|
-| `this renderer draws no skeleton` | The renderer is Canvas | Use WebGL2 or WebGPU |
+| `the Canvas renderer cannot read the pixels of an atlas page of another origin` | The Canvas renderer, a slot with a dark color, and a page without CORS. The slot shows its light color alone | Load the page with CORS |
 | `skinning: 'gpu' and instancing need WebGL2` | `skinning: 'gpu'` on WebGL1. It draws nothing there | `skinning: 'cpu'` when `app.renderer.context.webGLVersion` is 1 |
 | `this WebGL1 device has no 32-bit indices` | A batch or a mesh of more than 65535 vertices draws nothing there | Fewer skeletons in one batch, or `renderMode: 'mesh'` for a large rig |
 | `has no effect, because the asset has no outlines` | `tightMesh` or `occlusion: 'auto'` by name on an asset without outlines | Load with an outlines file, or `outlines: 'auto'` |
@@ -102,7 +102,8 @@ debug.destroy();
 
 | Symptom | Usual cause | Fix |
 |---|---|---|
-| Nothing draws, and a warning names the renderer | The Canvas renderer | WebGL2, WebGPU or WebGL1 |
+| The first frames on the Canvas renderer show no skeleton | The code of the canvas mode loads on demand | Wait. The skeleton draws when the code is there, and `stats.renderMode` is then `canvas` |
+| The frame rate is low on the Canvas renderer | One image for each triangle of a mesh that bends. Rule MARROW027 | Fewer skeletons with meshes at a time, or rigs of regions |
 | A skeleton draws on one device and not on another | `skinning: 'gpu'` or `instancing` on WebGL1 | `skinning: 'cpu'` on WebGL1 |
 | The skeleton does not move | `autoUpdate: false` with no `update` calls, or no `play` | Call `update(seconds)`, or leave `autoUpdate` on |
 | `bone(name)` of a hidden skeleton reads an old pose | The ticker poses no skeleton that shows no pixel | `hero.update(0)` first. An update you call always poses |

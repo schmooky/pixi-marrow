@@ -2,8 +2,10 @@ import { type Bounds, type Renderer, ViewContainer } from 'pixi.js';
 import { BatchElement, type BatchElementOptions, PIPE_ID } from './batch-element';
 import { GROUP_PAGES } from './batch-layout';
 import { linkRenderer } from './batch-pipe';
-import { drawsNothing } from './context-watch';
+import { isCanvas } from './context-watch';
 import type { DrawGate } from './gate';
+import type { ViewStats } from './stats';
+import { type Template, templateBytes } from './template';
 
 /** What a {@link BatchBody} is created with: what its element needs, and its bounds. */
 export interface BatchBodyOptions extends Omit<BatchElementOptions, 'place'> {
@@ -14,17 +16,13 @@ export interface BatchBodyOptions extends Omit<BatchElementOptions, 'place'> {
 /** Puts the pipe of the batched mode into the renderer that is about to draw a body. */
 function link(this: BatchBody, renderer: Renderer): void {
     if (renderer === this.linked) return;
-    linkRenderer(renderer);
-    // a renderer that draws no skeleton, in every frame: the body leaves the batch and the view counts no draw
-    if (drawsNothing(renderer)) {
-        const { stats } = this.element;
-
-        this.visible = false;
-        stats.drawCalls = stats.indices = 0;
-
-        return;
-    }
     this.linked = renderer;
+    const flat = isCanvas(renderer);
+
+    // the Canvas renderer has no batch for a skeleton: the view leaves the batch before Pixi collects it
+    this.gate.useCanvas(flat);
+    if (flat) return;
+    linkRenderer(renderer);
     // a GPU that cannot sample the pages of one run in a batch: the view goes back to meshes before Pixi collects it
     if (renderer.limits.maxBatchableTextures < Math.min(this.element.pages.length, GROUP_PAGES)) {
         this.gate.refuseBatch();
@@ -36,7 +34,8 @@ function link(this: BatchBody, renderer: Renderer): void {
  * the pipe of the batched mode, which puts its {@link element} into the batch of the render group.
  *
  * Before every render Pixi tells the body which renderer is about to draw. The body makes sure
- * that this renderer has the pipe, through `onRender`.
+ * that this renderer has the pipe, through `onRender`. It tells the view when that renderer is
+ * the Canvas renderer, which draws a skeleton in a mode of its own.
  *
  * @example
  * const body = new BatchBody({ gate: view, pages, texture, seen, cover, model, stats, template, layout, measure });
@@ -71,6 +70,28 @@ export class BatchBody extends ViewContainer {
     /** Tells Pixi that the skeleton changed, so that it asks the pipe to write the batch. */
     touch(): void {
         this.onViewUpdate();
+    }
+
+    /**
+     * Plans the runs for a new list of visible entries, shows or hides the body and counts what
+     * it draws.
+     *
+     * @param shows Whether the skeleton draws. It has a visible entry then, and it does not wait for the code of another mode.
+     *
+     * @param empty Whether the list of visible entries is empty.
+     * @param indices The indices of the visible entries.
+     */
+    reindex(template: Template, shows: boolean, empty: boolean, indices: number, stats: ViewStats): void {
+        const { element } = this;
+        const runs = element.plan();
+
+        // A skeleton that shows nothing joins no batch. One that is in a batch stays there with
+        // triangles without area: to leave would make Pixi build the instructions again
+        this.visible = shows || (empty && this.visible && element.placed);
+        stats.drawCalls = shows ? runs : 0;
+        stats.maskDraws = 0;
+        stats.indices = indices;
+        stats.bufferBytes = templateBytes(template) + element.bytes;
     }
 
     /** The bounds come from the view, so there is nothing to compute here. */

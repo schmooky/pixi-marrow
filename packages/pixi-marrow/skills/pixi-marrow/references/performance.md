@@ -233,6 +233,7 @@ The ids are stable. `node_modules/pixi-marrow/perf-rules.json` holds them as dat
 | MARROW023 | warn | two looks | The runtime builds the vertex layout again and again | Set skins once, and change one attachment with `hero.slot(name).attachment` |
 | MARROW024 | info | one look | More mesh draws on WebGPU than the shared uniform buffer of Pixi holds | The batched mode for small skeletons, instancing for large ones |
 | MARROW025 | warn | two looks | A Spine 4.3 track changes its animation faster than the mix | Let a mix end before the next change, or change with `mix: 0` |
+| MARROW027 | warn | one look | A skeleton draws more than 256 images in a frame on the Canvas renderer | WebGL or WebGPU where the device has one. On Canvas, fewer skeletons with meshes at a time, or rigs of regions |
 
 Version 0.2.0 retired the id MARROW026, and it stays reserved.
 

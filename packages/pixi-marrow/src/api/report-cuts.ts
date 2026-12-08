@@ -64,6 +64,9 @@ function cutsOff({ view, outlinesState }: ReportSource): string | null {
 
     if (cuts.bend === 'roundPixels') return `the renderer rounds positions to pixels (roundPixels). ${stays}`;
     if (cuts.bend === 'multisample') return `the skeleton was drawn to a multisampled target. ${stays}`;
+    if (cuts.bend === 'canvas') {
+        return `the Canvas renderer drew the skeleton, and its 2D context smooths every edge. ${stays}`;
+    }
 
     return `a draw moved edges inside a pixel. ${stays}`;
 }
@@ -71,7 +74,10 @@ function cutsOff({ view, outlinesState }: ReportSource): string | null {
 function tightMeshRow(source: ReportSource): PerfEntry {
     const { cuts, visible } = source.view;
     const off = (reason: string): PerfEntry =>
-        ruled({ feature: 'tightMesh', value: 'off', reason }, cuts.outlines && cuts.hostile && 'MARROW016');
+        ruled(
+            { feature: 'tightMesh', value: 'off', reason },
+            cuts.outlines && cuts.hostile && cuts.bend !== 'canvas' && 'MARROW016',
+        );
 
     if (cuts.tightMesh === 'off') return off('the option tightMesh is "off": every region is a quad');
     const blocked = cutsOff(source);
@@ -108,7 +114,8 @@ function occlusionRow(source: ReportSource): PerfEntry {
     if (cuts.occlusion === 'off') return row('off', 'the option occlusion is "off": every slot is drawn');
     const blocked = cutsOff(source);
 
-    if (blocked !== null) return ruled(row('off', blocked), cuts.outlines && cuts.hostile && 'MARROW016');
+    if (blocked !== null)
+        return ruled(row('off', blocked), cuts.outlines && cuts.hostile && cuts.bend !== 'canvas' && 'MARROW016');
     if (!cuts.opaqueMargin) return row('off', `the margin of the opaque rectangles ${MARGIN}`);
     const none = '0 covered slots';
 

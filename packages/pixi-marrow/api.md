@@ -53,7 +53,7 @@ export declare class Bone<N extends MarrowNames = MarrowNames> {
   private read;
   private write;
 }
-export type DrawMode = "mesh" | "batched";
+export type DrawMode = "mesh" | "batched" | "canvas";
 export interface LoadedAtlas {
   readonly atlas: AtlasModel;
   readonly textures: readonly Texture[];
@@ -1364,7 +1364,7 @@ export interface SkeletonInspection {
     constraints: Record<string, number>;
   };
   render: {
-    mode: "mesh" | "batched";
+    mode: "mesh" | "batched" | "canvas";
     option: "auto" | "mesh" | "batched";
     modeReason: string;
     batchVertices: number;

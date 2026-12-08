@@ -3,6 +3,8 @@ import type { SkeletonModel } from '../model/model';
 import { BatchBody } from './batch-body';
 import type { BatchElement } from './batch-element';
 import type { SlotLayout } from './batch-layout';
+import { canvasCode, loadCanvasCode } from './canvas-code';
+import type { CanvasPaint } from './canvas-paint';
 import type { CoverTest } from './cover';
 import type { DrawGate } from './gate';
 import { loadMeshCode, meshCode, meshCodeState } from './mesh-code';
@@ -39,11 +41,11 @@ export interface ViewPaintsOptions {
 }
 
 /**
- * What a view draws with in each of its two modes: the buffers and meshes of the mesh mode, and
- * the display object of the batched mode. Each is created when the view first draws in its mode,
- * and is hidden and kept while the view draws in the other one. A view that only ever draws in
- * one mode holds nothing of the other. The code of the mesh mode loads on demand, see
- * `mesh-code.ts`.
+ * What a view draws with in each of its modes: the buffers and meshes of the mesh mode, the
+ * display object of the batched mode, and the one of the canvas mode. Each is created when the
+ * view first draws in its mode, and is hidden and kept while the view draws in another one. A
+ * view that only ever draws in one mode holds nothing of the others. The code of the mesh mode
+ * and of the canvas mode loads on demand, see `mesh-code.ts` and `canvas-code.ts`.
  *
  * @example
  * const paints = new ViewPaints({ container, gate: view, pages, texture, dark, model, seen, cover, stats, measure, gpu });
@@ -56,6 +58,10 @@ export class ViewPaints {
     mesh: MeshPaint | undefined;
     /** The display object of the batched mode. It exists once the view drew in it. */
     body: BatchBody | undefined;
+    /** The display object of the canvas mode. It exists once the view drew in it. */
+    canvas: CanvasPaint | undefined;
+    /** True while the Canvas renderer of Pixi is the one that drew the view last. */
+    flat = false;
     /** The mode that draws at the moment. Before the view has drawn it is the batched mode. */
     mode: DrawMode;
     /** False until the view has drawn: nothing exists yet. */
@@ -63,8 +69,8 @@ export class ViewPaints {
     /** Why the view should draw in the mode it should, which is not always {@link mode}. */
     reason: ModeReason = 'option';
     /**
-     * True while the view should draw with meshes and the code of the mesh mode is not loaded.
-     * It draws in a batch until then, and nothing where a renderer cannot batch it.
+     * True while the view should draw in a mode whose code is not loaded: the mesh mode or the
+     * canvas mode. It draws in a batch until then, and nothing where a renderer cannot batch it.
      */
     waits = false;
     private readonly options: ViewPaintsOptions;
@@ -82,18 +88,39 @@ export class ViewPaints {
      *
      * A view that should draw with meshes before their code is loaded gets the batched mode, and
      * the code is asked for when nobody did so before. After a load that failed, a command asks
-     * again and an update does not.
+     * again and an update does not. The code of the canvas mode is asked for until it is there.
      */
     pick(choice: RenderMode, vertices: number, refused: boolean): DrawMode | undefined {
-        const reason = modeReason(choice, vertices, refused);
+        const reason = modeReason(choice, vertices, refused, this.flat);
         const wanted = modeFor(choice, reason);
 
         this.reason = reason;
-        this.waits = wanted === 'mesh' && meshCode() === undefined;
-        if (this.waits && meshCodeState() === 'idle') void loadMeshCode();
+        this.waits = !this.arrived(wanted);
+        if (this.waits && wanted === 'canvas') void loadCanvasCode();
+        else if (this.waits && meshCodeState() === 'idle') void loadMeshCode();
         const mode = this.waits ? 'batched' : wanted;
 
         return mode !== this.mode || !this.ready ? mode : undefined;
+    }
+
+    /** Whether the code of a mode is loaded. The batched mode is in the root import. */
+    private arrived(mode: DrawMode): boolean {
+        return mode === 'batched' || (mode === 'mesh' ? meshCode() : canvasCode()) !== undefined;
+    }
+
+    /** True when the code the view waits for has arrived: its next update changes over. */
+    get due(): boolean {
+        return this.waits && this.arrived(this.flat ? 'canvas' : 'mesh');
+    }
+
+    /** The buffers and meshes of the mesh mode while the view draws in it. */
+    get meshes(): MeshPaint | undefined {
+        return this.mode === 'mesh' ? this.mesh : undefined;
+    }
+
+    /** The display object of the canvas mode while the view draws in it. */
+    get flatPaint(): CanvasPaint | undefined {
+        return this.mode === 'canvas' ? this.canvas : undefined;
     }
 
     /** Whether a layout needs a color per vertex: the mesh mode without a palette, which `gpu` has. */
@@ -107,7 +134,7 @@ export class ViewPaints {
     }
 
     /**
-     * Starts to draw in a mode. What draws in the other mode is hidden. Pixi builds the
+     * Starts to draw in a mode. What draws in the other modes is hidden. Pixi builds the
      * instructions of the render group again for it.
      *
      * @param slots Where the slots of the template keep their vertices in a batch.
@@ -118,8 +145,24 @@ export class ViewPaints {
 
         this.mode = mode;
         this.ready = true;
+        if (this.canvas !== undefined) this.canvas.body.visible = false;
+        if (mode !== 'mesh') this.mesh?.rest(template, seen, cover.skipped);
+        if (mode === 'canvas') {
+            if (this.body !== undefined) this.body.visible = false;
+            // the view enters the canvas mode only once its code is loaded
+            this.canvas ??= canvasCode()?.createPaint({
+                container,
+                gate,
+                pages,
+                model,
+                seen,
+                stats: options.stats,
+                measure,
+            });
+
+            return;
+        }
         if (mode === 'batched') {
-            this.mesh?.rest(template, seen, cover.skipped);
             if (this.body === undefined) {
                 this.body = new BatchBody({
                     gate: options.gate,
@@ -160,7 +203,7 @@ export class ViewPaints {
         }
     }
 
-    /** Takes the vertex ranges of a new layout: the buffers of the mesh mode and the element of the batched mode. */
+    /** Takes the vertex ranges of a new layout: the buffers of the mesh mode and the element of the batched mode. The canvas mode holds none. */
     relayout(template: Template, slots: SlotLayout): void {
         if (this.mode === 'mesh') this.mesh?.resize(template);
         this.body?.element.relayout(template, slots);
