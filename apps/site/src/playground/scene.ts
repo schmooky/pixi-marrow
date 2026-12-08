@@ -4,9 +4,12 @@ import { SilkText } from 'pixi-silk/text';
 import { Camera } from 'pixi-silk/ui/camera';
 import { type GizmoMode, TransformGizmo } from 'pixi-silk/ui/gizmo';
 import { CanvasGrid } from 'pixi-silk/ui/grid';
+import { type LabRenderer, RENDERER_NAMES } from '../lab/lab';
 import { coarseTimer, countDraws, formatMs, timerStep } from '../lab/measure';
+import { notStarted, rendererOf, rendererOptions } from '../lab/renderer';
 import { TEXT_STYLE } from './kit';
 import { panOnDrag } from './pan';
+import { enableSilk } from './silk';
 import { firstAnimation, firstPicture } from './start';
 
 /*
@@ -18,6 +21,10 @@ import { firstAnimation, firstPicture } from './start';
  * The skeletons do not update themselves: the scene updates each one and times it. A time has
  * as many decimals as the timer of the browser can tell, which Safari and Firefox round to
  * about 1 ms, and the readout says so then.
+ *
+ * `?renderer=` in the address names the renderer: webgpu, webgl2, webgl1 or canvas. The scene
+ * then draws with that renderer or does not start. Without it the scene asks for WebGL2 and
+ * takes what the browser has.
  */
 
 /** The canvas colour, the card colour of the site. */
@@ -61,6 +68,8 @@ interface Totals {
 /** The scene: the app, the camera, the grid, the skeletons and the gizmo. */
 export class Scene {
     readonly app: Application;
+    /** The renderer Pixi made. */
+    readonly renderer: LabRenderer;
     readonly camera: Camera;
     readonly gizmo: TransformGizmo;
     readonly entries: Entry[] = [];
@@ -79,7 +88,7 @@ export class Scene {
     private readonly world = new Container({ label: 'world' });
     private readonly labels = new Container({ label: 'labels' });
     private readonly readout: SilkText;
-    private readonly draws = countDraws();
+    private readonly draws: { count: number };
     /** The step of the timer of the browser in milliseconds. */
     private readonly timer = timerStep();
     private readonly totals: Totals = { fps: 0, update: 0, render: 0, draws: 0 };
@@ -87,8 +96,10 @@ export class Scene {
     private nextId = 1;
     private frames = 0;
 
-    private constructor(app: Application) {
+    private constructor(app: Application, renderer: LabRenderer, draws: { count: number }) {
         this.app = app;
+        this.renderer = renderer;
+        this.draws = draws;
         // as in Figma: a scroll pans, a pinch or Ctrl and the wheel zoom. A trackpad pans with two fingers
         this.camera = new Camera({ world: this.world, element: app.canvas, wheel: 'pan', ticker: app.ticker });
         const grid = new CanvasGrid({ camera: this.camera, axes: true, ticker: app.ticker });
@@ -108,10 +119,13 @@ export class Scene {
      * Makes the app in an element and the scene in it.
      *
      * @param lost Called once when the browser took the WebGL context away. The scene has stopped by then.
+     * @param asked The renderer the address names, or null. It throws when Pixi made another one.
      */
-    static async create(host: HTMLElement, lost: () => void): Promise<Scene> {
+    static async create(host: HTMLElement, lost: () => void, asked: LabRenderer | null = null): Promise<Scene> {
         const app = new Application();
         const canvas = document.createElement('canvas');
+        // before the renderer exists, so that the draws of a WebGL1 extension count too
+        const draws = countDraws();
         let gone = false;
 
         // as in the previews: Pixi answers a lost context by asking for a new one, which a browser
@@ -128,16 +142,24 @@ export class Scene {
             canvas,
             resizeTo: host,
             background: BACKGROUND,
-            preference: 'webgl',
+            ...rendererOptions(asked ?? 'webgl2'),
             antialias: true,
             autoDensity: true,
             resolution: Math.min(window.devicePixelRatio, 2),
         });
+        const made = rendererOf(app.renderer);
+
+        if (asked !== null && made !== asked) {
+            app.destroy({ removeView: true }, { children: true });
+            throw new Error(notStarted(asked, made, 'playground'));
+        }
+        // the text and the buttons are objects of pixi-silk, which draws on WebGL2 alone when nobody asks for more
+        await enableSilk(app.renderer, made);
         // Pixi draws on a lost context and throws when it compiles a shader there
         if (gone) app.ticker.stop();
         host.append(app.canvas);
 
-        return new Scene(app);
+        return new Scene(app, made, draws);
     }
 
     /** Where the readout in the top left corner ends, in CSS pixels. */
@@ -145,9 +167,9 @@ export class Scene {
         return this.readout.y + this.readout.height;
     }
 
-    /** The renderer, as the readout names it. */
-    get rendererName(): string {
-        return 'gl' in this.app.renderer ? 'WebGL2' : 'WebGPU';
+    /** True where `skinning: 'gpu'` draws: on WebGL2 and on WebGPU. */
+    get gpuSkinning(): boolean {
+        return this.renderer === 'webgl2' || this.renderer === 'webgpu';
     }
 
     /** Makes a skeleton of an asset with the options of the scene. */
@@ -474,11 +496,13 @@ export class Scene {
     /** The numbers of a skeleton in three short lines: name and version, size, and cost. */
     describe(entry: Entry): string {
         const { info, stats } = entry.spine;
+        // the canvas mode draws images, and no draw call
+        const drawn = stats.renderMode === 'canvas' ? 'image' : 'draw';
 
         return [
             `${entry.name}  ${info.version}`,
             `${info.bones.length} bones, ${stats.vertices} vertices`,
-            `${stats.renderMode}, ${stats.drawCalls} draw${stats.drawCalls === 1 ? '' : 's'}, ${formatMs(entry.updateMs, this.timer)} ms`,
+            `${stats.renderMode}, ${stats.drawCalls} ${drawn}${stats.drawCalls === 1 ? '' : 's'}, ${formatMs(entry.updateMs, this.timer)} ms`,
         ].join('\n');
     }
 
@@ -487,6 +511,8 @@ export class Scene {
         const { totals } = this;
         const vertices = this.entries.reduce((sum, entry) => sum + entry.spine.stats.vertices, 0);
         const skinning = this.options.skinning === 'gpu' ? 'GPU skinning' : 'CPU skinning';
+        // a 2D context has no draw call: the count there is of the images it drew
+        const drawn = this.renderer === 'canvas' ? 'images' : 'draw calls';
         const rounded = coarseTimer(this.timer) ? `, timer rounded to ${Number(this.timer.toPrecision(2))} ms` : '';
 
         totals.fps = this.app.ticker.FPS;
@@ -495,8 +521,8 @@ export class Scene {
         this.readout.wordWrapWidth = this.app.screen.width - 24;
         this.readout.text = [
             `${totals.fps.toFixed(0)} fps, update ${formatMs(totals.update, this.timer)} ms, render ${formatMs(totals.render, this.timer)} ms`,
-            `${totals.draws} draw calls with labels and buttons, ${this.entries.length} skeletons, ${vertices} vertices`,
-            `${this.rendererName}, ${String(this.options.perf ?? 'exact')}, ${skinning}${rounded}`,
+            `${totals.draws} ${drawn} with labels and buttons, ${this.entries.length} skeletons, ${vertices} vertices`,
+            `${RENDERER_NAMES[this.renderer]}, ${String(this.options.perf ?? 'exact')}, ${skinning}${rounded}`,
         ].join('\n');
     }
 

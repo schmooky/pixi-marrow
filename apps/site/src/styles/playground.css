@@ -68,6 +68,10 @@ body.pg-dragging .pg-drop {
     flex-wrap: wrap;
     gap: 0.5rem;
 }
+/* a playground that stopped takes no files */
+.pg-pick[hidden] {
+    display: none;
+}
 .pg-button {
     display: inline-flex;
     height: 2.25rem;

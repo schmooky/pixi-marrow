@@ -1,4 +1,5 @@
 import type { MarrowAsset } from 'pixi-marrow';
+import { askedRenderer } from '../lab/lab';
 import { plural } from '../lab/report';
 import { fromDrop, fromFileList, type PickedFile, type RigProblem, type Sorted, sortFiles } from './files';
 import { explain, FileStore, loadRig } from './load';
@@ -13,6 +14,9 @@ import { Toolbar } from './toolbar';
  *
  * The files of one drop or pick hold their textures and URLs in a store. The store is freed
  * once the last skeleton of its files was deleted. The app is freed when the page is left.
+ *
+ * `?renderer=webgpu`, `webgl2`, `webgl1` or `canvas` in the address names the renderer of the
+ * scene. The playground then draws with that renderer, or it says why it did not start.
  */
 
 /** Space between the buttons of the page and what the canvas draws above them, in CSS pixels. */
@@ -38,23 +42,65 @@ function summary(sorted: Sorted, loaded: number): string {
         : `Loaded ${loaded} of ${plural(skeletons, 'skeleton')}.${ignored}`;
 }
 
-/** Shows that the browser took the WebGL context away, with a button that loads the page again. */
-function showLost(page: PlaygroundPage): void {
+/** Shows why the playground stopped or did not start, with a button that loads a page. */
+function showStopped(page: PlaygroundPage, why: string, label: string, address: string | null): void {
     const note = document.createElement('div');
     const text = document.createElement('p');
     const reload = document.createElement('button');
 
     note.className = 'pg-lost';
-    text.textContent =
-        'The browser removed the WebGL context of the playground, so the playground stopped. Load the page again and choose the files once more.';
+    text.textContent = why;
     reload.type = 'button';
     reload.className = 'pg-button';
-    reload.textContent = 'Load the page again';
-    reload.addEventListener('click', () => window.location.reload());
+    reload.textContent = label;
+    reload.addEventListener('click', () => {
+        if (address === null) window.location.reload();
+        else window.location.assign(address);
+    });
     note.append(text, reload);
     page.empty.hidden = true;
+    page.pick.hidden = true;
     page.canvas.append(note);
     reload.focus();
+}
+
+/** Shows that the browser took the WebGL context away, with a button that loads the page again. */
+function showLost(page: PlaygroundPage): void {
+    showStopped(
+        page,
+        'The browser removed the WebGL context of the playground, so the playground stopped. Load the page again and choose the files once more.',
+        'Load the page again',
+        null,
+    );
+}
+
+/** The address of the page without `?renderer=`. */
+function plainAddress(): string {
+    const address = new URL(window.location.href);
+
+    address.searchParams.delete('renderer');
+
+    return address.href;
+}
+
+/** Makes the scene with the renderer the address names. Where that fails, the page says why and null comes back. */
+async function makeScene(page: PlaygroundPage): Promise<Scene | null> {
+    try {
+        const asked = askedRenderer(new URLSearchParams(window.location.search), 'playground');
+
+        return await Scene.create(page.canvas, () => showLost(page), asked);
+    } catch (error) {
+        const named = new URLSearchParams(window.location.search).has('renderer');
+
+        showStopped(
+            page,
+            explain(error),
+            named ? 'Load without ?renderer=' : 'Load the page again',
+            named ? plainAddress() : null,
+        );
+
+        return null;
+    }
 }
 
 /**
@@ -64,7 +110,10 @@ function showLost(page: PlaygroundPage): void {
  * void startPlayground({ canvas, empty, pick, files, folder });
  */
 export async function startPlayground(page: PlaygroundPage): Promise<void> {
-    const scene = await Scene.create(page.canvas, () => showLost(page));
+    const made = await makeScene(page);
+
+    if (made === null) return;
+    const scene: Scene = made;
     const stores = new Set<FileStore>();
     /** The store of the files of each asset in the scene, and the stores whose files still load. */
     const storeOf = new Map<MarrowAsset, FileStore>();

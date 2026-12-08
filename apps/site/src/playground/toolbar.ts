@@ -7,7 +7,8 @@ import type { Scene } from './scene';
 
 /*
  * The word under the readout in the top left corner switches the skinning of every skeleton
- * between the CPU and the GPU. Under it a line says what is going on, and the skeletons that
+ * between the CPU and the GPU. WebGL1 and the Canvas renderer have no GPU skinning, so the
+ * word does not show there. Under it a line says what is going on, and the skeletons that
  * could not load say why. Files come in by a drop anywhere on the page, or by the buttons at
  * the bottom of the page.
  */
@@ -74,14 +75,16 @@ export class Toolbar {
 
     private rebuild(): void {
         const { scene } = this;
-        const words = [
-            makeButton(`skinning ${this.skinning}`, () =>
-                this.later(() => {
-                    this.skinning = this.skinning === 'gpu' ? 'cpu' : 'gpu';
-                    this.remake();
-                }),
-            ),
-        ];
+        const words = scene.gpuSkinning
+            ? [
+                  makeButton(`skinning ${this.skinning}`, () =>
+                      this.later(() => {
+                          this.skinning = this.skinning === 'gpu' ? 'cpu' : 'gpu';
+                          this.remake();
+                      }),
+                  ),
+              ]
+            : [];
 
         this.laidFor = scene.app.screen.width;
         this.size = backed(
