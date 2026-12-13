@@ -60,8 +60,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/pixi-marrow
       pixi-reels:
-        specifier: 4.4.0
-        version: 4.4.0(@esotericsoftware/spine-pixi-v8@4.2.120(pixi.js@8.23.0))(gsap@3.15.1)(pixi-silk@1.6.0(pixi.js@8.23.0))(pixi.js@8.23.0)
+        specifier: 6.1.0
+        version: 6.1.0(gsap@3.15.1)(pixi-marrow@packages+pixi-marrow)(pixi-silk@1.6.0(pixi.js@8.23.0))(pixi.js@8.23.0)
       pixi-silk:
         specifier: ^1.6.0
         version: 1.6.0(pixi.js@8.23.0)
@@ -2549,6 +2549,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -3333,15 +3334,15 @@ packages:
     resolution: {integrity: sha512-o8mkY4E/+LNUf6LzX96ht6k6CEDi65k9G2rjMtBe9Oo+VPKSvl+0GKHuH/AlG+GA5LPG/i5hrekkxUc3s2HU+Q==}
     hasBin: true
 
-  pixi-reels@4.4.0:
-    resolution: {integrity: sha512-mGyo7K5b3pvzvZeuWl93+Hww0hQ7aml3hgcgVz1lJxb9sPNlR1i8d2mv14fkHFkC1QW8HGBLv1ccbKGDTod6xQ==}
+  pixi-reels@6.1.0:
+    resolution: {integrity: sha512-O8nYXX7xS3J3f70pG46M/vP4qVtLRTVsfP/j+OQg36Jp2s9uGTuUabkxDKwSDPFqy4qMjkY1vhaJlJ/2U6nB2w==}
     peerDependencies:
-      '@esotericsoftware/spine-pixi-v8': ~4.2.110
       gsap: ^3.15.0
-      pixi-silk: ^0.1.0
-      pixi.js: ^8.18.1
+      pixi-marrow: ^0.3.1
+      pixi-silk: ^1.0.1
+      pixi.js: ^8.23.0
     peerDependenciesMeta:
-      '@esotericsoftware/spine-pixi-v8':
+      pixi-marrow:
         optional: true
       pixi-silk:
         optional: true
@@ -7131,12 +7132,12 @@ snapshots:
     dependencies:
       pngjs: 6.0.0
 
-  pixi-reels@4.4.0(@esotericsoftware/spine-pixi-v8@4.2.120(pixi.js@8.23.0))(gsap@3.15.1)(pixi-silk@1.6.0(pixi.js@8.23.0))(pixi.js@8.23.0):
+  pixi-reels@6.1.0(gsap@3.15.1)(pixi-marrow@packages+pixi-marrow)(pixi-silk@1.6.0(pixi.js@8.23.0))(pixi.js@8.23.0):
     dependencies:
       gsap: 3.15.1
       pixi.js: 8.23.0
     optionalDependencies:
-      '@esotericsoftware/spine-pixi-v8': 4.2.120(pixi.js@8.23.0)
+      pixi-marrow: link:packages/pixi-marrow
       pixi-silk: 1.6.0(pixi.js@8.23.0)
 
   pixi-silk@1.6.0(pixi.js@8.23.0):
