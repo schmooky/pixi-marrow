@@ -39,13 +39,13 @@ const RD = 12;
 /** A bone without a parent. `o` is the index of its applied pose, `w` of its world transform. */
 function rootApplied(pose: PoseState, applied: Float64Array, o: number, w: number): void {
     const world = pose.world;
-    const a = Number(world[w]);
-    const b = Number(world[w + 1]);
-    const c = Number(world[w + 2]);
-    const d = Number(world[w + 3]);
+    const a = +(world[w] as number);
+    const b = +(world[w + 1] as number);
+    const c = +(world[w + 2] as number);
+    const d = +(world[w + 3] as number);
 
-    applied[o] = Number(world[w + 4]) - pose.x;
-    applied[o + 1] = Number(world[w + 5]) - pose.y;
+    applied[o] = +(world[w + 4] as number) - pose.x;
+    applied[o + 1] = +(world[w + 5] as number) - pose.y;
     applied[o + 2] = Math.atan2(c, a) * RAD_DEG;
     applied[o + 3] = Math.sqrt(a * a + c * c);
     applied[o + 4] = Math.sqrt(b * b + d * d);
@@ -55,9 +55,9 @@ function rootApplied(pose: PoseState, applied: Float64Array, o: number, w: numbe
 
 /** The parent matrix a bone with inherit mode `noRotationOrReflection` sees in 4.2. Changes pb, pd, ia and ib. */
 function withoutRotation(pose: PoseState): void {
-    const pa = Number(m[PA]);
-    const pc = Number(m[PC]);
-    const s = Math.abs(pa * Number(m[PD]) - Number(m[PB]) * pc) / (pa * pa + pc * pc);
+    const pa = +(m[PA] as number);
+    const pc = +(m[PC] as number);
+    const s = Math.abs(pa * +(m[PD] as number) - +(m[PB] as number) * pc) / (pa * pa + pc * pc);
     const pb = (-pc * pose.scaleX * s) / pose.scaleY;
     const pd = (pa * pose.scaleY * s) / pose.scaleX;
     const pid = 1 / (pa * pd - pb * pc);
@@ -73,18 +73,18 @@ function withoutRotation(pose: PoseState): void {
  * The rotation is the animated local one at `o`, not the applied one, as in the official code.
  */
 function withoutScale(pose: PoseState, mode: number, o: number): void {
-    const radians = Number(pose.local[o + 2]) * DEG_RAD;
+    const radians = +(pose.local[o + 2] as number) * DEG_RAD;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    let pa = (Number(m[PA]) * cos + Number(m[PB]) * sin) / pose.scaleX;
-    let pc = (Number(m[PC]) * cos + Number(m[PD]) * sin) / pose.scaleY;
+    let pa = (+(m[PA] as number) * cos + +(m[PB] as number) * sin) / pose.scaleX;
+    let pc = (+(m[PC] as number) * cos + +(m[PD] as number) * sin) / pose.scaleY;
     let s = Math.sqrt(pa * pa + pc * pc);
 
     if (s > 0.00001) s = 1 / s;
     pa *= s;
     pc *= s;
     s = Math.sqrt(pa * pa + pc * pc);
-    if (mode === NO_SCALE && Number(m[PID]) < 0 !== (pose.scaleX < 0 !== pose.scaleY < 0)) s = -s;
+    if (mode === NO_SCALE && +(m[PID] as number) < 0 !== (pose.scaleX < 0 !== pose.scaleY < 0)) s = -s;
     const r = PI / 2 + Math.atan2(pc, pa);
     const pb = Math.cos(r) * s;
     const pd = Math.sin(r) * s;
@@ -103,10 +103,10 @@ function withoutScale(pose: PoseState, mode: number, o: number): void {
  * `m` at `RA`. In 4.2 the shear has the other sign.
  */
 function decompose(applied: Float64Array, o: number, v41: boolean): void {
-    const ra = Number(m[RA]);
-    const rb = Number(m[RB]);
-    const rc = Number(m[RC]);
-    const rd = Number(m[RD]);
+    const ra = +(m[RA] as number);
+    const rb = +(m[RB] as number);
+    const rc = +(m[RC] as number);
+    const rd = +(m[RD] as number);
     const scaleX = Math.sqrt(ra * ra + rc * rc);
 
     applied[o + 5] = 0;
@@ -129,17 +129,17 @@ function decompose(applied: Float64Array, o: number, v41: boolean): void {
 /** A bone with a parent in 4.1, which ignores the inherit mode. */
 function childApplied41(pose: PoseState, applied: Float64Array, o: number, w: number, p: number): void {
     const world = pose.world;
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
     const pid = 1 / (pa * pd - pb * pc);
-    const dx = Number(world[w + 4]) - Number(world[p + 4]);
-    const dy = Number(world[w + 5]) - Number(world[p + 5]);
-    const a = Number(world[w]);
-    const b = Number(world[w + 1]);
-    const c = Number(world[w + 2]);
-    const d = Number(world[w + 3]);
+    const dx = +(world[w + 4] as number) - +(world[p + 4] as number);
+    const dy = +(world[w + 5] as number) - +(world[p + 5] as number);
+    const a = +(world[w] as number);
+    const b = +(world[w + 1] as number);
+    const c = +(world[w + 2] as number);
+    const d = +(world[w + 3] as number);
 
     applied[o] = dx * pd * pid - dy * pb * pid;
     applied[o + 1] = dy * pa * pid - dx * pc * pid;
@@ -158,17 +158,17 @@ function childApplied41(pose: PoseState, applied: Float64Array, o: number, w: nu
 /** A bone with a parent in 4.2. `mode` is its inherit mode. */
 function childApplied42(pose: PoseState, applied: Float64Array, o: number, w: number, p: number, mode: number): void {
     const world = pose.world;
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
     const pid = 1 / (pa * pd - pb * pc);
-    const dx = Number(world[w + 4]) - Number(world[p + 4]);
-    const dy = Number(world[w + 5]) - Number(world[p + 5]);
-    const a = Number(world[w]);
-    const b = Number(world[w + 1]);
-    const c = Number(world[w + 2]);
-    const d = Number(world[w + 3]);
+    const dx = +(world[w + 4] as number) - +(world[p + 4] as number);
+    const dy = +(world[w + 5] as number) - +(world[p + 5] as number);
+    const a = +(world[w] as number);
+    const b = +(world[w + 1] as number);
+    const c = +(world[w + 2] as number);
+    const d = +(world[w + 3] as number);
 
     m[PA] = pa;
     m[PB] = pb;
@@ -179,8 +179,8 @@ function childApplied42(pose: PoseState, applied: Float64Array, o: number, w: nu
     m[IC] = pc * pid;
     m[ID] = pa * pid;
     m[PID] = pid;
-    applied[o] = dx * Number(m[IA]) - dy * Number(m[IB]);
-    applied[o + 1] = dy * Number(m[ID]) - dx * Number(m[IC]);
+    applied[o] = dx * +(m[IA] as number) - dy * +(m[IB] as number);
+    applied[o + 1] = dy * +(m[ID] as number) - dx * +(m[IC] as number);
     if (mode === ONLY_TRANSLATION) {
         m[RA] = a;
         m[RB] = b;
@@ -189,10 +189,10 @@ function childApplied42(pose: PoseState, applied: Float64Array, o: number, w: nu
     } else {
         if (mode === NO_ROTATION_OR_REFLECTION) withoutRotation(pose);
         else if (mode === NO_SCALE || mode === NO_SCALE_OR_REFLECTION) withoutScale(pose, mode, o);
-        const ia = Number(m[IA]);
-        const ib = Number(m[IB]);
-        const ic = Number(m[IC]);
-        const id = Number(m[ID]);
+        const ia = +(m[IA] as number);
+        const ib = +(m[IB] as number);
+        const ic = +(m[IC] as number);
+        const id = +(m[ID] as number);
 
         m[RA] = ia * a - ib * c;
         m[RB] = ia * b - ib * d;

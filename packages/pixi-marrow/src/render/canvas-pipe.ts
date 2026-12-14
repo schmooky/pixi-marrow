@@ -2,7 +2,7 @@ import type { CanvasRenderer, InstructionSet, Renderer } from 'pixi.js';
 import { i32 } from '../geometry/read';
 import { drawRun } from './canvas-draw';
 import type { CanvasBody, CanvasTail } from './canvas-paint';
-import { tintFrame } from './canvas-tint';
+import { dropTints, tintFrame } from './canvas-tint';
 
 /*
  * The render pipe of the canvas mode: what the Canvas renderer of Pixi calls for a skeleton.
@@ -76,9 +76,10 @@ export class CanvasPipe {
         stats.drawCalls = index < 0 ? images : stats.drawCalls + images;
     }
 
-    /** Pixi calls this when the renderer is destroyed. */
+    /** Pixi calls this when the renderer is destroyed. The tinted copies go with it. */
     destroy(): void {
         this.renderer = null;
+        dropTints();
     }
 }
 

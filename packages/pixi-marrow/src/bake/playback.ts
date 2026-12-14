@@ -5,7 +5,7 @@ import type { BakedClip } from './clip';
 import { showsClipAttachments, writeFrame } from './frame';
 import { bakeInIdleTime, type SteppedWork } from './later';
 import { type ClipRecorder, recordClip } from './record';
-import { type Baker, bakesOf, type ModelBakes, type PreparedClip } from './store';
+import { type Baker, bakesOf, type ClipHolder, type ModelBakes, type PreparedClip } from './store';
 
 /** What baked playback needs of an asset: its model and the factory of its engines. A `MarrowAsset` is one. */
 export interface BakeHost {
@@ -99,7 +99,7 @@ function timeOf(entry: TrackEntry, duration: number): void {
 
 /** The frame a prepared clip shows at the time in {@link TIME}: `frameAt`, written out. Returns a whole number only. */
 function frameOf(prepared: PreparedClip): number {
-    const time = Number(TIME[0]);
+    const time = +(TIME[0] as number);
     const { last, fps, duration } = prepared;
 
     if (time >= duration || last === 0) return last;
@@ -123,7 +123,7 @@ function frameOf(prepared: PreparedClip): number {
  * an update does, and writes the frame of the clip at the new time. Any other update is posed
  * by the engine, as it is without baking.
  */
-class BakedPlayback implements PoseSource, BakeTally {
+class BakedPlayback implements PoseSource, BakeTally, ClipHolder {
     baked = 0;
     unbaked = 0;
     /** What the last update did: one of the reasons above. */
@@ -151,6 +151,7 @@ class BakedPlayback implements PoseSource, BakeTally {
 
         this.engine = engine;
         this.bakes = bakesOf(model);
+        this.bakes.hold(this);
         this.allowed = allowed === null ? null : new Set(allowed);
         // a clip is baked where the first instance that plays it stands, and shared
         this.baker = (animation, skins, done) => {
@@ -176,6 +177,14 @@ class BakedPlayback implements PoseSource, BakeTally {
 
     get bytes(): number {
         return this.bakes.bytes;
+    }
+
+    /**
+     * The clip that the next update plays if nothing changes, or null. The store asks when clips
+     * must go. An instance that was destroyed has no track, so it holds nothing.
+     */
+    get held(): PreparedClip | null {
+        return this.primed !== null && this.engine.solo() === this.primed ? this.prepared : null;
     }
 
     get budget(): number {

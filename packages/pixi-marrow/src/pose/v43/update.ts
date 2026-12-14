@@ -17,7 +17,7 @@ function updateMixingFrom(player: Player43, to: Entry): boolean {
 
     if (!from) return true;
     const finished = updateMixingFrom(player, from);
-    const delta = Number(SHARED[DELTA]);
+    const delta = +(SHARED[DELTA] as number);
 
     from.animationLast = from.nextAnimationLast;
     from.trackLast = from.nextTrackLast;
@@ -46,7 +46,7 @@ function updateMixingFrom(player: Player43, to: Entry): boolean {
  * `current.trackLast` minus its delay.
  */
 function changeToNext(player: Player43, index: number, current: Entry, next: Entry): void {
-    const delta = Number(SHARED[DELTA]);
+    const delta = +(SHARED[DELTA] as number);
     const nextTime = current.trackLast - next.delay;
 
     next.delay = 0;
@@ -75,7 +75,7 @@ function endMixingFrom(player: Player43, current: Entry): void {
 function updateTrack(player: Player43, index: number, current: Entry): void {
     current.animationLast = current.nextAnimationLast;
     current.trackLast = current.nextTrackLast;
-    let currentDelta = Number(SHARED[DELTA]) * current.timeScale;
+    let currentDelta = +(SHARED[DELTA] as number) * current.timeScale;
 
     if (current.delay > 0) {
         current.delay -= currentDelta;

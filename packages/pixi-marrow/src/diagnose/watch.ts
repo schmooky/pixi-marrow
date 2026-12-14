@@ -90,6 +90,8 @@ function changed(chain: readonly Pose[], from: number, to: number): Container | 
     let found: Container | undefined;
 
     for (const { node, values } of chain) {
+        // a container that the skeleton left and the game destroyed has no transform to read
+        if (node.destroyed) continue;
         const now = poseOf(node);
 
         for (let i = from; i < to; i++) if (now[i] !== values[i]) found = node;
@@ -255,9 +257,17 @@ function wasted(path: string, hero: MarrowSpine, now: SkeletonInspection, base: 
  * Notes the counters of every skeleton below a root, to compare them later. Call `report` after
  * some frames: it returns what `diagnose` returns, with the causes that only two looks show.
  *
+ * A watch counts the `start` and `end` events of each skeleton of Spine 4.3 with two listeners.
+ * A report lets go of the skeletons that left the tree. Call `stop` when the watch is done: it
+ * removes the listeners from the others. `watch` and `report` throw a `MarrowError` for a root
+ * that was destroyed.
+ *
  * @example
  * const watching = watch(app.stage, { renderer: app.renderer });
- * setTimeout(() => console.table(watching.report().hits), 2000);
+ * setTimeout(() => {
+ *     console.table(watching.report().hits);
+ *     watching.stop();
+ * }, 2000);
  */
 export function watch(root: Container, options: TreeOptions = {}): Watch {
     const bases = new Map<MarrowSpine, Base>();
@@ -318,7 +328,8 @@ export interface DiagnoseOptions extends TreeOptions {
  * cause, the numbers behind it, a fix and the address of the rule in the docs.
  *
  * One call finds the static causes. Pass `since`, a `watch` started some frames ago, to find
- * the causes that show only over time, such as a parent that moves.
+ * the causes that show only over time, such as a parent that moves. A root that was destroyed
+ * throws a `MarrowError`.
  *
  * @example
  * const { skeletons, hits, scene } = diagnose(app.stage, { renderer: app.renderer });

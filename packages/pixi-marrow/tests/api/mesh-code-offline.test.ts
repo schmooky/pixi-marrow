@@ -32,7 +32,7 @@ describe('an asset whose code for the mesh mode does not load', () => {
         const textures = atlas.pages.map(() => blankTexture());
 
         expect(meshCodeState()).toBe('idle');
-        const asset = await MarrowAsset.from({ model, atlas, textures, renderMode: 'mesh' });
+        const asset = await MarrowAsset.fromData({ model, atlas, textures, renderMode: 'mesh' });
 
         // the load waited for the chunk, which then did not come
         expect(meshCodeState()).toBe('failed');
@@ -54,12 +54,12 @@ describe('an asset whose code for the mesh mode does not load', () => {
         const atlas = importAtlas(SPEEDY.atlas);
         const textures = atlas.pages.map(() => blankTexture());
 
-        await expect(MarrowAsset.from({ model, atlas, textures, renderMode: 'meshes' as never })).rejects.toMatchObject(
-            {
-                code: 'invalid-option',
-                validNames: ['auto', 'mesh', 'batched'],
-            },
-        );
+        await expect(
+            MarrowAsset.fromData({ model, atlas, textures, renderMode: 'meshes' as never }),
+        ).rejects.toMatchObject({
+            code: 'invalid-option',
+            validNames: ['auto', 'mesh', 'batched'],
+        });
     });
 
     it('asks for the code again when a load of the same files names the mesh mode, and shares the asset', async () => {

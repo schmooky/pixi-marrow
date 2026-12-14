@@ -14,7 +14,7 @@ function clampChannels(values: Float64Array, index: number, count: number): bool
     let changed = false;
 
     for (let i = index; i < index + count; i++) {
-        const value = Number(values[i]);
+        const value = +(values[i] as number);
 
         if (!(value < 0 || value > 1)) continue;
         values[i] = value < 0 ? 0 : 1;
@@ -38,15 +38,15 @@ function mixChannels(
     sampleIndex: number,
     from: number,
 ): boolean {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
     let changed = false;
 
     for (let k = 0; k < count; k++) {
-        const old = Number(values[index + k]);
-        let value = Number(SHARED[sampleIndex + k]);
+        const old = +(values[index + k] as number);
+        let value = +(SHARED[sampleIndex + k] as number);
 
         if (alpha !== 1) {
-            const base = from === SETUP ? Number(setup[index + k]) : old;
+            const base = from === SETUP ? +(setup[index + k] as number) : old;
 
             value = base + (value - base) * alpha;
         }
@@ -73,7 +73,7 @@ export function applyColor(pose: Pose43, timeline: Timeline43, from: number): vo
     const dark = slot * 3;
     const count = timeline.offset;
 
-    if (Number(SHARED[TIME]) < Number(timeline.frames[0])) {
+    if (+(SHARED[TIME] as number) < +(timeline.frames[0] as number)) {
         let changed = towardSetup(colors, setup.colors, light, count, from);
 
         // a full color is mixed with the official Color.add, which clamps
@@ -98,7 +98,7 @@ export function applyAlpha(pose: Pose43, timeline: Timeline43, from: number): vo
     const i = timeline.target * 4 + 3;
     const frames = timeline.frames;
 
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         if (towardSetup(colors, setup, i, 1, from)) stampSlot(pose, timeline.target);
 
         return;
@@ -170,7 +170,7 @@ export function applyAttachment(pose: Pose43, timeline: Timeline43, from: number
     const frames = timeline.frames;
 
     if (pose.state.active[timeline.bone] !== 1) return;
-    if (out || Number(SHARED[TIME]) < Number(frames[0])) {
+    if (out || +(SHARED[TIME] as number) < +(frames[0] as number)) {
         if (from !== CURRENT) setSlotAttachment(pose, slot, setupAttachment(pose, slot));
 
         return;

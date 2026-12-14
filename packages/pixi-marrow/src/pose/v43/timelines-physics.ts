@@ -24,10 +24,10 @@ function mixValue(
     add: boolean,
     before: boolean,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const value = Number(SHARED[VALUES]);
-    const current = inverse ? 1 / Number(values[i]) : Number(values[i]);
-    const setup = inverse ? 1 / Number(setups[i]) : Number(setups[i]);
+    const alpha = +(SHARED[ALPHA] as number);
+    const value = +(SHARED[VALUES] as number);
+    const current = inverse ? 1 / +(values[i] as number) : +(values[i] as number);
+    const setup = inverse ? 1 / +(setups[i] as number) : +(setups[i] as number);
     let mixed = current;
 
     if (before) {
@@ -56,8 +56,8 @@ export function applyPhysicsValue(
     const { active } = pose.solve;
     const { setup, physics } = pose.rig.solver;
     const { frames, target, offset } = timeline;
-    const time = Number(SHARED[TIME]);
-    const before = time < Number(frames[0]);
+    const time = +(SHARED[TIME] as number);
+    const before = time < +(frames[0] as number);
     const adds = add && timeline.additive;
 
     if (target !== -1) {
@@ -68,7 +68,7 @@ export function applyPhysicsValue(
         return;
     }
     // the official code reads the value once, and takes 0 for a time that is no number
-    if (time >= Number(frames[0])) curveValue(frames, timeline.curves);
+    if (time >= +(frames[0] as number)) curveValue(frames, timeline.curves);
     else SHARED[VALUES] = 0;
     for (let i = 0; i < physics.length; i++) {
         const plan = physics[i];
@@ -83,23 +83,23 @@ export function applyPhysicsValue(
  * official `PhysicsConstraintResetTimeline.apply`.
  */
 function resetDue(frames: Float32Array): boolean {
-    const lastTime = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const lastTime = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
 
-    if (time < Number(frames[0])) return false;
-    if (lastTime < Number(frames[0])) return true;
+    if (time < +(frames[0] as number)) return false;
+    if (lastTime < +(frames[0] as number)) return true;
     // the official search for the last time, plus one: the first key after it
     let next = n;
 
     for (let i = 1; i < n; i++) {
-        if (Number(frames[i]) > lastTime) {
+        if (+(frames[i] as number) > lastTime) {
             next = i;
             break;
         }
     }
 
-    return time >= Number(frames[next]);
+    return time >= +(frames[next] as number);
 }
 
 /** Resets the physics constraint of a reset timeline, or every active one for a timeline without a constraint. */
@@ -126,9 +126,9 @@ function resetTargets(pose: Pose43, timeline: Timeline43): void {
  */
 export function applyPhysicsReset(pose: Pose43, timeline: Timeline43): void {
     const { frames, target } = timeline;
-    const lastTime = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
-    const last = Number(frames[frames.length - 1]);
+    const lastTime = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
+    const last = +(frames[frames.length - 1] as number);
 
     if (target !== -1 && pose.solve.active[target] !== 1) return;
     if (lastTime > time) {

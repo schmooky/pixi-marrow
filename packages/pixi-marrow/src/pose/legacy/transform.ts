@@ -41,34 +41,34 @@ const SHEAR_OFFSET = 5;
 function readTarget(solver: Solver, constraint: LegacyConstraint): void {
     const world = solver.pose.world;
     const w = constraint.target * WORLD_STRIDE;
-    const ta = Number(world[w]);
-    const tb = Number(world[w + 1]);
-    const tc = Number(world[w + 2]);
-    const td = Number(world[w + 3]);
+    const ta = +(world[w] as number);
+    const tb = +(world[w + 1] as number);
+    const tc = +(world[w + 2] as number);
+    const td = +(world[w + 3] as number);
     const degRadReflect = ta * td - tb * tc > 0 ? DEG_RAD : -DEG_RAD;
 
     t[TA] = ta;
     t[TB] = tb;
     t[TC] = tc;
     t[TD] = td;
-    t[ROTATION_OFFSET] = Number(constraint.offsets[OFFSET_ROTATION]) * degRadReflect;
-    t[SHEAR_OFFSET] = Number(constraint.offsets[OFFSET_SHEAR_Y]) * degRadReflect;
+    t[ROTATION_OFFSET] = +(constraint.offsets[OFFSET_ROTATION] as number) * degRadReflect;
+    t[SHEAR_OFFSET] = +(constraint.offsets[OFFSET_SHEAR_Y] as number) * degRadReflect;
 }
 
 /** Turns the matrix of a bone toward the rotation of the target, or by it for a relative constraint. */
 function rotate(solver: Solver, constraint: LegacyConstraint, w: number): void {
     const world = solver.pose.world;
-    const a = Number(world[w]);
-    const b = Number(world[w + 1]);
-    const c = Number(world[w + 2]);
-    const d = Number(world[w + 3]);
-    let r = Math.atan2(Number(t[TC]), Number(t[TA]));
+    const a = +(world[w] as number);
+    const b = +(world[w + 1] as number);
+    const c = +(world[w + 2] as number);
+    const d = +(world[w + 3] as number);
+    let r = Math.atan2(+(t[TC] as number), +(t[TA] as number));
 
-    if (constraint.relative) r += Number(t[ROTATION_OFFSET]);
-    else r = r - Math.atan2(c, a) + Number(t[ROTATION_OFFSET]);
+    if (constraint.relative) r += +(t[ROTATION_OFFSET] as number);
+    else r = r - Math.atan2(c, a) + +(t[ROTATION_OFFSET] as number);
     if (r > PI) r -= PI2;
     else if (r < -PI) r += PI2;
-    r *= Number(solver.values[constraint.index * CONSTRAINT_STRIDE + ROTATE]);
+    r *= +(solver.values[constraint.index * CONSTRAINT_STRIDE + ROTATE] as number);
     const cos = Math.cos(r);
     const sin = Math.sin(r);
 
@@ -87,17 +87,17 @@ function translate(solver: Solver, constraint: LegacyConstraint, w: number): voi
     const values = solver.values;
     const v = constraint.index * CONSTRAINT_STRIDE;
     const tw = constraint.target * WORLD_STRIDE;
-    const x = Number(constraint.offsets[OFFSET_X]);
-    const y = Number(constraint.offsets[OFFSET_Y]);
-    const tx = x * Number(world[tw]) + y * Number(world[tw + 1]) + Number(world[tw + 4]);
-    const ty = x * Number(world[tw + 2]) + y * Number(world[tw + 3]) + Number(world[tw + 5]);
+    const x = +(constraint.offsets[OFFSET_X] as number);
+    const y = +(constraint.offsets[OFFSET_Y] as number);
+    const tx = x * +(world[tw] as number) + y * +(world[tw + 1] as number) + +(world[tw + 4] as number);
+    const ty = x * +(world[tw + 2] as number) + y * +(world[tw + 3] as number) + +(world[tw + 5] as number);
 
     if (constraint.relative) {
-        world[w + 4] = Number(world[w + 4]) + tx * Number(values[v + X]);
-        world[w + 5] = Number(world[w + 5]) + ty * Number(values[v + Y]);
+        world[w + 4] = +(world[w + 4] as number) + tx * +(values[v + X] as number);
+        world[w + 5] = +(world[w + 5] as number) + ty * +(values[v + Y] as number);
     } else {
-        world[w + 4] = Number(world[w + 4]) + (tx - Number(world[w + 4])) * Number(values[v + X]);
-        world[w + 5] = Number(world[w + 5]) + (ty - Number(world[w + 5])) * Number(values[v + Y]);
+        world[w + 4] = +(world[w + 4] as number) + (tx - +(world[w + 4] as number)) * +(values[v + X] as number);
+        world[w + 5] = +(world[w + 5] as number) + (ty - +(world[w + 5] as number)) * +(values[v + Y] as number);
     }
 }
 
@@ -107,12 +107,12 @@ function translate(solver: Solver, constraint: LegacyConstraint, w: number): voi
  */
 function scaleAxis(solver: Solver, constraint: LegacyConstraint, w: number, axis: number): void {
     const world = solver.pose.world;
-    const mix = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + SCALE_X + axis]);
-    const offset = Number(constraint.offsets[OFFSET_SCALE_X + axis]);
-    const tx = Number(t[TA + axis]);
-    const ty = Number(t[TC + axis]);
-    const x = Number(world[w + axis]);
-    const y = Number(world[w + axis + 2]);
+    const mix = +(solver.values[constraint.index * CONSTRAINT_STRIDE + SCALE_X + axis] as number);
+    const offset = +(constraint.offsets[OFFSET_SCALE_X + axis] as number);
+    const tx = +(t[TA + axis] as number);
+    const ty = +(t[TC + axis] as number);
+    const x = +(world[w + axis] as number);
+    const y = +(world[w + axis + 2] as number);
     let s = 0;
 
     if (constraint.relative) {
@@ -128,22 +128,22 @@ function scaleAxis(solver: Solver, constraint: LegacyConstraint, w: number, axis
 /** Shears the y axis of a bone matrix toward the shear of the target, or by it for a relative constraint. */
 function shear(solver: Solver, constraint: LegacyConstraint, w: number): void {
     const world = solver.pose.world;
-    const mixShearY = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + SHEAR_Y]);
-    const b = Number(world[w + 1]);
-    const d = Number(world[w + 3]);
-    let r = Math.atan2(Number(t[TD]), Number(t[TB])) - Math.atan2(Number(t[TC]), Number(t[TA]));
+    const mixShearY = +(solver.values[constraint.index * CONSTRAINT_STRIDE + SHEAR_Y] as number);
+    const b = +(world[w + 1] as number);
+    const d = +(world[w + 3] as number);
+    let r = Math.atan2(+(t[TD] as number), +(t[TB] as number)) - Math.atan2(+(t[TC] as number), +(t[TA] as number));
 
     if (constraint.relative) {
         if (r > PI) r -= PI2;
         else if (r < -PI) r += PI2;
-        r = Math.atan2(d, b) + (r - PI / 2 + Number(t[SHEAR_OFFSET])) * mixShearY;
+        r = Math.atan2(d, b) + (r - PI / 2 + +(t[SHEAR_OFFSET] as number)) * mixShearY;
     } else {
         const by = Math.atan2(d, b);
 
-        r -= by - Math.atan2(Number(world[w + 2]), Number(world[w]));
+        r -= by - Math.atan2(+(world[w + 2] as number), +(world[w] as number));
         if (r > PI) r -= PI2;
         else if (r < -PI) r += PI2;
-        r = by + (r + Number(t[SHEAR_OFFSET])) * mixShearY;
+        r = by + (r + +(t[SHEAR_OFFSET] as number)) * mixShearY;
     }
     const s = Math.sqrt(b * b + d * d);
 
@@ -157,18 +157,18 @@ function worldBone(solver: Solver, constraint: LegacyConstraint, bone: number, t
     const v = constraint.index * CONSTRAINT_STRIDE;
     const w = bone * WORLD_STRIDE;
 
-    if (Number(values[v + ROTATE]) !== 0) rotate(solver, constraint, w);
+    if (+(values[v + ROTATE] as number) !== 0) rotate(solver, constraint, w);
     if (translated) translate(solver, constraint, w);
-    if (Number(values[v + SCALE_X]) !== 0) scaleAxis(solver, constraint, w, 0);
-    if (Number(values[v + SCALE_Y]) !== 0) scaleAxis(solver, constraint, w, 1);
-    if (Number(values[v + SHEAR_Y]) > 0) shear(solver, constraint, w);
+    if (+(values[v + SCALE_X] as number) !== 0) scaleAxis(solver, constraint, w, 0);
+    if (+(values[v + SCALE_Y] as number) !== 0) scaleAxis(solver, constraint, w, 1);
+    if (+(values[v + SHEAR_Y] as number) > 0) shear(solver, constraint, w);
     updateAppliedTransform(pose, solver.applied, solver.rig.model.bones.parents, bone, solver.rig.v41);
 }
 
 /** The official `applyAbsoluteWorld` and `applyRelativeWorld`. */
 function solveWorld(solver: Solver, constraint: LegacyConstraint): void {
     const v = constraint.index * CONSTRAINT_STRIDE;
-    const translated = Number(solver.values[v + X]) !== 0 || Number(solver.values[v + Y]) !== 0;
+    const translated = +(solver.values[v + X] as number) !== 0 || +(solver.values[v + Y] as number) !== 0;
     const bones = constraint.bones;
 
     readTarget(solver, constraint);
@@ -182,34 +182,38 @@ function absoluteLocalBone(solver: Solver, constraint: LegacyConstraint, bone: n
     const v = constraint.index * CONSTRAINT_STRIDE;
     const o = bone * LOCAL_STRIDE;
     const to = constraint.target * LOCAL_STRIDE;
-    const mixRotate = Number(values[v + ROTATE]);
-    const mixScaleX = Number(values[v + SCALE_X]);
-    const mixScaleY = Number(values[v + SCALE_Y]);
-    const mixShearY = Number(values[v + SHEAR_Y]);
-    let rotation = Number(applied[o + 2]);
-    let x = Number(applied[o]);
-    let y = Number(applied[o + 1]);
-    let scaleX = Number(applied[o + 3]);
-    let scaleY = Number(applied[o + 4]);
-    let shearY = Number(applied[o + 6]);
+    const mixRotate = +(values[v + ROTATE] as number);
+    const mixScaleX = +(values[v + SCALE_X] as number);
+    const mixScaleY = +(values[v + SCALE_Y] as number);
+    const mixShearY = +(values[v + SHEAR_Y] as number);
+    let rotation = +(applied[o + 2] as number);
+    let x = +(applied[o] as number);
+    let y = +(applied[o + 1] as number);
+    let scaleX = +(applied[o + 3] as number);
+    let scaleY = +(applied[o + 4] as number);
+    let shearY = +(applied[o + 6] as number);
 
     if (mixRotate !== 0) {
-        let r = Number(applied[to + 2]) - rotation + Number(offsets[OFFSET_ROTATION]);
+        let r = +(applied[to + 2] as number) - rotation + +(offsets[OFFSET_ROTATION] as number);
 
         // 4.1 wraps the difference into the half turn around zero, 4.2 mixes it as it is
         if (rig.v41) r -= (16384 - ((16384.499999999996 - r / 360) | 0)) * 360;
         rotation += r * mixRotate;
     }
-    x += (Number(applied[to]) - x + Number(offsets[OFFSET_X])) * Number(values[v + X]);
-    y += (Number(applied[to + 1]) - y + Number(offsets[OFFSET_Y])) * Number(values[v + Y]);
+    x += (+(applied[to] as number) - x + +(offsets[OFFSET_X] as number)) * +(values[v + X] as number);
+    y += (+(applied[to + 1] as number) - y + +(offsets[OFFSET_Y] as number)) * +(values[v + Y] as number);
     if (mixScaleX !== 0 && scaleX !== 0) {
-        scaleX = (scaleX + (Number(applied[to + 3]) - scaleX + Number(offsets[OFFSET_SCALE_X])) * mixScaleX) / scaleX;
+        scaleX =
+            (scaleX + (+(applied[to + 3] as number) - scaleX + +(offsets[OFFSET_SCALE_X] as number)) * mixScaleX) /
+            scaleX;
     }
     if (mixScaleY !== 0 && scaleY !== 0) {
-        scaleY = (scaleY + (Number(applied[to + 4]) - scaleY + Number(offsets[OFFSET_SCALE_Y])) * mixScaleY) / scaleY;
+        scaleY =
+            (scaleY + (+(applied[to + 4] as number) - scaleY + +(offsets[OFFSET_SCALE_Y] as number)) * mixScaleY) /
+            scaleY;
     }
     if (mixShearY !== 0) {
-        let r = Number(applied[to + 6]) - shearY + Number(offsets[OFFSET_SHEAR_Y]);
+        let r = +(applied[to + 6] as number) - shearY + +(offsets[OFFSET_SHEAR_Y] as number);
 
         if (rig.v41) r -= (16384 - ((16384.499999999996 - r / 360) | 0)) * 360;
         shearY += r * mixShearY;
@@ -231,19 +235,25 @@ function relativeLocalBone(solver: Solver, constraint: LegacyConstraint, bone: n
     const o = bone * LOCAL_STRIDE;
     const to = constraint.target * LOCAL_STRIDE;
     const rotation =
-        Number(applied[o + 2]) +
-        (Number(applied[to + 2]) + Number(offsets[OFFSET_ROTATION])) * Number(values[v + ROTATE]);
-    const x = Number(applied[o]) + (Number(applied[to]) + Number(offsets[OFFSET_X])) * Number(values[v + X]);
-    const y = Number(applied[o + 1]) + (Number(applied[to + 1]) + Number(offsets[OFFSET_Y])) * Number(values[v + Y]);
+        +(applied[o + 2] as number) +
+        (+(applied[to + 2] as number) + +(offsets[OFFSET_ROTATION] as number)) * +(values[v + ROTATE] as number);
+    const x =
+        +(applied[o] as number) +
+        (+(applied[to] as number) + +(offsets[OFFSET_X] as number)) * +(values[v + X] as number);
+    const y =
+        +(applied[o + 1] as number) +
+        (+(applied[to + 1] as number) + +(offsets[OFFSET_Y] as number)) * +(values[v + Y] as number);
     const scaleX =
-        Number(applied[o + 3]) *
-        ((Number(applied[to + 3]) - 1 + Number(offsets[OFFSET_SCALE_X])) * Number(values[v + SCALE_X]) + 1);
+        +(applied[o + 3] as number) *
+        ((+(applied[to + 3] as number) - 1 + +(offsets[OFFSET_SCALE_X] as number)) * +(values[v + SCALE_X] as number) +
+            1);
     const scaleY =
-        Number(applied[o + 4]) *
-        ((Number(applied[to + 4]) - 1 + Number(offsets[OFFSET_SCALE_Y])) * Number(values[v + SCALE_Y]) + 1);
+        +(applied[o + 4] as number) *
+        ((+(applied[to + 4] as number) - 1 + +(offsets[OFFSET_SCALE_Y] as number)) * +(values[v + SCALE_Y] as number) +
+            1);
     const shearY =
-        Number(applied[o + 6]) +
-        (Number(applied[to + 6]) + Number(offsets[OFFSET_SHEAR_Y])) * Number(values[v + SHEAR_Y]);
+        +(applied[o + 6] as number) +
+        (+(applied[to + 6] as number) + +(offsets[OFFSET_SHEAR_Y] as number)) * +(values[v + SHEAR_Y] as number);
 
     applied[o] = x;
     applied[o + 1] = y;
@@ -261,7 +271,7 @@ export function solveTransform(solver: Solver, constraint: LegacyConstraint): vo
     const bones = constraint.bones;
     let idle = true;
 
-    for (let i = 0; i < 6; i++) idle = idle && Number(values[v + i]) === 0;
+    for (let i = 0; i < 6; i++) idle = idle && +(values[v + i] as number) === 0;
     if (idle) return;
     if (!constraint.local) {
         solveWorld(solver, constraint);

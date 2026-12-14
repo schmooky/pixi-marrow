@@ -1,6 +1,6 @@
 import type { TimelineData, TimelineKind } from '../../model/timelines';
 import type { BinaryInput } from '../shared/binary-input';
-import { BEZIER_SIZE, TimelineWriter } from '../shared/timeline-writer';
+import { TimelineWriter } from '../shared/timeline-writer';
 import { invalid, readCount } from './reader';
 
 /** The byte after a key that says how the key blends into the next one. */
@@ -29,7 +29,7 @@ export function pushTimeline(sink: TimelineSink, timeline: TimelineData, entries
  * reader runs past the data on it, or ends with a duration that is not a number.
  */
 export function readFrameCount(input: BinaryInput): number {
-    const frameCount = readCount(input, 'timeline keys');
+    const frameCount = readCount(input, 'timeline keys', 4);
 
     if (frameCount < 1) throw invalid('A timeline has no keys.');
 
@@ -50,13 +50,6 @@ export function readCurveType(input: BinaryInput, writer: TimelineWriter, frame:
     return type === CURVE_BEZIER;
 }
 
-/** Checks that a timeline has room for curve number `bezier`. The file declares the number of curves up front. */
-export function checkBezierRoom(writer: TimelineWriter, bezier: number): void {
-    if (writer.frameCount + (bezier + 1) * BEZIER_SIZE > (writer.curves?.length ?? 0)) {
-        throw invalid('A timeline holds more Bezier curves than it declares.');
-    }
-}
-
 /** Reads the two handles of one Bezier curve and stores its samples. */
 export function readBezier(
     input: BinaryInput,
@@ -69,7 +62,6 @@ export function readBezier(
     value1: number,
     value2: number,
 ): void {
-    checkBezierRoom(writer, bezier);
     const cx1 = input.readFloat();
     const cy1 = input.readFloat();
     const cx2 = input.readFloat();

@@ -1,4 +1,4 @@
-import { AlphaFilter, Batch, Bounds, type Container, Graphics, getLocalBounds, TextureSource } from 'pixi.js';
+import { AlphaFilter, Batch, Bounds, Container, Graphics, getLocalBounds, TextureSource } from 'pixi.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadIdleCode } from '../../src/api/idle-cache';
 import { IDLE_BUDGET, IDLE_CAPTURES, IDLE_MAX_SIDE, IDLE_WAIT } from '../../src/api/idle-image';
@@ -218,6 +218,60 @@ describe('the limits of the idle cache', () => {
             crowd.length,
         ]);
         expect(fake.renders).toHaveLength(crowd.length);
+    });
+
+    it('takes no image of a skeleton at scale 0, throws nothing, and shows it again when the scale returns', async () => {
+        const shrinks: ((spine: MarrowSpine) => void)[] = [
+            (spine) => spine.scale.set(0),
+            (spine) => {
+                spine.scale.x = 0;
+            },
+            (spine) => spine.parent?.scale.set(0),
+            // a scale whose inverse is no finite number
+            (spine) => spine.scale.set(5e-324, 1),
+        ];
+
+        for (const shrink of shrinks) {
+            const spine = await resting();
+            const fake = fakeRenderer(spine);
+
+            // a parent between the stage and the skeleton: the transform of the stage is the render's
+            spine.parent?.addChild(new Container()).addChild(spine);
+            shrink(spine);
+            // the wait is long over: a popup that rests at scale 0 until its tween starts
+            expect(() => {
+                for (let i = 0; i < 3 * IDLE_WAIT; i++) frame(spine, fake);
+            }).not.toThrow();
+            expect(fake.renders).toEqual([]);
+            expect(cached(spine)).toBe(false);
+            expect(viewContainer(spine).visible).toBe(true);
+            // the scale returns: two renders at the same place, then the update that draws the image
+            spine.scale.set(0.5);
+            spine.parent?.scale.set(1);
+            expect(framesUntilCached(spine, fake)).toBe(3);
+            // an image that shows is dropped in the render that finds the scale 0
+            shrink(spine);
+            frame(spine, fake);
+            expect(cached(spine)).toBe(false);
+            expect(viewContainer(spine).visible).toBe(true);
+            expect(() => {
+                for (let i = 0; i < 3 * IDLE_WAIT; i++) frame(spine, fake);
+            }).not.toThrow();
+            expect(fake.renders).toHaveLength(1);
+        }
+    });
+
+    it('leaves the view as it is when the draw of an image throws', async () => {
+        const spine = await resting();
+        const fake = fakeRenderer(spine);
+
+        Reflect.set(fake.renderer, 'render', () => {
+            throw new Error('the draw failed');
+        });
+        expect(() => framesUntilCached(spine, fake)).toThrow('the draw failed');
+        expect(viewContainer(spine).visible).toBe(true);
+        expect(viewContainer(spine).parent).toBe(spine);
+        expect(cached(spine)).toBe(false);
     });
 
     it('makes no image on the Canvas renderer, which has no render texture to hold one', async () => {

@@ -76,7 +76,7 @@ describe('the animations of a 4.3 rig', () => {
         const engine = await createPoseEngine(model);
 
         for (const animation of [-1, model.animations.length, 1.5, Number.NaN]) {
-            expect(() => engine.setAnimation(0, animation, true)).toThrow('The skeleton has no animation');
+            expect(() => engine.setAnimation(0, animation, true)).toThrow('is not an animation index');
         }
     });
 });

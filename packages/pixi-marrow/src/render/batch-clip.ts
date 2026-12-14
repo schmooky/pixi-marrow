@@ -215,10 +215,10 @@ function writeVertices(
     const flags = flagWord(element, entry, i32(template.slots, entry));
 
     for (let v = 0, r = from * 2, p = to * POSITION_WORDS, s = to * stride; v < count; v++, r += 2) {
-        positions[p] = Number(cut.positions[r]);
-        positions[p + 1] = Number(cut.positions[r + 1]);
-        statics[s] = Number(cut.uvs[r]);
-        statics[s + 1] = Number(cut.uvs[r + 1]);
+        positions[p] = +(cut.positions[r] as number);
+        positions[p + 1] = +(cut.positions[r + 1] as number);
+        statics[s] = +(cut.uvs[r] as number);
+        statics[s + 1] = +(cut.uvs[r + 1] as number);
         staticBytes[s + 2] = light;
         staticBytes[s + 3] = tint;
         staticBytes[s + 4] = flags;
@@ -244,7 +244,7 @@ function writeWhole(
     offset: number,
 ): number {
     if (list === undefined) return 0;
-    for (let t = 0; t < list.length; t++) out[cursor + t] = offset + Number(list[t]);
+    for (let t = 0; t < list.length; t++) out[cursor + t] = offset + +(list[t] as number);
 
     return list.length;
 }
@@ -268,7 +268,7 @@ function writeCut(element: BatchElement, home: BatchHome, entry: number, at: num
 
     if (used + count > element.clipVertices || usedIndices + indices > element.clipIndices) return 0;
     writeVertices(element, home, entry, first, to, count);
-    for (let k = 0; k < indices; k++) indexBuffer[cursor + k] = to + Number(cut.indices[from + k]);
+    for (let k = 0; k < indices; k++) indexBuffer[cursor + k] = to + +(cut.indices[from + k] as number);
     element.clipUsed = used + count;
     usedIndices += indices;
 
@@ -296,7 +296,7 @@ function writeElement(element: BatchElement, home: BatchHome, mark: boolean): vo
     for (let i = 0, at = 0; i < seen.count; i++, at += PLAN_STRIDE) {
         const entry = i32(seen.list, i);
         const slot = i32(slots, entry);
-        const next = runKey(Number(blendModes[slot]), i32(pages, entry));
+        const next = runKey(+(blendModes[slot] as number), i32(pages, entry));
         const from = i32(plan, at);
 
         if ((next !== key || seen.starts[i] === 1) && i > 0) {
@@ -365,12 +365,28 @@ function clipPose(element: BatchElement, pose: PoseState): void {
 }
 
 /**
+ * Gives the cut vertices of an element the tint of its display object. An update cuts the
+ * triangles of a pose before Pixi computes the tint of the frame, so they carry the tint of the
+ * sync before. All of them carry the same one, so the first says whether it is the right one.
+ */
+function retint(element: BatchElement, home: BatchHome, mark: boolean): void {
+    const stride = element.staticWords;
+    const from = (element._attributeStart / POSITION_WORDS + element.layout.vertices) * stride;
+    const end = from + element.clipUsed * stride;
+    const tint = element.tint >>> 0;
+
+    if (end === from || home.staticBytes[from + 3] === tint) return;
+    for (let at = from + 3; at < end; at += stride) home.staticBytes[at] = tint;
+    if (mark) home.touchStatics(from, end - from);
+}
+
+/**
  * The part of a sync for a skeleton with slots inside a clip: the cut triangles and the indices
  * of all slots. The batch holds the cut triangles of a pose in the space of the skeleton right
  * after {@link clipPose}, and they are moved to the display object here. A copy of them stays in
  * the space of the skeleton: after a move of the display object alone they are placed again from
  * it. They are cut again for another list of slots, and when a color changed, which every cut
- * vertex carries.
+ * vertex carries. Triangles that the update of this frame cut get the tint of the display object.
  *
  * @param all Whether every vertex of the skeleton was placed again.
  * @param statics Whether colors, texture coordinates or the list of slots changed.
@@ -397,7 +413,7 @@ function writeClip(element: BatchElement, home: BatchHome, mark: boolean, all: b
             // Pixi looks at the instructions of a display object that says it changed
             element.place.touch();
         }
-    }
+    } else if (statics) retint(element, home, mark);
     element.stats.indices = element.drawn;
     // the cut vertices in the space of the skeleton, for a display object that moves while the pose rests
     if (kept === undefined || kept.length < element.clipUsed * POSITION_WORDS) {

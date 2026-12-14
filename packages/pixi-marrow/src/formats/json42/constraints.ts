@@ -17,6 +17,7 @@ import type {
 import {
     enumName,
     indexNames,
+    invalid,
     list,
     lowerFirst,
     type NameIndex,
@@ -132,6 +133,14 @@ function readPath(map: JsonPathConstraint, i: number, bones: NameIndex, slots: N
 
 function readPhysics(map: JsonPhysicsConstraint, i: number, bones: NameIndex): PhysicsConstraintData {
     const base = readBase(map, `Physics constraint ${i}`);
+    const fps = pick(map.fps, 60);
+
+    // The official reader stores 1 / fps as it is. With an FPS of 0 the step has no end, and the
+    // official update makes no step. Below 0, above a million or with no number, it takes steps
+    // without an end
+    if (typeof fps !== 'number' || !(1 / fps >= 1e-6)) {
+        throw invalid(`The physics constraint "${base.name}" has an FPS that is not 0 to 1,000,000.`);
+    }
 
     return {
         type: 'physics',
@@ -143,7 +152,7 @@ function readPhysics(map: JsonPhysicsConstraint, i: number, bones: NameIndex): P
         scaleX: pick(map.scaleX, 0),
         shearX: pick(map.shearX, 0),
         limit: pick(map.limit, 5000),
-        step: 1 / pick(map.fps, 60),
+        step: 1 / fps,
         inertia: pick(map.inertia, 1),
         strength: pick(map.strength, 100),
         damping: pick(map.damping, 1),

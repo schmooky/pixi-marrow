@@ -21,7 +21,7 @@ export const QUARTER: number = 90 * DEG_RAD;
  * Numbers that a variable starts at before it gets a computed number: the cosine and the sine of
  * {@link QUARTER}, and {@link PI}. The cosine is not 0, because `degRad` is a rounded number.
  *
- * They are read from this array, as `Number(START[START_COS])`, and not imported as numbers. V8
+ * They are read from this array, as `+(START[START_COS] as number)`, and not imported as numbers. V8
  * keeps an imported number as an object on its heap. A variable that holds that object in one
  * branch holds objects in every branch, so each number the other branch computes is allocated.
  * A number read from a typed array is a plain number, and an update must not allocate.

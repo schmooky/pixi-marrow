@@ -12,7 +12,18 @@ import { updateBoneWorld } from './world';
  * a number that is no number counts as changed. `Object.is` itself is not used: until V8 has
  * optimized a function all the way, it allocates for every call with two fractional numbers, and
  * the code here runs seldom enough to stay in that state for a long time.
+ *
+ * `poseOther` runs seldom even where the loop that calls it runs often: once for a busy skeleton
+ * in 64 updates. V8 compiles such a function late. Until then every fractional number that the
+ * function reads becomes an object. So it compares the 16-bit parts of the numbers, which are
+ * whole numbers. Equal parts are equal numbers, with the sign of a zero. A number that is no
+ * number counts as the same there when its parts stayed.
  */
+
+/** How many 16-bit parts the world transform of a bone has. */
+const PARTS = WORLD_STRIDE * 4;
+/** The parts of the world transform of one bone before it was posed again. */
+const BEFORE = new Uint16Array(PARTS);
 
 /**
  * Poses a bone without a parent, or one that does not inherit all of its parent transform, and
@@ -29,42 +40,16 @@ function poseOther(
     check: boolean,
 ): number {
     const { state, solve } = pose;
-    const { world } = state;
-    const o = bone * WORLD_STRIDE;
 
     if (check) {
-        const a = Number(world[o]);
-        const b = Number(world[o + 1]);
-        const c = Number(world[o + 2]);
-        const d = Number(world[o + 3]);
-        const x = Number(world[o + 4]);
-        const y = Number(world[o + 5]);
+        const bits = solve.worldBits;
+        const o = bone * PARTS;
+        let same = 0;
 
+        for (let i = 0; i < PARTS; i++) BEFORE[i] = +(bits[o + i] as number);
         updateBoneWorld(state, local, bone, parent, mode);
-        const wa = Number(world[o]);
-        const wb = Number(world[o + 1]);
-        const wc = Number(world[o + 2]);
-        const wd = Number(world[o + 3]);
-        const wx = Number(world[o + 4]);
-        const wy = Number(world[o + 5]);
-
-        if (
-            wx === x &&
-            wy === y &&
-            wa === a &&
-            wb === b &&
-            wc === c &&
-            wd === d &&
-            (wx * wy * wa * wb * wc * wd !== 0 ||
-                (1 / wx === 1 / x &&
-                    1 / wy === 1 / y &&
-                    1 / wa === 1 / a &&
-                    1 / wb === 1 / b &&
-                    1 / wc === 1 / c &&
-                    1 / wd === 1 / d))
-        ) {
-            return 0;
-        }
+        while (same < PARTS && bits[o + same] === BEFORE[same]) same++;
+        if (same === PARTS) return 0;
     } else updateBoneWorld(state, local, bone, parent, mode);
     if (solve.roles[bone] === ROLE_MULTI) return 0;
     state.boneStamps[bone] = solve.pending;
@@ -85,14 +70,14 @@ function stampMulti(pose: Pose43): number {
     let stamped = 0;
 
     for (let k = 0; k < multiCount; k++) {
-        const bone = Number(multiList[k]);
+        const bone = +(multiList[k] as number);
         const o = bone * WORLD_STRIDE;
         const s = k * WORLD_STRIDE;
         let same = !stale;
 
         for (let i = 0; i < WORLD_STRIDE; i++) {
-            const value = Number(world[o + i]);
-            const old = Number(shown[s + i]);
+            const value = +(world[o + i] as number);
+            const old = +(shown[s + i] as number);
 
             if (value === old && (value !== 0 || 1 / value === 1 / old)) continue;
             shown[s + i] = value;
@@ -131,7 +116,7 @@ export function poseChanged(pose: Pose43, stamp: number): number {
     let changed = 0;
 
     for (let i = 0; i < cacheLength; i++) {
-        const item = Number(cache[i]);
+        const item = +(cache[i] as number);
 
         if (!plain) {
             if (item < 0) {
@@ -144,8 +129,8 @@ export function poseChanged(pose: Pose43, stamp: number): number {
             if (localStamps[item] === stamp) updateLocalTransform(pose, item);
             else worldStamps[item] = stamp;
         }
-        const parent = Number(parents[item]);
-        const role = Number(roles[item]);
+        const parent = +(parents[item] as number);
+        const role = +(roles[item] as number);
         const pushed = parent >= 0 && boneStamps[parent] === pending;
 
         // a free bone whose pose and whose parent stayed has its world transform already
@@ -153,7 +138,7 @@ export function poseChanged(pose: Pose43, stamp: number): number {
             // a parent that is written more than once has no stamp yet: it may have moved or not
             if (parent < 0 || roles[parent] !== ROLE_MULTI) continue;
         }
-        const mode = Number(inherit[item]);
+        const mode = +(inherit[item] as number);
 
         fresh[item] = 0;
         if (parent < 0 || mode !== NORMAL) {
@@ -163,22 +148,22 @@ export function poseChanged(pose: Pose43, stamp: number): number {
         const p = parent * WORLD_STRIDE;
         const l = item * LOCAL_STRIDE;
         const o = item * WORLD_STRIDE;
-        const pa = Number(world[p]);
-        const pb = Number(world[p + 1]);
-        const pc = Number(world[p + 2]);
-        const pd = Number(world[p + 3]);
-        const x = Number(local[l]);
-        const y = Number(local[l + 1]);
-        const rotation = Number(local[l + 2]);
-        const scaleX = Number(local[l + 3]);
-        const scaleY = Number(local[l + 4]);
-        const rx = (rotation + Number(local[l + 5])) * DEG_RAD;
-        const ry = (rotation + 90 + Number(local[l + 6])) * DEG_RAD;
+        const pa = +(world[p] as number);
+        const pb = +(world[p + 1] as number);
+        const pc = +(world[p + 2] as number);
+        const pd = +(world[p + 3] as number);
+        const x = +(local[l] as number);
+        const y = +(local[l + 1] as number);
+        const rotation = +(local[l + 2] as number);
+        const scaleX = +(local[l + 3] as number);
+        const scaleY = +(local[l + 4] as number);
+        const rx = (rotation + +(local[l + 5] as number)) * DEG_RAD;
+        const ry = (rotation + 90 + +(local[l + 6] as number)) * DEG_RAD;
         // a bone that is not turned needs no cosine and no sine: see world.ts
         let cosX = 1;
         let sinX = rx;
-        let cosY = Number(START[START_COS]);
-        let sinY = Number(START[START_SIN]);
+        let cosY = +(START[START_COS] as number);
+        let sinY = +(START[START_SIN] as number);
 
         if (rx !== 0) {
             cosX = Math.cos(rx);
@@ -192,19 +177,19 @@ export function poseChanged(pose: Pose43, stamp: number): number {
         const lb = cosY * scaleY;
         const lc = sinX * scaleX;
         const ld = sinY * scaleY;
-        const wx = pa * x + pb * y + Number(world[p + 4]);
-        const wy = pc * x + pd * y + Number(world[p + 5]);
+        const wx = pa * x + pb * y + +(world[p + 4] as number);
+        const wy = pc * x + pd * y + +(world[p + 5] as number);
         const wa = pa * la + pb * lc;
         const wb = pa * lb + pb * ld;
         const wc = pc * la + pd * lc;
         const wd = pc * lb + pd * ld;
 
-        const oa = Number(world[o]);
-        const ob = Number(world[o + 1]);
-        const oc = Number(world[o + 2]);
-        const od = Number(world[o + 3]);
-        const ox = Number(world[o + 4]);
-        const oy = Number(world[o + 5]);
+        const oa = +(world[o] as number);
+        const ob = +(world[o + 1] as number);
+        const oc = +(world[o + 2] as number);
+        const od = +(world[o + 3] as number);
+        const ox = +(world[o + 4] as number);
+        const oy = +(world[o + 5] as number);
 
         if (
             role !== ROLE_MULTI &&

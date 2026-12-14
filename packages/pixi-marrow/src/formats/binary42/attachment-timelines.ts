@@ -115,7 +115,7 @@ function readAttachmentTimeline(state: ImportState, list: TimelineList, skin: nu
         throw invalid(`A timeline animates the attachment ${name}, which skin ${skin} does not have in slot ${slot}.`);
     }
     const type = input.readByte();
-    const frameCount = readCount(state, 'timeline keys');
+    const frameCount = readCount(state, 'timeline keys', 4);
     const ref: AttachmentRef = { skin, slot, name };
 
     if (type === ATTACHMENT_DEFORM) readDeform(state, list, ref, attachment, frameCount);

@@ -15,7 +15,7 @@ const ROTATE_CHAIN = 1;
 const ROTATE_CHAIN_SCALE = 2;
 
 /*
- * Typed arrays are read in place, as `Number(array[i])`, and the numbers a loop carries from bone
+ * Typed arrays are read in place, as `+(array[i] as number)`, and the numbers a loop carries from bone
  * to bone stay in the variables of one function. solve.ts gives the reasons.
  */
 
@@ -47,14 +47,14 @@ function percentSpaces(pose: Pose43, plan: PathPlan, spacesCount: number, scale:
     const { world } = pose.state;
     const { spaces, lengths } = pose.rig.solver.scratch;
     const setupLengths = pose.rig.model.bones.lengths;
-    const spacing = Number(pose.solve.applied[plan.at + PATH_SPACING]);
+    const spacing = +(pose.solve.applied[plan.at + PATH_SPACING] as number);
 
     if (scale) {
         for (let i = 0, n = spacesCount - 1; i < n; i++) {
             const bone = plan.bones[i] ?? -1;
-            const setupLength = Number(setupLengths[bone]);
-            const x = setupLength * Number(world[bone * WORLD_STRIDE]);
-            const y = setupLength * Number(world[bone * WORLD_STRIDE + 2]);
+            const setupLength = +(setupLengths[bone] as number);
+            const x = setupLength * +(world[bone * WORLD_STRIDE] as number);
+            const y = setupLength * +(world[bone * WORLD_STRIDE + 2] as number);
 
             lengths[i] = Math.sqrt(x * x + y * y);
         }
@@ -73,21 +73,21 @@ function boneSpaces(pose: Pose43, plan: PathPlan, spacesCount: number): void {
     const { world } = pose.state;
     const { spaces, lengths } = pose.rig.solver.scratch;
     const setupLengths = pose.rig.model.bones.lengths;
-    const spacing = Number(pose.solve.applied[plan.at + PATH_SPACING]);
+    const spacing = +(pose.solve.applied[plan.at + PATH_SPACING] as number);
     const mode = plan.spacingMode;
     let sum = 0;
 
     for (let i = 0, n = spacesCount - 1; i < n; i++) {
         const bone = plan.bones[i] ?? -1;
-        const setupLength = Number(setupLengths[bone]);
+        const setupLength = +(setupLengths[bone] as number);
 
         if (setupLength < EPSILON) {
             lengths[i] = 0;
             spaces[i + 1] = spacing;
             continue;
         }
-        const x = setupLength * Number(world[bone * WORLD_STRIDE]);
-        const y = setupLength * Number(world[bone * WORLD_STRIDE + 2]);
+        const x = setupLength * +(world[bone * WORLD_STRIDE] as number);
+        const y = setupLength * +(world[bone * WORLD_STRIDE + 2] as number);
         const length = Math.sqrt(x * x + y * y);
 
         lengths[i] = length;
@@ -102,7 +102,7 @@ function boneSpaces(pose: Pose43, plan: PathPlan, spacesCount: number): void {
     }
     if (mode === SPACING_PROPORTIONAL && sum > 0) {
         sum = (spacesCount / sum) * spacing;
-        for (let i = 1; i < spacesCount; i++) spaces[i] = Number(spaces[i]) * sum;
+        for (let i = 1; i < spacesCount; i++) spaces[i] = +(spaces[i] as number) * sum;
     }
 }
 
@@ -127,7 +127,9 @@ function slotBoneUpright(pose: Pose43, plan: PathPlan): boolean {
     const { world } = pose.state;
     const o = plan.slotBone * WORLD_STRIDE;
 
-    return Number(world[o]) * Number(world[o + 3]) - Number(world[o + 1]) * Number(world[o + 2]) > 0;
+    return (
+        +(world[o] as number) * +(world[o + 3] as number) - +(world[o + 1] as number) * +(world[o + 2] as number) > 0
+    );
 }
 
 /**
@@ -141,13 +143,13 @@ function placeBones(pose: Pose43, plan: PathPlan): void {
     const setupLengths = pose.rig.model.bones.lengths;
     const { bones, rotateMode } = plan;
     const v = plan.at + PATH_MIX;
-    const mixRotate = Number(pose.solve.applied[v]);
-    const mixX = Number(pose.solve.applied[v + 1]);
-    const mixY = Number(pose.solve.applied[v + 2]);
+    const mixRotate = +(pose.solve.applied[v] as number);
+    const mixX = +(pose.solve.applied[v + 1] as number);
+    const mixY = +(pose.solve.applied[v + 2] as number);
     const tip = plan.offsetRotation === 0 && rotateMode === ROTATE_CHAIN;
     let offsetRotation = plan.offsetRotation;
-    let boneX = Number(positions[0]);
-    let boneY = Number(positions[1]);
+    let boneX = +(positions[0] as number);
+    let boneY = +(positions[1] as number);
 
     // the bone of the slot is read here and not in the loop, which moves the bones
     if (offsetRotation !== 0) offsetRotation *= slotBoneUpright(pose, plan) ? DEG_RAD : -DEG_RAD;
@@ -156,34 +158,34 @@ function placeBones(pose: Pose43, plan: PathPlan): void {
         const o = bone * WORLD_STRIDE;
 
         modifyWorld(pose, bone);
-        const worldX = Number(world[o + 4]);
-        const worldY = Number(world[o + 5]);
-        const x = Number(positions[ip]);
-        const y = Number(positions[ip + 1]);
+        const worldX = +(world[o + 4] as number);
+        const worldY = +(world[o + 5] as number);
+        const x = +(positions[ip] as number);
+        const y = +(positions[ip + 1] as number);
         const dx = x - boneX;
         const dy = y - boneY;
 
         world[o + 4] = worldX + (boneX - worldX) * mixX;
         world[o + 5] = worldY + (boneY - worldY) * mixY;
         if (rotateMode === ROTATE_CHAIN_SCALE && lengths[i] !== 0) {
-            const s = (Math.sqrt(dx * dx + dy * dy) / Number(lengths[i]) - 1) * mixRotate + 1;
+            const s = (Math.sqrt(dx * dx + dy * dy) / +(lengths[i] as number) - 1) * mixRotate + 1;
 
-            world[o] = Number(world[o]) * s;
-            world[o + 2] = Number(world[o + 2]) * s;
+            world[o] = +(world[o] as number) * s;
+            world[o + 2] = +(world[o + 2] as number) * s;
         }
         boneX = x;
         boneY = y;
         if (!(mixRotate > 0)) continue;
-        const a = Number(world[o]);
-        const b = Number(world[o + 1]);
-        const c = Number(world[o + 2]);
-        const d = Number(world[o + 3]);
+        const a = +(world[o] as number);
+        const b = +(world[o + 1] as number);
+        const c = +(world[o + 2] as number);
+        const d = +(world[o + 3] as number);
         // the angle of the path at the bone: of its position on a tangent, of the next position
         // for a bone without a space, else the direction to the next position
         let r = 0;
 
-        if (rotateMode === ROTATE_TANGENT) r = Number(positions[ip - 1]);
-        else if (spaces[i + 1] === 0) r = Number(positions[ip + 2]);
+        if (rotateMode === ROTATE_TANGENT) r = +(positions[ip - 1] as number);
+        else if (spaces[i + 1] === 0) r = +(positions[ip + 2] as number);
         else r = Math.atan2(dy, dx);
         r -= Math.atan2(c, a);
         let cos = 0;
@@ -191,7 +193,7 @@ function placeBones(pose: Pose43, plan: PathPlan): void {
 
         if (tip) {
             // the next bone goes to the tip of this one
-            const length = Number(setupLengths[bone]);
+            const length = +(setupLengths[bone] as number);
 
             cos = Math.cos(r);
             sin = Math.sin(r);

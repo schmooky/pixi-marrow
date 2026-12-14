@@ -2,6 +2,7 @@ import type { AttachmentRef } from '../../model/attachments';
 import type { ConstraintData } from '../../model/constraints';
 import type { SkinAttachment, SkinData } from '../../model/model';
 import { type LinkedMesh, readAttachment } from './attachments';
+import { boneList } from './constraints';
 import { type ImportContext, invalid, requireName, type SkinAttachments, type SkinEntry } from './context';
 import type { JsonSkin } from './schema';
 
@@ -93,7 +94,7 @@ export function readSkins(maps: readonly JsonSkin[], ctx: ImportContext): SkinDa
     const skins = maps.map((map, index) => {
         const name = requireName(map.name, `Skin ${index}`);
         const user = `Skin "${name}"`;
-        const bones = Int16Array.from(map.bones ?? [], (bone) => ctx.bones.require(bone, user));
+        const bones = boneList(map.bones ?? [], user, ctx);
         const constraints = readSkinConstraints(map, user, ctx);
         const entry: SkinEntry = { index, attachments: readSkinAttachments(map, user, ctx, linked) };
 

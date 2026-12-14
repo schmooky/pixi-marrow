@@ -96,7 +96,12 @@ export interface PackSource {
 export function colorWord(bytes: Uint8Array, entry: number): number {
     const c = entry * 4;
 
-    return Number(bytes[c]) | (Number(bytes[c + 1]) << 8) | (Number(bytes[c + 2]) << 16) | (Number(bytes[c + 3]) << 24);
+    return (
+        +(bytes[c] as number) |
+        (+(bytes[c + 1] as number) << 8) |
+        (+(bytes[c + 2] as number) << 16) |
+        (+(bytes[c + 3] as number) << 24)
+    );
 }
 
 /**
@@ -107,16 +112,30 @@ export function colorWord(bytes: Uint8Array, entry: number): number {
  * const flags = flagWord(source, entry, template.slots[entry] ?? 0);
  */
 export function flagWord(source: PackSource, entry: number, slot: number): number {
-    const texture = Number(source.state[source.pagesAt + Number(source.template.pages[entry])]);
+    const texture = +(source.state[source.pagesAt + +(source.template.pages[entry] as number)] as number);
 
     return texture | (source.blendModes[slot] === ADDITIVE ? ADDITIVE_FLAG : 0) | (source.round ? ROUND_FLAG : 0);
+}
+
+/**
+ * Notes that the batch holds the visible entries as they are, and the entry of no other slot.
+ * The room of a hidden slot keeps the tint it was written with. So after a write of all visible
+ * entries a hidden slot holds no entry, and it is written when it shows again.
+ */
+function holdVisible(source: PackSource, count: number): void {
+    const { state, visible } = source;
+    const { slots } = source.template;
+
+    state.fill(-1, 0, source.changedAt);
+    for (let i = 0; i < count; i++) state[+(slots[+(visible[i] as number)] as number)] = +(visible[i] as number);
 }
 
 /**
  * Writes what a pose does not move for every visible entry the batch does not hold as it is:
  * texture coordinates, colors, the tint and the flags. An entry is written when its slot showed
  * another one, and when its colors or its texture coordinates changed. With `all` every visible
- * entry is written, as for another tint of the display object.
+ * entry is written, as for another tint of the display object or a new place in the batch. The
+ * slots that are hidden then hold no entry any more.
  *
  * `words` and `bytes` are the static buffer of the batch, as 32-bit floats and as 32-bit
  * integers. `base` is the word of that buffer the first vertex of the skeleton starts at.
@@ -143,11 +162,11 @@ export function writeEntries(
     let high = 0;
 
     for (let i = 0; i < count; i++) {
-        const entry = Number(visible[i]);
-        const slot = Number(slots[entry]);
+        const entry = +(visible[i] as number);
+        const slot = +(slots[entry] as number);
 
         const shown = state[slot] === entry;
-        const changed = Number(state[changedAt + entry]);
+        const changed = +(state[changedAt + entry] as number);
 
         if (!all && shown && (changed & STATICS_CHANGED) === 0) continue;
         // an entry that its slot did not show before has other positions too
@@ -158,15 +177,15 @@ export function writeEntries(
         // black with an alpha of 1 tints nothing: what a skeleton without dark colors is in a batch that has them
         const darkColor = hasDark ? colorWord(dark, entry) : NO_DARK;
         const flags = flagWord(source, entry, slot);
-        let from = Number(first[entry]) * STATIC_STRIDE;
-        let to = base + Number(slotAt[slot]) * stride;
-        const end = from + Number(counts[entry]) * STATIC_STRIDE;
+        let from = +(first[entry] as number) * STATIC_STRIDE;
+        let to = base + +(slotAt[slot] as number) * stride;
+        const end = from + +(counts[entry] as number) * STATIC_STRIDE;
 
         if (end === from) continue;
         if (to < low) low = to;
         for (; from < end; from += STATIC_STRIDE, to += stride) {
-            words[to] = Number(statics[from]);
-            words[to + 1] = Number(statics[from + 1]);
+            words[to] = +(statics[from] as number);
+            words[to + 1] = +(statics[from + 1] as number);
             bytes[to + 2] = lightColor;
             bytes[to + 3] = tint;
             bytes[to + 4] = flags;
@@ -174,6 +193,7 @@ export function writeEntries(
         }
         if (to > high) high = to;
     }
+    if (all) holdVisible(source, count);
     source.staticFrom = Math.min(low, high);
     source.staticTo = high;
 
@@ -211,20 +231,20 @@ export function placeEntries(
     let high = 0;
 
     for (let i = 0; i < count; i++) {
-        const entry = Number(visible[i]);
-        const changed = Number(state[changedAt + entry]);
+        const entry = +(visible[i] as number);
+        const changed = +(state[changedAt + entry] as number);
 
         if (!all && (changed & POSITIONS_CHANGED) === 0) continue;
         state[changedAt + entry] = changed & ~POSITIONS_CHANGED;
-        let from = Number(first[entry]) * 2;
-        let to = base + Number(slotAt[Number(slots[entry])]) * POSITION_WORDS;
-        const end = from + Number(counts[entry]) * 2;
+        let from = +(first[entry] as number) * 2;
+        let to = base + +(slotAt[+(slots[entry] as number)] as number) * POSITION_WORDS;
+        const end = from + +(counts[entry] as number) * 2;
 
         if (end === from) continue;
         if (to < low) low = to;
         for (; from < end; from += 2, to += POSITION_WORDS) {
-            const x = Number(positions[from]);
-            const y = Number(positions[from + 1]);
+            const x = +(positions[from] as number);
+            const y = +(positions[from + 1] as number);
 
             words[to] = a * x + c * y + tx;
             words[to + 1] = d * y + b * x + ty;
@@ -250,8 +270,8 @@ export function placeMoved(words: Float32Array, at: number, count: number, trans
     const { a, b, c, d, tx, ty } = transform;
 
     for (let to = at, end = at + count * POSITION_WORDS; to < end; to += POSITION_WORDS) {
-        const x = Number(words[to]);
-        const y = Number(words[to + 1]);
+        const x = +(words[to] as number);
+        const y = +(words[to + 1] as number);
 
         words[to] = a * x + c * y + tx;
         words[to + 1] = d * y + b * x + ty;
@@ -279,8 +299,8 @@ export function planRuns(source: PackSource, count: number, keys: Uint8Array, fi
     let key = -1;
 
     for (let i = 0; i < count; i++) {
-        const entry = Number(visible[i]);
-        const next = runKey(Number(blendModes[Number(slots[entry])]), Number(pages[entry]));
+        const entry = +(visible[i] as number);
+        const next = runKey(+(blendModes[+(slots[entry] as number)] as number), +(pages[entry] as number));
 
         if (next === key && starts[i] !== 1) continue;
         key = next;
@@ -332,9 +352,9 @@ export function writeIndices(
     let drawn = 0;
 
     for (let i = 0; i < count; i++) {
-        const entry = Number(visible[i]);
-        const slot = Number(slots[entry]);
-        const next = runKey(Number(blendModes[slot]), Number(pages[entry]));
+        const entry = +(visible[i] as number);
+        const slot = +(slots[entry] as number);
+        const next = runKey(+(blendModes[slot] as number), +(pages[entry] as number));
 
         if ((next !== key || starts[i] === 1) && i > 0) {
             for (let pad = 0; pad < RUN_PAD; pad++) out[cursor++] = vertex;
@@ -344,10 +364,10 @@ export function writeIndices(
         key = next;
         if (skipped[i] === 1) continue;
         const list = triangles[entry];
-        const offset = vertex + Number(slotAt[slot]);
+        const offset = vertex + +(slotAt[slot] as number);
 
         if (list === undefined) continue;
-        for (let t = 0; t < list.length; t++) out[cursor + t] = offset + Number(list[t]);
+        for (let t = 0; t < list.length; t++) out[cursor + t] = offset + +(list[t] as number);
         cursor += list.length;
         drawn += list.length;
     }

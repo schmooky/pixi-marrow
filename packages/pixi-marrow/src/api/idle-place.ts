@@ -89,10 +89,10 @@ export function placeOf(container: Container, resolution: number, out: Placement
  */
 export function wholeMove(now: Placement, then: Placement): boolean {
     for (let i = 0; i < 4; i++) {
-        if (Math.abs(Number(now[i]) - Number(then[i])) > SAME_SCALE) return false;
+        if (Math.abs(+(now[i] as number) - +(then[i] as number)) > SAME_SCALE) return false;
     }
-    const dx = Number(now[4]) - Number(then[4]);
-    const dy = Number(now[5]) - Number(then[5]);
+    const dx = +(now[4] as number) - +(then[4] as number);
+    const dy = +(now[5] as number) - +(then[5] as number);
 
     return Math.abs(dx - Math.round(dx)) < WHOLE_PIXEL && Math.abs(dy - Math.round(dy)) < WHOLE_PIXEL;
 }
@@ -138,8 +138,26 @@ export function pixelBox(bounds: Bounds, place: Placement, margin: number): Pixe
     return { x, y, width: Math.ceil(maxX) + margin - x, height: Math.ceil(maxY) + margin - y };
 }
 
+/**
+ * Whether a placement has an inverse of finite numbers. It has none at a scale of 0, where the
+ * skeleton covers no pixel, and none at a scale so small that the inverse passes the largest
+ * number. An image needs the inverse, see {@link imageToSpace}.
+ *
+ * @example
+ * if (invertible(now)) drawImage();
+ */
+export function invertible(place: Placement): boolean {
+    const a = +(place[0] as number);
+    const b = +(place[1] as number);
+    const c = +(place[2] as number);
+    const d = +(place[3] as number);
+
+    // every part of the inverse is one of the four over the determinant
+    return Number.isFinite((Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(d)) / (a * d - b * c));
+}
+
 /** Six numbers in the order of the arguments of `Matrix.set`. */
-type MatrixArgs = [number, number, number, number, number, number];
+export type MatrixArgs = [number, number, number, number, number, number];
 
 /**
  * A placement moved to a corner: the map from the space of the display object to the pixels of
@@ -151,28 +169,29 @@ type MatrixArgs = [number, number, number, number, number, number];
  */
 export function spaceToImage(place: Placement, x: number, y: number): MatrixArgs {
     return [
-        Number(place[0]),
-        Number(place[1]),
-        Number(place[2]),
-        Number(place[3]),
-        Number(place[4]) - x,
-        Number(place[5]) - y,
+        +(place[0] as number),
+        +(place[1] as number),
+        +(place[2] as number),
+        +(place[3] as number),
+        +(place[4] as number) - x,
+        +(place[5] as number) - y,
     ];
 }
 
 /**
  * The inverse of a placement, moved to a corner. It maps the pixels of an image whose top left
  * corner is at (x, y) back to the space of the display object. A sprite with this
- * transform shows the image where it was drawn. Throws for a placement that cannot be inverted.
+ * transform shows the image where it was drawn. Throws for a placement of scale 0: ask
+ * {@link invertible} first.
  *
  * @example
  * sprite.setFromMatrix(target.set(...imageToSpace(place, box.x, box.y)));
  */
 export function imageToSpace(place: Placement, x: number, y: number): MatrixArgs {
-    const a = Number(place[0]);
-    const b = Number(place[1]);
-    const c = Number(place[2]);
-    const d = Number(place[3]);
+    const a = +(place[0] as number);
+    const b = +(place[1] as number);
+    const c = +(place[2] as number);
+    const d = +(place[3] as number);
     const det = a * d - b * c;
 
     if (det === 0) throw new Error('A placement of scale 0 has no inverse.');
@@ -181,8 +200,8 @@ export function imageToSpace(place: Placement, x: number, y: number): MatrixArgs
     const ic = -c / det;
     const id = a / det;
     // the corner of the image in pixels, then back by the inverse
-    const sx = x - Number(place[4]);
-    const sy = y - Number(place[5]);
+    const sx = x - +(place[4] as number);
+    const sy = y - +(place[5] as number);
 
     return [ia, ib, ic, id, ia * sx + ic * sy, ib * sx + id * sy];
 }

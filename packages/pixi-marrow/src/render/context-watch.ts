@@ -30,7 +30,8 @@ import { DOCS_SITE } from '../base/errors';
  *
  * The two answers are for the render that is under way. A render can start inside the render of
  * another renderer, from a callback. So each render keeps the answers it found and gives them
- * back when it ends, and the outer render goes on with its own.
+ * back when it ends, and the outer render goes on with its own. A render that throws does not
+ * end: the answers it found stay, up to 16 of them.
  *
  * The Canvas renderer of Pixi has no context to lose, and never counts as lost. A skeleton draws
  * there in a mode of its own, see `canvas-paint.ts`: {@link isCanvas} tells what draws a view
@@ -48,6 +49,18 @@ let old = false;
 
 /** The answers of the renders that are under way around the current one: bit 1 lost, bit 2 old. */
 const outer: number[] = [];
+
+/**
+ * How many answers the watch keeps for renders that are under way. A render that threw did not
+ * end, and its answers stay: the watch keeps 16 at most. For tests.
+ *
+ * @example
+ * renderer.render(stage);
+ * console.log(watchDepth()); // 0
+ */
+export function watchDepth(): number {
+    return outer.length;
+}
 
 /**
  * Whether the renderer that draws at the moment has lost its WebGL context. What draws a
@@ -118,7 +131,8 @@ export function watchContext(renderer: Renderer): void {
     // every renderer that draws skeletons answers, so the answer of another one never stays
     const watch = {
         prerender(): void {
-            outer.push((lost ? 1 : 0) | (old ? 2 : 0));
+            // a render that threw did not end, so its answers stay. Past 16 of them the oldest go
+            if (outer.push((lost ? 1 : 0) | (old ? 2 : 0)) > 16) outer.shift();
             lost = 'gl' in renderer && renderer.gl.isContextLost();
             old = one;
         },

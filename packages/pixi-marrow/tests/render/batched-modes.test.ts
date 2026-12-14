@@ -153,6 +153,55 @@ describe('the bounds of a view', () => {
     });
 });
 
+describe('the bounds of a view that shows nothing', () => {
+    it.each(['batched', 'mesh'] as const)(
+        'add nothing to the bounds of a parent in the %s mode, at any angle',
+        async (mode) => {
+            const stage = createStage();
+            const family = await loadFamily('4.2/speedy-ess.skel');
+            const rig = await family.create({ renderMode: mode });
+            const parent = new Container();
+            const { state } = rig.engine;
+            const boxOf = (bounds: { minX: number; minY: number; maxX: number; maxY: number }): number[] => [
+                bounds.minX,
+                bounds.minY,
+                bounds.maxX,
+                bounds.maxY,
+            ];
+
+            stage.root.addChild(parent);
+            parent.addChild(rig.view.container);
+            rig.view.container.position.set(300, 200);
+            rig.view.container.rotation = 0.5;
+            step(rig, 0);
+            stage.render();
+            const builds = stage.counts.builds;
+            const shown = boxOf(parent.getLocalBounds());
+
+            expect(shown.every(Number.isFinite)).toBe(true);
+            expect(parent.width).toBeGreaterThan(10);
+            // every slot fades out: in a batch the skeleton keeps its place, with triangles without area
+            state.colors.fill(0);
+            drawPose(rig.view, state);
+            stage.render();
+            expect(rig.view.parts.seen.count).toBe(0);
+            if (mode === 'batched') expect([bodyOf(rig.view)?.visible, stage.counts.builds]).toEqual([true, builds]);
+            expect(boxOf(parent.getLocalBounds())).toEqual([0, 0, 0, 0]);
+            expect([parent.width, parent.height]).toEqual([0, 0]);
+            expect(boxOf(parent.getBounds())).toEqual([0, 0, 0, 0]);
+            // what a filter on the parent measures
+            expect(boxOf(parent.getFastGlobalBounds())).toEqual([0, 0, 0, 0]);
+            // and the box is back with the slots
+            state.colors.fill(1);
+            drawPose(rig.view, state);
+            stage.render();
+            expect(boxOf(parent.getLocalBounds())).toEqual(shown);
+            expect(boxOf(parent.getFastGlobalBounds()).every(Number.isFinite)).toBe(true);
+            expect(parent.getFastGlobalBounds().width).toBeGreaterThan(10);
+        },
+    );
+});
+
 describe('the vertex colors of a view', () => {
     it('exist for the mesh mode alone, and are made from the colors of the slots when a view changes to it', async () => {
         const family = await loadFamily('4.2/alien-pro.skel');

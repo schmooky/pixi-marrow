@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAt } from '../../src/bake/clip';
+import { frameAt, frameCount } from '../../src/bake/clip';
 import type { BakeTally } from '../../src/bake/playback';
 import { playBaked } from '../../src/bake/playback';
 import { bakesOf } from '../../src/bake/store';
@@ -33,11 +33,20 @@ function applyTime(entry: TrackEntry, duration: number): number {
     return entry.reverse ? duration - time : time;
 }
 
-/** The times a clip of this duration has frames at, as the baker reaches them. */
+/**
+ * The times a clip of this duration has frames at, as the baker reaches them: one step for each
+ * frame below the last one, and the last frame at the duration. A sum of 30 steps of 1 / 60 is
+ * one bit below 0.5, so an animation of 0.5 seconds has no frame of its own at that sum.
+ */
 function sampleTimes(duration: number): Set<number> {
     const times = new Set<number>([0, duration]);
+    let time = 0;
 
-    for (let time = DT; time < duration; time += DT) times.add(time);
+    // 60 frames per second: one frame per step of DT
+    for (let frame = 1; frame < frameCount(duration, 60) - 1; frame++) {
+        time += DT;
+        times.add(time);
+    }
 
     return times;
 }

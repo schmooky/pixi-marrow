@@ -249,6 +249,8 @@ describe('a skeleton on the Canvas renderer', () => {
             const rig = await canvasRig(stage, `${version}/spineboy-pro.skel`);
             const { state } = rig.engine;
 
+            // the bones need their place: 4.3 keeps nothing inside of a polygon without area
+            step(rig, 0);
             state.attachments[slotIndex(rig, 'gun')] = clipAttachment('inside-out', slotIndex(rig, 'head'), SQUARE, {
                 inverse: true,
             });

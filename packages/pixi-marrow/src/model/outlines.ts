@@ -43,6 +43,11 @@ export interface AtlasOutlines {
     margin: number;
     /** The pixels every opaque rectangle stays away from a pixel that is not opaque. */
     opaqueMargin: number;
+    /**
+     * The pixel size of each atlas page and a hash of its alpha, in page order, as the command
+     * read them. A build tool can compare them with the art. A file of an older release has none.
+     */
+    pages?: { width: number; height: number; alphaHash: string }[];
     /** One item per region of the atlas, in region order. Null for a region on a page that was not read. */
     regions: (RegionOutline | null)[];
 }

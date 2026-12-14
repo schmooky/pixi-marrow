@@ -101,9 +101,9 @@ function animationFeatures(timelines: readonly TimelineData[]): AnimationFeature
 function maxInfluences(bones: Int16Array): number {
     let max = 0;
 
-    // per vertex: a count, then that many bone indices
+    // per vertex: a count, then that many bone indices. A count below 0 must not hold the walk in place
     for (let i = 0; i < bones.length; ) {
-        const count = bones[i] ?? 0;
+        const count = Math.max(bones[i] ?? 0, 0);
 
         max = Math.max(max, count);
         i += count + 1;

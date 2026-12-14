@@ -4,6 +4,7 @@ import { importAtlas } from '../../src/formats/atlas';
 import { buildAtlasOutlines, readAtlasOutlines, summarizeOutlines } from '../../src/geometry/outlines';
 import { type CliHost, runCli } from '../../src/optimize/cli';
 import { listAtlasFixtures, loadAtlasFixture } from '../geometry/outline-checks';
+import { listFixtures, readFixture } from '../parity/fixtures';
 import { encodePng } from './png-encoder';
 
 type RecordingHost = CliHost & { out: string[]; errors: string[]; files: Map<string, string>; reads: string[] };
@@ -45,12 +46,32 @@ const samples = Uint8Array.from({ length: 8 * 8 * 4 }, (_, i) => {
 });
 const PAGE = encodePng({ width: 8, height: 8, colorType: 6, samples, filters: [4] });
 
+/** FNV-1a of 32 bits over the alpha of every pixel, as 8 hex digits: written again here, from its definition. */
+function alphaHashOf(rgba: Uint8Array): string {
+    let hash = 2166136261;
+
+    for (let pixel = 0; pixel < rgba.length / 4; pixel++) {
+        hash ^= rgba[pixel * 4 + 3] ?? 0;
+        hash = Math.imul(hash, 16777619);
+    }
+
+    return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
 /** A host with the small atlas under any folder. */
 const smallHost = (page: string | Uint8Array = PAGE): RecordingHost =>
     hostOf((path) => (path.endsWith('.atlas') || path.endsWith('.txt') ? new TextEncoder().encode(ATLAS_TEXT) : page));
 
 function fixture(id: string) {
     const found = listAtlasFixtures().find((candidate) => candidate.id === id);
+
+    if (found === undefined) throw new Error(`no fixture ${id}. Run: pnpm fixtures`);
+
+    return found;
+}
+
+function skeletonFixture(id: string) {
+    const found = listFixtures().find((candidate) => candidate.id === id);
 
     if (found === undefined) throw new Error(`no fixture ${id}. Run: pnpm fixtures`);
 
@@ -67,7 +88,14 @@ describe('runCli outlines', () => {
 
         expect(await runCli(['outlines', spineboy.path], host)).toBe(0);
         expect([...host.files.keys()]).toEqual([out]);
-        expect(readAtlasOutlines(JSON.parse(host.files.get(out) ?? ''), atlas)).toEqual(expected);
+        const { pages: stamps, ...read } = readAtlasOutlines(JSON.parse(host.files.get(out) ?? ''), atlas);
+
+        expect(read).toEqual(expected);
+        // the reader keeps the size of each page that the command wrote, with the hash of its alpha
+        expect(stamps?.map(({ width, height }) => ({ width, height }))).toEqual(
+            atlas.pages.map(({ width, height }) => ({ width, height })),
+        );
+        expect(stamps?.every(({ alphaHash }) => /^[0-9a-f]{8}$/.test(alphaHash))).toBe(true);
         expect(JSON.parse(host.out.join('\n'))).toEqual({ file: out, ...summarizeOutlines(atlas, expected) });
         expect(host.errors).toEqual([]);
     });
@@ -87,7 +115,7 @@ describe('runCli outlines', () => {
         expect(await runCli(['outlines', 'art/hero.atlas'], host)).toBe(0);
         expect(host.files.get('art/hero.outlines.json')).toBe(
             [
-                '{"version":1,"margin":1,"opaqueMargin":1,"regions":[',
+                `{"version":1,"margin":1,"opaqueMargin":1,"pages":[{"width":8,"height":8,"alphaHash":"${alphaHashOf(samples)}"}],"regions":[`,
                 '{"name":"block","rect":{"x":0,"y":0,"width":8,"height":8},"polygon":[1,1,7,1,7,7,1,7],"triangles":[0,1,2,0,2,3],"coverage":0.5625,"opaque":null}',
                 ']}',
                 '',
@@ -152,6 +180,61 @@ describe('runCli outlines', () => {
         for (const host of [notPng, text, wrongSize]) expect(host.files.size).toBe(0);
     });
 
+    it('states the size and a hash of the alpha of each page, so that a reader can tell other art', async () => {
+        const stampOf = async (page: Uint8Array): Promise<unknown> => {
+            const host = smallHost(page);
+
+            expect(await runCli(['outlines', 'hero.atlas'], host)).toBe(0);
+
+            return JSON.parse(host.files.get('hero.outlines.json') ?? '').pages;
+        };
+        const recolored = samples.map((sample, i) => (i % 4 === 3 ? sample : 255 - sample));
+        const reshaped = samples.slice();
+
+        // one more visible pixel, inside the outline of the block
+        reshaped[(3 * 8 + 3) * 4 + 3] = 254;
+        const encode = (pixels: Uint8Array): Uint8Array =>
+            encodePng({ width: 8, height: 8, colorType: 6, samples: pixels, filters: [1] });
+        const stamp = [{ width: 8, height: 8, alphaHash: alphaHashOf(samples) }];
+
+        expect(await stampOf(PAGE)).toEqual(stamp);
+        // the outlines follow from the alpha alone, so other colors give the same hash
+        expect(await stampOf(encode(recolored))).toEqual(stamp);
+        expect(await stampOf(encode(reshaped))).toEqual([{ ...stamp[0], alphaHash: alphaHashOf(reshaped) }]);
+        expect(alphaHashOf(reshaped)).not.toBe(alphaHashOf(samples));
+        expect(alphaHashOf(samples)).toMatch(/^[0-9a-f]{8}$/);
+    });
+
+    it('refuses a page image with more pixels than the atlas states, before it unpacks them', async () => {
+        const large = smallHost(
+            encodePng({ width: 16, height: 16, colorType: 6, samples: new Uint8Array(16 * 16 * 4), filters: [0] }),
+        );
+
+        expect(await runCli(['outlines', 'hero.atlas'], large)).toBe(1);
+        expect(large.errors).toHaveLength(1);
+        expect(large.errors[0]).toContain(
+            'The image "page.png" has 16x16 pixels, and the PNG decoder reads 64 pixels at most.',
+        );
+        expect(large.errors[0]).toContain('Pass the image at the size its atlas states.');
+        expect(large.files.size).toBe(0);
+    });
+
+    it('prints one line and returns 1 for a skeleton file in place of the atlas', async () => {
+        const skeleton = readFixture(skeletonFixture('4.2/coin-pro.skel')).skeleton;
+        const host = hostOf(() => skeleton);
+
+        expect(typeof skeleton).not.toBe('string');
+        expect(await runCli(['outlines', 'coin-pro.skel'], host)).toBe(1);
+        expect(host.errors).toHaveLength(1);
+        expect(host.errors[0]).toContain(
+            '[pixi-marrow:invalid-data] coin-pro.skel is not an atlas file: it holds bytes that no text has.',
+        );
+        expect(host.errors[0]).toContain('Pass the .atlas file');
+        // no page was looked for under a name made of the bytes of the skeleton
+        expect(host.reads).toEqual(['coin-pro.skel']);
+        expect(host.files.size).toBe(0);
+    });
+
     it('lets the error of a missing file through', async () => {
         const host = hostOf((path) => {
             if (path.endsWith('.png')) throw new Error(`ENOENT: ${path}`);
@@ -163,7 +246,7 @@ describe('runCli outlines', () => {
     });
 
     it('prints the usage and returns 2 without an atlas', async () => {
-        for (const args of [['outlines'], ['outlines', '--out', 'x.json']]) {
+        for (const args of [['outlines'], ['outlines', '--out', 'x.json'], ['outlines', '--pages', 'raw']]) {
             const host = smallHost();
 
             expect(await runCli(args, host)).toBe(2);

@@ -21,6 +21,9 @@ export interface CutChoice {
     occlusion?: 'auto' | 'off' | undefined;
 }
 
+/** A view looks at its page textures in one update of this many. A power of two. */
+const PAGE_POLL = 64;
+
 /**
  * What one view knows about its cuts of overdraw: the outlines and the options. It also keeps
  * how each page texture was sampled at the last layout, and what Pixi did to the last draw.
@@ -58,6 +61,8 @@ export class CutState {
     private stale = false;
     /** True when the last layout was asked to cut and the code that cuts was not there. */
     private waits = false;
+    /** Counts the updates between two looks at the page textures. */
+    private polled = 0;
 
     /** @param sources The texture source of every atlas page, in page order. */
     constructor(atlas: AtlasModel, sources: readonly TextureSource[], choice: CutChoice) {
@@ -134,6 +139,19 @@ export class CutState {
         }
 
         return false;
+    }
+
+    /**
+     * Whether the vertex ranges must be laid out again for other outlines or other page textures.
+     * An update asks. The textures are looked at in one update of {@link PAGE_POLL}. A draw that
+     * leaves something out looks at them itself, so a texture that changed never reaches the
+     * screen with a cut.
+     */
+    outdated(): boolean {
+        if (this.changed) return true;
+        this.polled = (this.polled + 1) & (PAGE_POLL - 1);
+
+        return this.polled === 1 && this.pagesMoved();
     }
 
     /** Whether the view was asked to cut and may: it has outlines, an option that is on, and no draw forbade it. */

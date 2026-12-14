@@ -20,7 +20,6 @@ export function importBinary42(bytes: Uint8Array, version: BinaryVersion): Skele
     const state: ImportState = {
         input,
         version,
-        byteLength: bytes.byteLength,
         nonessential,
         boneCount: 0,
         slotCount: 0,

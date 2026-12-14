@@ -404,6 +404,40 @@ describe('an update from the ticker of an object that Pixi does not draw', () =>
         for (const [i, value] of world(shown).entries()) expect(world(spine)[i]).toBeCloseTo(value, 9);
     });
 
+    it('gives a bone handle the pose of the tracks while the object is hidden', () => {
+        const { spine, stage } = create();
+        const shown = create().spine;
+        const read = (hero: MarrowSpine): number[] => {
+            const head = hero.bone('head');
+            const foot = hero.bone('front-foot');
+
+            return [
+                head.worldX,
+                head.worldY,
+                head.worldRotation,
+                head.rotation,
+                foot.worldX,
+                foot.worldY,
+                foot.x,
+                foot.y,
+            ];
+        };
+        const update = vi.spyOn(spine.engine, 'update');
+
+        spine.play('walk', { loop: true });
+        shown.play('walk', { loop: true });
+        stage.visible = false;
+        for (let i = 0; i < 30; i++) tick();
+        // nothing posed the hidden object, and the handle still reads where its tracks are
+        expect(update).not.toHaveBeenCalled();
+        for (const [i, value] of read(shown).entries()) expect(read(spine)[i]).toBeCloseTo(value, 9);
+        // a write lands on that pose: a read after it gives the written number, as on a shown object
+        spine.bone('head').rotation = 12.5;
+        expect(spine.bone('head').rotation).toBe(12.5);
+        for (let i = 0; i < 7; i++) tick();
+        for (const [i, value] of read(shown).entries()) expect(read(spine)[i]).toBeCloseTo(value, 9);
+    });
+
     it('starts the physics again when the object shows, so that they do not run the hidden time', async () => {
         const sack = new MarrowSpine(await fixtureAsset('4.2/sack-pro.skel'));
         const stage = new Container({ isRenderGroup: true });

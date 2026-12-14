@@ -50,7 +50,7 @@ describe('the outlines of an asset', () => {
         const { asset } = await boyAsset({ outlines: built });
         const { model, atlas } = await importRig('4.2/raptor-pro.skel');
         const textures = atlas.pages.map(() => Texture.WHITE);
-        const error = await rejection(MarrowAsset.from({ model, atlas, textures, outlines: built }));
+        const error = await rejection(MarrowAsset.fromData({ model, atlas, textures, outlines: built }));
 
         expect(asset.outlines).toEqual(built);
         // a checked copy, so a later change of the object cannot reach the renderer
@@ -62,10 +62,10 @@ describe('the outlines of an asset', () => {
 
     it('stay undefined for pages that cannot be read, and optimized does not reject', async () => {
         const { model, atlas } = await importRig('4.2/spineboy-pro.skel');
-        const white = await MarrowAsset.from({ model, atlas, textures: [Texture.WHITE] });
+        const white = await MarrowAsset.fromData({ model, atlas, textures: [Texture.WHITE] });
         // the size of the page, and no image behind it
         const blank = new Texture({ source: new TextureSource({ width: 1024, height: 256 }) });
-        const empty = await MarrowAsset.from({ model, atlas, textures: [blank] });
+        const empty = await MarrowAsset.fromData({ model, atlas, textures: [blank] });
 
         await expect(white.optimized).resolves.toBeUndefined();
         await expect(empty.optimized).resolves.toBeUndefined();

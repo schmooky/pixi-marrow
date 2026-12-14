@@ -1,4 +1,5 @@
 import { Matrix, Point, type PointData } from 'pixi.js';
+import type { PoseEngine } from '../pose/engine';
 import { LOCAL_STRIDE, nextVersion, type PoseState, WORLD_STRIDE } from '../pose/state';
 import type { MarrowNames } from './options';
 import { finite } from './values';
@@ -6,9 +7,9 @@ import { finite } from './values';
 const DEGREES = 180 / Math.PI;
 
 /**
- * One bone of a display object: its pose next to its parent bone, to read and to write, and
- * where it is in the display object after the last update. `MarrowSpine.bone` hands it out, one
- * object per bone.
+ * One bone of a display object: its pose next to its parent bone, to read and to write. It also
+ * says where the bone is in the display object at the current time of the tracks.
+ * `MarrowSpine.bone` hands it out, one object per bone.
  *
  * The local pose is the one the Spine editor shows, in Spine units, with the rotation in
  * degrees. A write takes effect with the next update. It stays until an animation that keys the
@@ -26,85 +27,87 @@ const DEGREES = 180 / Math.PI;
  */
 export class Bone<N extends MarrowNames = MarrowNames> {
     readonly name: N['bones'];
-    private readonly state: PoseState;
+    readonly #engine: PoseEngine;
+    readonly #state: PoseState;
     /** Where the local pose and the world transform of the bone start in the arrays of the pose. */
-    private readonly local: number;
-    private readonly world: number;
-    private readonly index: number;
+    readonly #local: number;
+    readonly #world: number;
+    readonly #index: number;
 
     /**
      * @internal
      * @param index The index of the bone in the skeleton.
      */
-    constructor(state: PoseState, index: number, name: N['bones']) {
-        this.state = state;
-        this.index = index;
+    constructor(engine: PoseEngine, index: number, name: N['bones']) {
+        this.#engine = engine;
+        this.#state = engine.state;
+        this.#index = index;
         this.name = name;
-        this.local = index * LOCAL_STRIDE;
-        this.world = index * WORLD_STRIDE;
+        this.#local = index * LOCAL_STRIDE;
+        this.#world = index * WORLD_STRIDE;
     }
 
     /** The position next to the parent bone. */
     get x(): number {
-        return this.read(0);
+        return this.#read(0);
     }
 
     set x(value: number) {
-        this.write(0, 'x', value);
+        this.#write(0, 'x', value);
     }
 
     get y(): number {
-        return this.read(1);
+        return this.#read(1);
     }
 
     set y(value: number) {
-        this.write(1, 'y', value);
+        this.#write(1, 'y', value);
     }
 
     /** The rotation next to the parent bone, in degrees, counter-clockwise as in the Spine editor. */
     get rotation(): number {
-        return this.read(2);
+        return this.#read(2);
     }
 
     set rotation(value: number) {
-        this.write(2, 'rotation', value);
+        this.#write(2, 'rotation', value);
     }
 
     get scaleX(): number {
-        return this.read(3);
+        return this.#read(3);
     }
 
     set scaleX(value: number) {
-        this.write(3, 'scaleX', value);
+        this.#write(3, 'scaleX', value);
     }
 
     get scaleY(): number {
-        return this.read(4);
+        return this.#read(4);
     }
 
     set scaleY(value: number) {
-        this.write(4, 'scaleY', value);
+        this.#write(4, 'scaleY', value);
     }
 
-    /** Where the bone is in the display object after the last update. */
+    /** Where the bone is in the display object at the current time of the tracks. */
     get worldX(): number {
-        return Number(this.state.world[this.world + 4]);
+        return Number(this.#pose().world[this.#world + 4]);
     }
 
     get worldY(): number {
-        return Number(this.state.world[this.world + 5]);
+        return Number(this.#pose().world[this.#world + 5]);
     }
 
     /** The direction of the x axis of the bone in the display object, in degrees, clockwise on the screen as a Pixi `angle`. */
     get worldRotation(): number {
-        const { world } = this.state;
+        const { world } = this.#pose();
 
-        return Math.atan2(Number(world[this.world + 2]), Number(world[this.world])) * DEGREES;
+        return Math.atan2(+(world[this.#world + 2] as number), +(world[this.#world] as number)) * DEGREES;
     }
 
     /** False while no active skin lists the bone: it is not posed then, and its world values are old. */
     get active(): boolean {
-        return this.state.active[this.index] === 1;
+        return this.#pose().active[this.#index] === 1;
     }
 
     /**
@@ -114,16 +117,16 @@ export class Bone<N extends MarrowNames = MarrowNames> {
      * @param out The matrix to write. A new one when left out.
      */
     worldMatrix(out: Matrix = new Matrix()): Matrix {
-        const { world } = this.state;
-        const at = this.world;
+        const { world } = this.#pose();
+        const at = this.#world;
 
         return out.set(
-            Number(world[at]),
-            Number(world[at + 2]),
-            Number(world[at + 1]),
-            Number(world[at + 3]),
-            Number(world[at + 4]),
-            Number(world[at + 5]),
+            +(world[at] as number),
+            +(world[at + 2] as number),
+            +(world[at + 1] as number),
+            +(world[at + 3] as number),
+            +(world[at + 4] as number),
+            +(world[at + 5] as number),
         );
     }
 
@@ -139,13 +142,13 @@ export class Bone<N extends MarrowNames = MarrowNames> {
      * spark.position.copyFrom(tip);
      */
     localToWorld(point: PointData, out: Point = new Point()): Point {
-        const { world } = this.state;
-        const at = this.world;
+        const { world } = this.#pose();
+        const at = this.#world;
         const { x, y } = point;
 
         return out.set(
-            x * Number(world[at]) + y * Number(world[at + 1]) + Number(world[at + 4]),
-            x * Number(world[at + 2]) + y * Number(world[at + 3]) + Number(world[at + 5]),
+            x * +(world[at] as number) + y * +(world[at + 1] as number) + +(world[at + 4] as number),
+            x * +(world[at + 2] as number) + y * +(world[at + 3] as number) + +(world[at + 5] as number),
         );
     }
 
@@ -161,34 +164,44 @@ export class Bone<N extends MarrowNames = MarrowNames> {
      * const grip = hero.bone('hand').worldToLocal(hero.toLocal(event.global));
      */
     worldToLocal(point: PointData, out: Point = new Point()): Point {
-        const { world } = this.state;
-        const at = this.world;
-        const a = Number(world[at]);
-        const b = Number(world[at + 1]);
-        const c = Number(world[at + 2]);
-        const d = Number(world[at + 3]);
+        const { world } = this.#pose();
+        const at = this.#world;
+        const a = +(world[at] as number);
+        const b = +(world[at + 1] as number);
+        const c = +(world[at + 2] as number);
+        const d = +(world[at + 3] as number);
         const det = a * d - b * c;
-        const x = point.x - Number(world[at + 4]);
-        const y = point.y - Number(world[at + 5]);
+        const x = point.x - +(world[at + 4] as number);
+        const y = point.y - +(world[at + 5] as number);
 
         // the two official formulas differ in their last bits: 4.3 divides once, 4.1 and 4.2 multiply by the inverse
-        if (this.state.model.version === '4.3') return out.set((x * d - y * b) / det, (y * a - x * c) / det);
+        if (this.#state.model.version === '4.3') return out.set((x * d - y * b) / det, (y * a - x * c) / det);
         const inverse = 1 / det;
 
         return out.set(x * d * inverse - y * b * inverse, y * a * inverse - x * c * inverse);
     }
 
-    private read(field: number): number {
-        return Number(this.state.local[this.local + field]);
+    /**
+     * The pose state, after the engine caught up with its tracks. A skeleton that nothing draws
+     * plays without a pose: its arrays hold the pose of the last update that posed.
+     */
+    #pose(): PoseState {
+        this.#engine.catchUp();
+
+        return this.#state;
+    }
+
+    #read(field: number): number {
+        return Number(this.#pose().local[this.#local + field]);
     }
 
     /** Writes one number of the local pose and marks the pose, so that the engine poses the skeleton with it. */
-    private write(field: number, name: string, value: number): void {
-        const { state } = this;
+    #write(field: number, name: string, value: number): void {
+        const state = this.#pose();
 
         // the text that names the bone is built for the error only: a write in every frame allocates nothing
         if (!Number.isFinite(value)) finite(`bone("${this.name}").${name}`, value);
-        state.local[this.local + field] = value;
+        state.local[this.#local + field] = value;
         state.version = nextVersion(state.version);
     }
 }

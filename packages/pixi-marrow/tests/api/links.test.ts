@@ -203,6 +203,118 @@ describe('containers on a display object', () => {
         spine.attach('front', label);
     });
 
+    it('refuse the display object itself and a parent of it, for attach and for follow', () => {
+        const stage = createStage();
+        const spine = create();
+        const group = new Container();
+
+        stage.root.addChild(group);
+        group.addChild(spine);
+        for (const container of [spine, group, stage.root]) {
+            for (const link of [
+                (): void => spine.attach('middle', container),
+                (): void => spine.follow('bone-back', container),
+            ]) {
+                expect(thrownBy(link)).toMatchObject({
+                    code: 'invalid-option',
+                    message: expect.stringContaining('The container is the display object or holds it.'),
+                    fix: 'Pass a container that the display object is not inside of.',
+                });
+            }
+        }
+        // nothing moved, and the object still draws
+        expect([spine.parent, group.parent]).toEqual([group, stage.root]);
+        spine.update(FRAME);
+        stage.render();
+        expect(stage.counts.draws).toHaveLength(1);
+        // a container that leaves the parents is free
+        group.removeChild(spine);
+        expect(() => spine.follow('bone-back', group)).not.toThrow();
+    });
+
+    it('refuse a container that another display object holds, until that object lets it go', () => {
+        const [first, second] = [create(), create()];
+        const [label, marker] = [drawable(), new Container()];
+
+        first.attach('middle', label);
+        first.follow('bone-back', marker);
+        for (const link of [
+            (): void => second.attach('middle', label),
+            (): void => second.follow('bone-back', label),
+            (): void => second.attach('front', marker),
+            (): void => second.follow('bone-front', marker),
+        ]) {
+            expect(thrownBy(link)).toMatchObject({
+                code: 'invalid-option',
+                message: expect.stringContaining('Another display object holds the container already.'),
+                fix: 'Call detach or unfollow of that object with the container first.',
+            });
+        }
+        first.update(FRAME);
+        second.update(FRAME);
+        expect(label.parent?.parent).toBe(first);
+        // the calls of the second object let nothing go that the first one holds
+        second.detach(label);
+        second.unfollow(marker);
+        expect(label.parent?.parent).toBe(first);
+        first.detach(label);
+        first.unfollow(marker);
+        second.attach('middle', label);
+        second.follow('bone-back', marker);
+        second.update(FRAME);
+        expect(label.parent?.parent).toBe(second);
+        // an object that is destroyed lets go, and so does a container that is destroyed
+        second.destroy();
+        first.attach('middle', label);
+        first.follow('bone-back', marker);
+        label.destroy();
+        const again = create();
+
+        again.destroy();
+        expect(() => first.attach('middle', drawable())).not.toThrow();
+    });
+
+    it('let go of an attached container that the game gives another parent, or takes out', () => {
+        const stage = createStage();
+        const spine = create();
+        const [label, badge, hidden] = [drawable(), drawable(), drawable()];
+        const elsewhere = new Container();
+
+        stage.root.addChild(spine, elsewhere);
+        spine.attach('back', label);
+        spine.attach('middle', badge);
+        spine.attach('front', hidden, { followAttachment: true });
+        spine.slot('front').attachment = null;
+        spine.update(FRAME);
+        stage.render();
+        expect([label.parent?.parent, hidden.visible]).toEqual([spine, false]);
+        // another parent: the container is the game's again, and visible
+        elsewhere.addChild(label, hidden);
+        badge.removeFromParent();
+        expect([label.listenerCount('destroyed'), badge.listenerCount('destroyed')]).toEqual([0, 0]);
+        expect(hidden.visible).toBe(true);
+        // a new list of the slots takes none of them back
+        spine.slot('middle').attachment = null;
+        for (let i = 0; i < 3; i++) {
+            spine.update(FRAME);
+            stage.render();
+        }
+        expect([label.parent, hidden.parent, badge.parent]).toEqual([elsewhere, elsewhere, null]);
+        // the pose moves them no more
+        label.position.set(7, 9);
+        spine.bone('bone-back').x += 50;
+        spine.update(FRAME);
+        expect([label.position.x, label.position.y]).toEqual([7, 9]);
+        // the slots are free, and so are the containers
+        expect(() => {
+            spine.attach('back', badge);
+            spine.attach('middle', label);
+            spine.detach(hidden);
+        }).not.toThrow();
+        spine.update(FRAME);
+        expect([label.parent?.parent, badge.parent?.parent]).toEqual([spine, spine]);
+    });
+
     it('lets go of every container when it is destroyed, and of a container that is destroyed', () => {
         const stage = createStage();
         const spine = create();

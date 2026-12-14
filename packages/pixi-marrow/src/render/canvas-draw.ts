@@ -4,8 +4,8 @@ import { f32, f64, i16, i32 } from '../geometry/read';
 import type { PoseState } from '../pose/state';
 import { clipTo } from './canvas-clip';
 import { canvasPage } from './canvas-pages';
-import { type CanvasPaint, COPY_KEYS } from './canvas-paint';
-import { tintedRegion, tintStep, useCopy } from './canvas-tint';
+import type { CanvasPaint } from './canvas-paint';
+import { COPY_KEYS, tintedRegion, tintStep, useCopy } from './canvas-tint';
 import { colorByte } from './colors';
 import { u8 } from './read';
 import { STATIC_STRIDE, type Template } from './template';
@@ -142,9 +142,9 @@ function drawRigid(
     const height = f64(size, 1);
 
     if (triangles === undefined || triangles.length < 3) return true;
-    const a = first + Number(triangles[0]);
-    const b = first + Number(triangles[1]);
-    const c = first + Number(triangles[2]);
+    const a = first + +(triangles[0] as number);
+    const b = first + +(triangles[1] as number);
+    const c = first + +(triangles[2] as number);
 
     if (!triangleAffine(positions, a * 2, b * 2, c * 2, statics, a * 3, b * 3, c * 3, size, local)) return false;
     if (!affineFits(local, positions, first, statics, STATIC_STRIDE, count, size, fit)) return false;
@@ -153,9 +153,9 @@ function drawRigid(
     transform(context, full);
     context.beginPath();
     for (let t = 0; t + 2 < triangles.length; t += 3) {
-        const p0 = (first + Number(triangles[t])) * STATIC_STRIDE;
-        const p1 = (first + Number(triangles[t + 1])) * STATIC_STRIDE;
-        const p2 = (first + Number(triangles[t + 2])) * STATIC_STRIDE;
+        const p0 = (first + +(triangles[t] as number)) * STATIC_STRIDE;
+        const p1 = (first + +(triangles[t + 1] as number)) * STATIC_STRIDE;
+        const p2 = (first + +(triangles[t + 2] as number)) * STATIC_STRIDE;
         const u0 = f32(statics, p0) * width;
         const v0 = f32(statics, p0 + 1) * height;
         const u1 = f32(statics, p1) * width;
@@ -198,9 +198,9 @@ function drawBent(
 
     if (triangles === undefined) return 0;
     for (let t = 0; t + 2 < triangles.length; t += 3) {
-        const i0 = first + Number(triangles[t]);
-        const i1 = first + Number(triangles[t + 1]);
-        const i2 = first + Number(triangles[t + 2]);
+        const i0 = first + +(triangles[t] as number);
+        const i1 = first + +(triangles[t + 1] as number);
+        const i2 = first + +(triangles[t + 2] as number);
 
         if (!triangleAffine(positions, i0 * 2, i1 * 2, i2 * 2, statics, i0 * 3, i1 * 3, i2 * 3, size, local)) continue;
         for (let k = 0; k < 3; k++) {

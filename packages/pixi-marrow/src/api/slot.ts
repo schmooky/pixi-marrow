@@ -30,8 +30,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
     readonly name: N['slots'];
     /** The name of the bone the slot is on. */
     readonly bone: N['bones'];
-    private readonly engine: PoseEngine;
-    private readonly index: number;
+    readonly #engine: PoseEngine;
+    readonly #index: number;
 
     /**
      * @internal
@@ -40,8 +40,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
     constructor(engine: PoseEngine, index: number, name: N['slots']) {
         const { slots, bones } = engine.state.model;
 
-        this.engine = engine;
-        this.index = index;
+        this.#engine = engine;
+        this.#index = index;
         this.name = name;
         // the names type lists the bones of this skeleton
         this.bone = bones.names[slots.bones[index] ?? 0] as N['bones'];
@@ -54,7 +54,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
      * stores the attachment for the slot.
      */
     get attachment(): string | null {
-        const { engine, index } = this;
+        const engine = this.#engine;
+        const index = this.#index;
         const shown = engine.slotPose.attachments[index] ?? null;
 
         if (shown === null) return null;
@@ -73,7 +74,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
      * the slot.
      */
     set attachment(name: string | null) {
-        const { engine, index } = this;
+        const engine = this.#engine;
+        const index = this.#index;
 
         if (name === null || name === undefined || name === '') {
             engine.setAttachment(index, null);
@@ -96,7 +98,7 @@ export class Slot<N extends MarrowNames = MarrowNames> {
 
     /** The color of the slot as a Pixi tint: `0xRRGGBB`. */
     get tint(): number {
-        return tintOf(this.engine.slotPose.colors, this.index * 4);
+        return tintOf(this.#engine.slotPose.colors, this.#index * 4);
     }
 
     /** Sets the color of the slot and keeps its alpha. */
@@ -105,8 +107,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
         if (!Number.isFinite(value)) finite(`slot("${this.name}").tint`, value);
         const color = value & 0xffffff;
 
-        this.engine.setColor(
-            this.index,
+        this.#engine.setColor(
+            this.#index,
             (color >> 16) / 255,
             ((color >> 8) & 255) / 255,
             (color & 255) / 255,
@@ -116,16 +118,22 @@ export class Slot<N extends MarrowNames = MarrowNames> {
 
     /** The alpha of the slot, from 0 to 1. A slot at 0 is not drawn. */
     get alpha(): number {
-        return Number(this.engine.slotPose.colors[this.index * 4 + 3]);
+        return Number(this.#engine.slotPose.colors[this.#index * 4 + 3]);
     }
 
     /** Sets the alpha of the slot and keeps its color. Clamped to 0 and 1. */
     set alpha(value: number) {
-        const { colors } = this.engine.slotPose;
-        const at = this.index * 4;
+        const { colors } = this.#engine.slotPose;
+        const at = this.#index * 4;
 
         if (!Number.isFinite(value)) finite(`slot("${this.name}").alpha`, value);
-        this.engine.setColor(this.index, Number(colors[at]), Number(colors[at + 1]), Number(colors[at + 2]), value);
+        this.#engine.setColor(
+            this.#index,
+            +(colors[at] as number),
+            +(colors[at + 1] as number),
+            +(colors[at + 2] as number),
+            value,
+        );
     }
 
     /**
@@ -133,7 +141,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
      * color when it has tint black in the Spine editor.
      */
     get darkTint(): number | null {
-        const { engine, index } = this;
+        const engine = this.#engine;
+        const index = this.#index;
 
         if (engine.state.model.slots.hasDark[index] !== 1) return null;
 
@@ -146,7 +155,8 @@ export class Slot<N extends MarrowNames = MarrowNames> {
      * `MarrowError`: the editor decides whether a slot has a dark color.
      */
     set darkTint(value: number | null) {
-        const { engine, index } = this;
+        const engine = this.#engine;
+        const index = this.#index;
 
         if (value === null && engine.state.model.slots.hasDark[index] !== 1) return;
         if (value === null || !Number.isFinite(value)) finite(`slot("${this.name}").darkTint`, value);
@@ -158,5 +168,9 @@ export class Slot<N extends MarrowNames = MarrowNames> {
 
 /** The color at `at` of a color array as a Pixi tint. */
 function tintOf(colors: Float64Array, at: number): number {
-    return (byte(Number(colors[at])) << 16) | (byte(Number(colors[at + 1])) << 8) | byte(Number(colors[at + 2]));
+    return (
+        (byte(+(colors[at] as number)) << 16) |
+        (byte(+(colors[at + 1] as number)) << 8) |
+        byte(+(colors[at + 2] as number))
+    );
 }

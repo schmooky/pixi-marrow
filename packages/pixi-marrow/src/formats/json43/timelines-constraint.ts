@@ -1,9 +1,9 @@
 import type { TimelineKind } from '../../model/timelines';
-import { TimelineWriter } from '../shared/timeline-writer';
 import type { ImportContext } from './context';
 import type { JsonAnimation, JsonPathKey, JsonValueKey } from './schema';
 import {
     addTimeline,
+    keyWriter,
     readCurveTimeline,
     readValueTimeline,
     type TimelineSink,
@@ -93,7 +93,7 @@ const PHYSICS_TIMELINES: ReadonlyMap<string, readonly [TimelineKind, number]> = 
 
 function readPhysicsTimeline(sink: TimelineSink, name: string, keys: readonly JsonValueKey[], index: number): void {
     if (name === 'reset') {
-        const writer = new TimelineWriter(keys.length, 1, null);
+        const writer = keyWriter(sink, keys, 1);
 
         keys.forEach((key, frame) => {
             writer.frames[frame] = key.time ?? 0;

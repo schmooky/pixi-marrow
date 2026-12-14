@@ -40,12 +40,12 @@ const FACTOR = 9;
  * of reach. The tip of the child bone goes to the nearest or the farthest point it can be at.
  */
 function solveExtreme(bendDir: number): void {
-    const l1 = Number(T[L1]);
-    const l2 = Number(T[L2]);
-    const a = Number(T[PSX]) * l2;
-    const b = Number(T[PSY]) * l2;
-    const ta = Math.atan2(Number(T[TY]), Number(T[TX]));
-    let minAngle = Number(START[START_PI]);
+    const l1 = +(T[L1] as number);
+    const l2 = +(T[L2] as number);
+    const a = +(T[PSX] as number) * l2;
+    const b = +(T[PSY] as number) * l2;
+    const ta = Math.atan2(+(T[TY] as number), +(T[TX] as number));
+    let minAngle = +(START[START_PI] as number);
     let minX = l1 - a;
     let minDist = minX * minX;
     let minY = 0;
@@ -74,7 +74,7 @@ function solveExtreme(bendDir: number): void {
             maxY = y;
         }
     }
-    if (Number(T[DD]) <= (minDist + maxDist) * 0.5) {
+    if (+(T[DD] as number) <= (minDist + maxDist) * 0.5) {
         T[A1] = ta - Math.atan2(minY * bendDir, minX);
         T[A2] = minAngle * bendDir;
     } else {
@@ -90,13 +90,13 @@ function solveExtreme(bendDir: number): void {
  * @param bendDir The bend direction, 1 or -1. A whole number, so that passing it allocates nothing.
  */
 function solveNonUniform(bendDir: number): void {
-    const tx = Number(T[TX]);
-    const ty = Number(T[TY]);
-    const dd = Number(T[DD]);
-    const l1 = Number(T[L1]);
-    const l2 = Number(T[L2]);
-    const psx = Number(T[PSX]);
-    const psy = Number(T[PSY]);
+    const tx = +(T[TX] as number);
+    const ty = +(T[TY] as number);
+    const dd = +(T[DD] as number);
+    const l1 = +(T[L1] as number);
+    const l2 = +(T[L2] as number);
+    const psx = +(T[PSX] as number);
+    const psy = +(T[PSY] as number);
     const a = psx * l2;
     const b = psy * l2;
     const aa = a * a;
@@ -145,11 +145,11 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
     const cl = child * LOCAL_STRIDE;
     const po = parent * WORLD_STRIDE;
     // the position of the parent bone is read here: moving the child bone can change it when both are one bone
-    const px = Number(local[pl]);
-    const py = Number(local[pl + 1]);
-    let psx = Number(local[pl + SCALE_X]);
-    let psy = Number(local[pl + SCALE_Y]);
-    let csx = Number(local[cl + SCALE_X]);
+    const px = +(local[pl] as number);
+    const py = +(local[pl + 1] as number);
+    let psx = +(local[pl + SCALE_X] as number);
+    let psy = +(local[pl + SCALE_Y] as number);
+    let csx = +(local[cl + SCALE_X] as number);
     // the degrees added for a parent bone and a child bone with a negative scale X, and the sign of the scales of the parent bone
     let os1 = 0;
     let os2 = 0;
@@ -171,28 +171,28 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
     const uniform = Math.abs(psx - psy) <= EPSILON;
     // where the child bone starts in the world. For a parent bone with different scales and for
     // a stretch it is moved onto the x axis of the parent bone first.
-    const cx = Number(local[cl]);
-    let cwx = Number(world[po]) * cx;
-    let cwy = Number(world[po + 2]) * cx;
+    const cx = +(local[cl] as number);
+    let cwx = +(world[po] as number) * cx;
+    let cwy = +(world[po + 2] as number) * cx;
 
     if (!uniform || stretch) local[cl + 1] = 0;
     else {
-        const cy = Number(local[cl + 1]);
+        const cy = +(local[cl + 1] as number);
 
-        cwx += Number(world[po + 1]) * cy;
-        cwy += Number(world[po + 3]) * cy;
+        cwx += +(world[po + 1] as number) * cy;
+        cwy += +(world[po + 3] as number) * cy;
     }
-    cwx += Number(world[po + 4]);
-    cwy += Number(world[po + 5]);
+    cwx += +(world[po + 4] as number);
+    cwy += +(world[po + 5] as number);
     // the bone lengths and the target, in the space the parent bone is placed in, relative to the parent bone
     const t = plan.target * WORLD_STRIDE;
     const pp = ikParent(pose, plan, parent) * WORLD_STRIDE;
-    const a = Number(world[pp]);
-    const b = Number(world[pp + 1]);
-    const c = Number(world[pp + 2]);
-    const d = Number(world[pp + 3]);
-    const worldX = Number(world[pp + 4]);
-    const worldY = Number(world[pp + 5]);
+    const a = +(world[pp] as number);
+    const b = +(world[pp + 1] as number);
+    const c = +(world[pp + 2] as number);
+    const d = +(world[pp + 3] as number);
+    const worldX = +(world[pp + 4] as number);
+    const worldY = +(world[pp + 5] as number);
     let id = a * d - b * c;
     let x = cwx - worldX;
     let y = cwy - worldY;
@@ -201,7 +201,7 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
     const dx = (x * d - y * b) * id - px;
     const dy = (y * a - x * c) * id - py;
     const l1 = Math.sqrt(dx * dx + dy * dy);
-    const l2 = Number(pose.rig.model.bones.lengths[child]) * csx;
+    const l2 = +(pose.rig.model.bones.lengths[child] as number) * csx;
 
     if (l1 < EPSILON) {
         // the child bone starts where the parent bone does: the official code solves one bone only
@@ -210,8 +210,8 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
 
         return;
     }
-    x = Number(world[t + 4]) - worldX;
-    y = Number(world[t + 5]) - worldY;
+    x = +(world[t + 4] as number) - worldX;
+    y = +(world[t + 5] as number) - worldY;
     let tx = (x * d - y * b) * id - px;
     let ty = (y * a - x * c) * id - py;
     let dd = tx * tx + ty * ty;
@@ -219,7 +219,7 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
     if (values[v + IK_SOFTNESS] !== 0) {
         // the official softness rule: pulls a target near the reach of the two bones in
         const td = Math.sqrt(dd);
-        const softness = Number(values[v + IK_SOFTNESS]) * (psx * (csx + 1) * 0.5);
+        const softness = +(values[v + IK_SOFTNESS] as number) * (psx * (csx + 1) * 0.5);
         const sd = td - l1 - l2 * psx + softness;
 
         if (sd > 0) {
@@ -231,8 +231,8 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
             dd = tx * tx + ty * ty;
         }
     }
-    const mix = Number(values[v + IK_MIX]);
-    const bendDir = Number(values[v + IK_BEND_DIRECTION]);
+    const mix = +(values[v + IK_MIX] as number);
+    const bendDir = +(values[v + IK_BEND_DIRECTION] as number);
     // the angles of the parent bone and of the child bone, in radians
     let angle1 = 0;
     let angle2 = 0;
@@ -266,20 +266,20 @@ export function solveTwoBones(pose: Pose43, plan: IkPlan, parent: number, child:
         T[PSX] = psx;
         T[PSY] = psy;
         solveNonUniform(bendDir);
-        angle1 = Number(T[A1]);
-        angle2 = Number(T[A2]);
+        angle1 = +(T[A1] as number);
+        angle2 = +(T[A2] as number);
     }
     // turns both bones by the angles that were found: the end of the official two bone IK
-    const os = Math.atan2(Number(local[cl + 1]), Number(local[cl])) * s2;
-    const parentRotation = Number(local[pl + ROTATION]);
+    const os = Math.atan2(+(local[cl + 1] as number), +(local[cl] as number)) * s2;
+    const parentRotation = +(local[pl + ROTATION] as number);
     let a1 = (angle1 - os) * RAD_DEG + os1 - parentRotation;
 
     if (a1 > 180) a1 -= 360;
     else if (a1 <= -180) a1 += 360;
     local[pl + ROTATION] = parentRotation + a1 * mix;
     // read after the parent bone is turned: the two bones can be one bone
-    const childRotation = Number(local[cl + ROTATION]);
-    let a2 = ((angle2 + os) * RAD_DEG - Number(local[cl + SHEAR_X])) * s2 + os2 - childRotation;
+    const childRotation = +(local[cl + ROTATION] as number);
+    let a2 = ((angle2 + os) * RAD_DEG - +(local[cl + SHEAR_X] as number)) * s2 + os2 - childRotation;
 
     if (a2 > 180) a2 -= 360;
     else if (a2 <= -180) a2 += 360;

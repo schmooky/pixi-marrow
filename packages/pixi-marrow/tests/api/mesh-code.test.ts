@@ -89,7 +89,7 @@ describe('the code of the mesh mode', () => {
         const files = coverFiles(MANY);
         const model = await importSkeleton(files.skeleton);
         const atlas = importAtlas(files.atlas);
-        const loading = MarrowAsset.from({ model, atlas, textures: pageTextures(atlas), outlines: 'off' });
+        const loading = MarrowAsset.fromData({ model, atlas, textures: pageTextures(atlas), outlines: 'off' });
         const small = await fixtureAsset('4.2/speedy-ess.skel');
         const spine = create(small, { renderMode: 'mesh' });
 

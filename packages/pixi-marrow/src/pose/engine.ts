@@ -64,6 +64,11 @@ export interface PoseSource {
 /**
  * A field of a track entry that {@link PoseEngine.configure} can set. Each is the official
  * `TrackEntry` field of that name. Some exist in some Spine versions only.
+ *
+ * @experimental Outside the semantic versioning promise: it can change in a minor version.
+ *
+ * @example
+ * const field: TrackField = 'mixDuration';
  */
 export type TrackField =
     | 'loop'
@@ -90,7 +95,14 @@ export type TrackField =
     | 'additive'
     | 'keepHold';
 
-/** Values for {@link PoseEngine.configure}. */
+/**
+ * Values for {@link PoseEngine.configure}. A flag is true or false, `mixBlend` is one of `setup`,
+ * `first`, `replace` and `add`, and every other field is a finite number. The engine checks each
+ * value when the call comes.
+ *
+ * @example
+ * const fields: TrackFields = { trackEnd: 2, holdPrevious: true, mixBlend: 'add' };
+ */
 export type TrackFields = Partial<Record<TrackField, number | boolean | string>>;
 
 /**
@@ -108,6 +120,19 @@ export type PhysicsMode = 'none' | 'reset' | 'update' | 'pose';
  *
  * The methods mirror the official `AnimationState` and `Skeleton`, so the same calls on this
  * engine and on the official runtime give the same pose.
+ *
+ * The engine refuses what the official runtime cannot run, with a `MarrowError` of the code
+ * `invalid-option` and before it changes anything. It refuses a number that is not finite. It
+ * refuses a track index that is not a whole number from 0 to 1023. It refuses an update of more
+ * time than 16,777,216 steps of the physics constraint with the shortest step. At 60 steps in a
+ * second that is 77 hours. A model without physics constraints takes any finite time.
+ *
+ * @experimental Outside the semantic versioning promise: it can change in a minor version.
+ *
+ * @example
+ * const engine: PoseEngine = await createPoseEngine(model);
+ * engine.setAnimation(0, 0, true);
+ * engine.update(1 / 60);
  */
 export interface PoseEngine {
     readonly state: PoseState;
@@ -140,13 +165,21 @@ export interface PoseEngine {
      * Sets fields of a track entry. Every field is checked before the first one is written, so a
      * call that throws changes nothing. The rules are the same in every Spine version.
      *
-     * - A field that only another Spine version has throws a `MarrowError` with the code `unsupported-feature`.
+     * - An entry that does not play or wait in this engine throws a `MarrowError` with the code
+     *   `invalid-option`. That is an entry of another engine, a copy, and an entry after its
+     *   `dispose` event. The 4.3 engine uses the object of a disposed entry again for a later
+     *   entry: then the call sets the fields of that later entry.
+     * - A field that only another Spine version has throws one with the code `unsupported-feature`.
      * - A name that no version has throws one with the code `unknown-name`.
-     * - A value of the wrong type throws one with the code `invalid-data`.
+     * - A value of the wrong type, and a number that is not finite, throws one with the code `invalid-option`.
      * - A field whose value is `undefined` stays as it is.
      */
     configure(entry: TrackEntry, fields: TrackFields): void;
-    /** Removes what a track holds, without mixing out. The pose keeps what the track did to it. */
+    /**
+     * Removes what a track holds, without mixing out. The pose keeps what the track did to it.
+     * While {@link deform} is false, the hidden deforms first get what the entry of the track
+     * gives them at alpha 1, so they are right when the deforms show again.
+     */
     clearTrack(track: number): void;
     clearTracks(): void;
     /**
@@ -213,6 +246,7 @@ export interface PoseEngine {
     /**
      * Whether deform timelines apply. Default true. Set to false, it clears every deform at once
      * and leaves the deform timelines out of the updates, so every mesh shows its setup vertices.
+     * The deform of a path stays, and its timelines run: path constraints read it to pose bones.
      * The pose then differs from the official one. Set back to true, the next update applies
      * the deform timelines again. The deform timelines of an entry that mixes out still run while
      * it is false, on the hidden deforms, so a mix out leaves the deform the official runtime
@@ -242,14 +276,43 @@ export interface PoseEngine {
      * pose as it is: no timeline but the event timelines runs, and no constraint is solved.
      * Only for an engine whose {@link solo} is an entry. Otherwise it throws a `MarrowError`.
      *
-     * The animated pose is then behind the tracks. The next update applies and solves everything,
-     * and a command that reads the animated pose first poses the skeleton at the current times.
-     * Those commands are `configure`, `clearTrack` and `clearTracks`.
+     * The pose is then behind the tracks. The engine catches up before anything reads or writes
+     * the pose. That is at the start of the next `update`, at a read of `slotPose` and at a write
+     * of `deform`. It is also in `configure`, `clearTrack`, `clearTracks`, `setupPose`,
+     * `setupPoseBones`, `setupPoseSlots`, `setAttachment`, `setColor` and `setDarkColor`, and in
+     * `setSkin` and `setSkins` with another skin.
+     *
+     * To catch up, it applies every timeline of the entry but the event timelines at the current
+     * time of the entry, over the setup pose and at alpha 1. Then it solves the constraints and
+     * computes the world transforms, with physics in the mode `pose`. That is the update that
+     * `advance` left out. No event fires twice, and no time moves.
+     *
+     * The engine cannot see a read of the arrays of {@link state}, or a write to them, while the
+     * pose is behind. Call {@link catchUp} first. Physics do not simulate the time that `advance`
+     * passed: they go on from the state of the last update that posed.
      *
      * @param time Where to write the time the timelines of the entry would apply at, at index 0:
      * the official `getAnimationTime`, counted from the end for a reversed entry.
      */
     advance(dt: number, time?: Float64Array): void;
+    /**
+     * Poses the skeleton at the current times of the tracks when {@link advance} left the pose behind.
+     *
+     * It is the update that `advance` left out: every timeline of the entry but the event
+     * timelines, then the constraints and the world transforms, with physics in the mode `pose`.
+     * No event fires and no time moves. Afterwards the arrays of {@link state} hold the pose of
+     * the current times, and their stamps and the version say what changed.
+     *
+     * It does nothing when the pose is not behind: one check, and the version stays. The engine
+     * calls it itself before every command that reads or writes the pose. Call it before you read
+     * or write an array of `state` after `advance`.
+     *
+     * @example
+     * engine.advance(1 / 60);
+     * engine.catchUp();
+     * const x = engine.state.world[bone * 6 + 4];
+     */
+    catchUp(): void;
     /**
      * True when the animated pose holds the setup pose in every value that animation `animation`
      * does not key. That is the local pose and the inherit mode of every bone that `bones` marks
@@ -281,7 +344,14 @@ export interface SlotPose {
     readonly attachments: readonly (AttachmentData | null)[];
 }
 
-/** Creates one more pose engine for the model it was loaded for. Synchronous. */
+/**
+ * Creates one more pose engine for the model it was loaded for. Synchronous.
+ *
+ * @experimental Outside the semantic versioning promise: it can change in a minor version.
+ *
+ * @example
+ * const createEngine: PoseEngineFactory = await loadPoseEngine(model);
+ */
 export type PoseEngineFactory = () => PoseEngine;
 
 /**

@@ -6,6 +6,7 @@ import type {
     TransformConstraintData,
 } from '../../model/constraints';
 import type { SkeletonModel } from '../../model/model';
+import { stepRuns } from '../shared/limits';
 import type { AttachmentLookup } from '../shared/lookup';
 import { WORLD_STRIDE } from '../state';
 import { checkIndices, constraintError, PROPERTY_KINDS } from './plan-checks';
@@ -144,6 +145,10 @@ function planPhysics(
     ordinal: number,
 ): PhysicsPlan {
     checkIndices(data, [data.bone], model.bones.count, 'bone');
+    // the official update subtracts the step from the time that passed until less than a step is left
+    if (!stepRuns(data.step)) {
+        throw constraintError('physics', data.name, `has the step ${data.step}, with which an update never ends.`);
+    }
     const globals = [
         data.inertiaGlobal,
         data.strengthGlobal,
@@ -175,7 +180,7 @@ function planPhysics(
 }
 
 /** The plan of every constraint of a model. The pose of each starts where that of the one before ends. */
-function planAll(model: SkeletonModel): Plan43[] {
+function planAll(model: SkeletonModel, lookup: AttachmentLookup): Plan43[] {
     const plans: Plan43[] = [];
     let at = 0;
     let physics = 0;
@@ -195,7 +200,7 @@ function planAll(model: SkeletonModel): Plan43[] {
                 plans.push(planPhysics(model, data, index, at, physics++));
                 break;
             case 'slider':
-                plans.push(planSlider(model, data, index, at));
+                plans.push(planSlider(model, lookup, data, index, at));
                 break;
         }
         at += SIZES[data.type];
@@ -301,7 +306,7 @@ function createScratch(model: SkeletonModel, plans: readonly Plan43[]): SolveScr
  * the constraint when one points at a bone, a slot or an animation the skeleton does not have.
  */
 export function prepareSolver(model: SkeletonModel, lookup: AttachmentLookup): Solver43 {
-    const plans = planAll(model);
+    const plans = planAll(model, lookup);
     const size = plans.reduce((sum, item) => sum + SIZES[item.type], 0);
     const setup = new Float64Array(size);
 
@@ -316,7 +321,7 @@ export function prepareSolver(model: SkeletonModel, lookup: AttachmentLookup): S
         physics: plans.filter((item) => item.type === 'physics'),
         setup,
         ...listChildren(model),
-        sliders: planSliders(model, lookup, plans),
+        sliders: planSliders(model, plans),
         free: new Uint8Array(model.bones.count),
         scratch: createScratch(model, plans),
     };

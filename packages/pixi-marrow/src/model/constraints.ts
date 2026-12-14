@@ -148,8 +148,4 @@ export interface SliderConstraintData extends ConstraintBase {
 
 /** Any constraint. `type` tells which. */
 export type ConstraintData =
-    | IkConstraintData
-    | TransformConstraintData
-    | PathConstraintData
-    | PhysicsConstraintData
-    | SliderConstraintData;
+    IkConstraintData | TransformConstraintData | PathConstraintData | PhysicsConstraintData | SliderConstraintData;

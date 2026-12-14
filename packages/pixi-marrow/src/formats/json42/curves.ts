@@ -1,7 +1,7 @@
 import type { TimelineData, TimelineKind } from '../../model/timelines';
 import { TimelineWriter } from '../shared/timeline-writer';
 import type { JsonCurve, JsonCurveKey, JsonValueKey } from './schema';
-import { invalid, numberAt, pick, requireList } from './values';
+import { invalid, list, numberAt, pick, requireList } from './values';
 
 /** The most values a key can hold: a light and a dark color with four numbers each. */
 const MAX_VALUES = 8;
@@ -106,7 +106,8 @@ function readCurveKeys<K extends JsonCurveKey>(
     what: string,
 ): TimelineWriter {
     const { entries, curved, frozen } = layout;
-    const first = keys[0];
+    // an object with a `length` is not a list: it would get room for keys that it does not hold
+    const first = list(keys, what)[0];
 
     if (first === undefined) throw invalid(`${what} has no keys.`);
     const writer = new TimelineWriter(keys.length, entries, keys.length * curved);

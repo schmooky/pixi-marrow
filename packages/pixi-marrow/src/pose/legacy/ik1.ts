@@ -36,21 +36,21 @@ function ik1Rotation(solver: Solver, constraint: LegacyConstraint, bone: number,
     const o = bone * LOCAL_STRIDE;
     const w = bone * WORLD_STRIDE;
     const p = parent * WORLD_STRIDE;
-    const targetX = Number(world[constraint.target * WORLD_STRIDE + 4]);
-    const targetY = Number(world[constraint.target * WORLD_STRIDE + 5]);
+    const targetX = +(world[constraint.target * WORLD_STRIDE + 4] as number);
+    const targetY = +(world[constraint.target * WORLD_STRIDE + 5] as number);
     const mode = pose.inherit[bone];
-    const pa = Number(world[p]);
-    const pc = Number(world[p + 2]);
-    let pb = Number(world[p + 1]);
-    let pd = Number(world[p + 3]);
-    let rotationIK = -Number(applied[o + 5]) - Number(applied[o + 2]);
+    const pa = +(world[p] as number);
+    const pc = +(world[p + 2] as number);
+    let pb = +(world[p + 1] as number);
+    let pd = +(world[p + 3] as number);
+    let rotationIK = -+(applied[o + 5] as number) - +(applied[o + 2] as number);
     let tx = 0;
     let ty = 0;
 
     if (mode === ONLY_TRANSLATION) {
         // each axis takes the sign of the scale of the skeleton: the official signum
-        tx = (targetX - Number(world[w + 4])) * (pose.scaleX > 0 ? 1 : pose.scaleX < 0 ? -1 : 0);
-        ty = (targetY - Number(world[w + 5])) * (pose.scaleY > 0 ? 1 : pose.scaleY < 0 ? -1 : 0);
+        tx = (targetX - +(world[w + 4] as number)) * (pose.scaleX > 0 ? 1 : pose.scaleX < 0 ? -1 : 0);
+        ty = (targetY - +(world[w + 5] as number)) * (pose.scaleY > 0 ? 1 : pose.scaleY < 0 ? -1 : 0);
     } else {
         if (mode === NO_ROTATION_OR_REFLECTION) {
             const s = Math.abs(pa * pd - pb * pc) / Math.max(0.0001, pa * pa + pc * pc);
@@ -61,18 +61,18 @@ function ik1Rotation(solver: Solver, constraint: LegacyConstraint, bone: number,
             pd = sa * s * pose.scaleY;
             rotationIK += Math.atan2(sc, sa) * RAD_DEG;
         }
-        const x = targetX - Number(world[p + 4]);
-        const y = targetY - Number(world[p + 5]);
+        const x = targetX - +(world[p + 4] as number);
+        const y = targetY - +(world[p + 5] as number);
         const d = pa * pd - pb * pc;
 
         // written this way round so that a determinant that is not a number takes the official branch
         if (!(Math.abs(d) <= 0.0001)) {
-            tx = (x * pd - y * pb) / d - Number(applied[o]);
-            ty = (y * pa - x * pc) / d - Number(applied[o + 1]);
+            tx = (x * pd - y * pb) / d - +(applied[o] as number);
+            ty = (y * pa - x * pc) / d - +(applied[o + 1] as number);
         }
     }
     rotationIK += Math.atan2(ty, tx) * RAD_DEG;
-    if (Number(applied[o + 3]) < 0) rotationIK += 180;
+    if (+(applied[o + 3] as number) < 0) rotationIK += 180;
     if (rotationIK > 180) rotationIK -= 360;
     else if (rotationIK < -180) rotationIK += 360;
     t[TX] = tx;
@@ -97,17 +97,17 @@ function ik1Scale(
     const o = bone * LOCAL_STRIDE;
     const w = bone * WORLD_STRIDE;
     const mode = pose.inherit[bone];
-    const alpha = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + IK_MIX]);
-    let sx = Number(applied[o + 3]);
-    let sy = Number(applied[o + 4]);
-    let tx = Number(t[TX]);
-    let ty = Number(t[TY]);
+    const alpha = +(solver.values[constraint.index * CONSTRAINT_STRIDE + IK_MIX] as number);
+    let sx = +(applied[o + 3] as number);
+    let sy = +(applied[o + 4] as number);
+    let tx = +(t[TX] as number);
+    let ty = +(t[TY] as number);
 
     if (mode === NO_SCALE || mode === NO_SCALE_OR_REFLECTION) {
-        tx = Number(world[constraint.target * WORLD_STRIDE + 4]) - Number(world[w + 4]);
-        ty = Number(world[constraint.target * WORLD_STRIDE + 5]) - Number(world[w + 5]);
+        tx = +(world[constraint.target * WORLD_STRIDE + 4] as number) - +(world[w + 4] as number);
+        ty = +(world[constraint.target * WORLD_STRIDE + 5] as number) - +(world[w + 5] as number);
     }
-    const b = Number(solver.rig.model.bones.lengths[bone]) * sx;
+    const b = +(solver.rig.model.bones.lengths[bone] as number) * sx;
     let s = 1;
     let scaled = false;
 
@@ -146,13 +146,13 @@ export function ik1(
 
     if (parent < 0) throw noParent(constraint, 'constrains a bone without a parent');
     ik1Rotation(solver, constraint, bone, parent);
-    t[SX] = Number(applied[o + 3]);
-    t[SY] = Number(applied[o + 4]);
+    t[SX] = +(applied[o + 3] as number);
+    t[SY] = +(applied[o + 4] as number);
     if (compress || stretch) ik1Scale(solver, constraint, bone, compress, stretch, uniform);
-    const alpha = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + IK_MIX]);
+    const alpha = +(solver.values[constraint.index * CONSTRAINT_STRIDE + IK_MIX] as number);
 
-    applied[o + 2] = Number(applied[o + 2]) + Number(t[ROTATION]) * alpha;
-    applied[o + 3] = Number(t[SX]);
-    applied[o + 4] = Number(t[SY]);
+    applied[o + 2] = +(applied[o + 2] as number) + +(t[ROTATION] as number) * alpha;
+    applied[o + 3] = +(t[SX] as number);
+    applied[o + 4] = +(t[SY] as number);
     updateBone(solver.pose, applied, parents, bone, rig.v41);
 }

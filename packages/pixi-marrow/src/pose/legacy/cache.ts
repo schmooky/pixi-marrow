@@ -1,5 +1,7 @@
+import type { AttachmentData } from '../../model/attachments';
 import type { SkinData } from '../../model/model';
 import {
+    addWeightBones,
     C_IK,
     C_PATH,
     C_PHYSICS,
@@ -42,18 +44,71 @@ interface Sort {
     readonly defaultSkin: number;
     /** The skin the cache is sorted for when `combineSkins` made it: the model has no path bones for it. */
     readonly combined: SkinData | undefined;
+    /** What the slots show, when the slot of a path constraint shows a path of another slot. */
+    readonly shown: readonly (AttachmentData | null)[] | undefined;
     readonly parents: Int16Array;
     readonly sorted: Uint8Array;
     readonly active: Uint8Array;
     readonly entries: number[];
 }
 
-/** The official `sortBone`: adds a bone to the cache after its parents, unless it is there. */
+/**
+ * The bones that the path follows which the slot of a path constraint shows: the bones it is
+ * weighted to, or the bone of the slot. None for another kind of constraint, and none while the
+ * slot shows no path. The official `sortPathConstraintAttachmentWith` sorts them.
+ */
+function shownPathBones(
+    constraint: LegacyConstraint,
+    attachments: readonly (AttachmentData | null)[],
+    boneCount: number,
+): Int16Array {
+    const path = constraint.kind === C_PATH ? attachments[constraint.target] : null;
+    const found = new Set<number>();
+
+    if (path?.type === 'path') {
+        if (path.bones === null) found.add(constraint.targetBone);
+        else addWeightBones(path.bones, boneCount, found);
+    }
+
+    return Int16Array.from(found);
+}
+
+/**
+ * True when the slot of a path constraint shows a path of another slot. Such a path follows a
+ * bone which no path of the slot itself follows, in any skin. The update order of a skin is not
+ * sorted for that bone, and nothing tells the constraint when the bone moves.
+ *
+ * @example
+ * solver.foreign = showsForeignPath(rig.plan, state.attachments, rig.model.bones.count);
+ */
+export function showsForeignPath(
+    plan: ConstraintPlan,
+    attachments: readonly (AttachmentData | null)[],
+    boneCount: number,
+): boolean {
+    return plan.constraints.some((constraint) =>
+        shownPathBones(constraint, attachments, boneCount).some(
+            (bone) => !constraint.pathBones.some((bones) => bones.includes(bone)),
+        ),
+    );
+}
+
+/** Bones that a sort has yet to handle: empty between two calls. */
+const WAITING: number[] = [];
+
+/**
+ * The official `sortBone`: adds a bone to the cache after its parents, unless it is there. The
+ * official code calls itself for the parent, which a chain of some thousand bones ends with a
+ * RangeError. This walks up, then adds the bones from the top down.
+ */
 function sortBone(sort: Sort, bone: number): void {
-    if (bone < 0 || sort.sorted[bone] !== 0) return;
-    sortBone(sort, sort.parents[bone] ?? -1);
-    sort.sorted[bone] = 1;
-    sort.entries.push(bone);
+    const { sorted } = sort;
+
+    for (let each = bone; each >= 0 && sorted[each] === 0; each = sort.parents[each] ?? -1) {
+        sorted[each] = 1;
+        WAITING.push(each);
+    }
+    while (WAITING.length > 0) sort.entries.push(WAITING.pop() ?? -1);
 }
 
 /**
@@ -63,12 +118,18 @@ function sortBone(sort: Sort, bone: number): void {
 function sortReset(sort: Sort, bone: number): void {
     const { childStart, childList } = sort.plan;
 
-    for (let i = childStart[bone] ?? 0, n = childStart[bone + 1] ?? 0; i < n; i++) {
-        const child = childList[i] ?? -1;
+    // a list in place of the official call for each child, as in sortBone
+    WAITING.push(bone);
+    while (WAITING.length > 0) {
+        const parent = WAITING.pop() ?? -1;
 
-        if (sort.active[child] !== 1) continue;
-        if (sort.sorted[child] === 1) sortReset(sort, child);
-        sort.sorted[child] = 0;
+        for (let i = childStart[parent] ?? 0, n = childStart[parent + 1] ?? 0; i < n; i++) {
+            const child = childList[i] ?? -1;
+
+            if (sort.active[child] !== 1) continue;
+            if (sort.sorted[child] === 1) WAITING.push(child);
+            sort.sorted[child] = 0;
+        }
     }
 }
 
@@ -125,7 +186,8 @@ function sortPathBones(sort: Sort, bones: Int16Array | undefined): void {
  * The official `sortPathConstraint`. It sorts the bones of the path attachments the slot has in
  * the active skin, in the default skin and then in every skin, and after them the constrained
  * bones. The official code also sorts for the attachment the slot shows. That one comes from a
- * skin, so its bones are sorted by then, and the cache depends on the skin alone.
+ * skin, so its bones are sorted by then, and the cache depends on the skin alone. A path that a
+ * caller took from another slot is the exception: `shown` has it.
  */
 function sortPath(sort: Sort, constraint: LegacyConstraint): void {
     const { bones, pathBones } = constraint;
@@ -141,6 +203,7 @@ function sortPath(sort: Sort, constraint: LegacyConstraint): void {
     }
     if (sort.defaultSkin >= 0 && sort.defaultSkin !== sort.skin) sortPathBones(sort, pathBones[sort.defaultSkin]);
     for (const each of pathBones) sortPathBones(sort, each);
+    if (sort.shown !== undefined) sortPathBones(sort, shownPathBones(constraint, sort.shown, sort.parents.length));
     for (let i = 0; i < bones.length; i++) sortBone(sort, bones[i] ?? -1);
     pushConstraint(sort, constraint);
 }
@@ -187,7 +250,7 @@ function appliedReads(plan: ConstraintPlan, entries: readonly number[], boneCoun
 }
 
 /** The official `Skeleton.updateCache` for a skin. -1 is no skin. */
-function buildCache(rig: Rig, skinIndex: number): UpdateCache {
+function buildCache(rig: Rig, skinIndex: number, shown?: readonly (AttachmentData | null)[]): UpdateCache {
     const { count, parents, skinRequired } = rig.model.bones;
     const plan = rig.plan;
     const skin = rig.lookup.skin(skinIndex);
@@ -196,6 +259,7 @@ function buildCache(rig: Rig, skinIndex: number): UpdateCache {
         skin: skin === undefined ? -1 : skinIndex,
         defaultSkin: rig.lookup.defaultSkin,
         combined: skinIndex >= rig.model.skins.length ? skin : undefined,
+        shown,
         parents,
         sorted: new Uint8Array(count),
         active: new Uint8Array(count),
@@ -235,9 +299,13 @@ function buildCache(rig: Rig, skinIndex: number): UpdateCache {
 /**
  * The update cache of a skin. Built the first time a skin is active and kept for every instance:
  * the official cache depends on the skin alone.
+ *
+ * `shown` is what the slots of one instance show. With it the cache is for that instance alone.
+ * The slot of a path constraint shows a path of another slot there, and the official cache is
+ * sorted for that path too.
  */
-export function cacheOf(rig: Rig, skinIndex: number): UpdateCache {
-    let cache = rig.caches.get(skinIndex);
+export function cacheOf(rig: Rig, skinIndex: number, shown?: readonly (AttachmentData | null)[]): UpdateCache {
+    let cache = shown === undefined ? rig.caches.get(skinIndex) : buildCache(rig, skinIndex, shown);
 
     if (cache === undefined) {
         cache = buildCache(rig, skinIndex);

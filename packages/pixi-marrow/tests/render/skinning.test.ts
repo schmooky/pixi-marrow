@@ -44,7 +44,15 @@ describe('skinning on the GPU', () => {
     // every official export: both formats of every version
     it.each(listFixtures().map((fixture) => fixture.id))('places what %s shows as the kernel does', async (id) => {
         const rig = await loadSkinned(id);
+        // a rig that holds only regions with a sequence has nothing for the vertex shader to place
+        const some = rig.model.skins.some((skin) =>
+            skin.attachments.some(
+                ({ attachment }) =>
+                    attachment.type === 'mesh' || (attachment.type === 'region' && attachment.sequence === null),
+            ),
+        );
         let gpu = 0;
+        let seen = 0;
 
         // a rig of several skins shows little with the default skin alone
         if (rig.model.skins.length > 1) {
@@ -62,10 +70,12 @@ describe('skinning on the GPU', () => {
                         deformed || !placeable(rig, item.slot),
                     );
                     if (!item.cpu) gpu++;
+                    seen++;
                 }
             }
         }
-        expect(gpu).toBeGreaterThan(0);
+        expect(seen).toBeGreaterThan(0);
+        if (some) expect(gpu).toBeGreaterThan(0);
     });
 
     it('takes a weighted mesh with more than 4 bones a vertex as it is', async () => {

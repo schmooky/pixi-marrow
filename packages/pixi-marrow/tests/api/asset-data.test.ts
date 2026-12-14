@@ -22,7 +22,7 @@ describe('MarrowAsset.fromData', () => {
         const { model, atlas } = await importRig('4.2/spineboy-pro.skel');
         const textures = atlas.pages.map(() => blankTexture());
         const named = await MarrowAsset.fromData({ model, atlas, textures, name: 'boy' });
-        const older = await MarrowAsset.from({ model, atlas, textures });
+        const older = await MarrowAsset.fromData({ model, atlas, textures });
         const hero = new MarrowSpine(named, { autoUpdate: false });
         const plain = new MarrowSpine(older, { autoUpdate: false });
         const labelled = new MarrowSpine(named, { autoUpdate: false, label: 'hero' });

@@ -128,7 +128,7 @@ describe('MarrowSpine.autoUpdate', () => {
     it('keeps updating when its asset is let go, and the asset ends with the display object', async () => {
         const { model, atlas } = await importRig('4.2/spineboy-pro.skel');
         const textures = atlas.pages.map(() => blankTexture());
-        const own = await MarrowAsset.from({ model, atlas, textures });
+        const own = await MarrowAsset.fromData({ model, atlas, textures });
         const spine = new MarrowSpine(own);
         const walk = spine.play('walk', { loop: true });
 

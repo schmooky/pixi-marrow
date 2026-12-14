@@ -49,11 +49,11 @@ async function rejection(promise: Promise<unknown>): Promise<MarrowError> {
     return error;
 }
 
-describe('MarrowAsset.from', () => {
+describe('MarrowAsset.fromData', () => {
     it('holds the model, the atlas, the textures in page order, the info and an engine factory', async () => {
         const { model, atlas } = await importRig('4.3/dragon-ess.skel');
         const textures = atlas.pages.map(() => blankTexture());
-        const asset = await MarrowAsset.from({ model, atlas, textures });
+        const asset = await MarrowAsset.fromData({ model, atlas, textures });
         const first = asset.createEngine();
 
         expect(asset.model).toBe(model);
@@ -69,7 +69,7 @@ describe('MarrowAsset.from', () => {
 
     it('throws when the textures do not match the pages', async () => {
         const { model, atlas } = await importRig('4.3/dragon-ess.skel');
-        const error = await rejection(MarrowAsset.from({ model, atlas, textures: [Texture.WHITE] }));
+        const error = await rejection(MarrowAsset.fromData({ model, atlas, textures: [Texture.WHITE] }));
 
         expect(error.code).toBe('invalid-option');
         expect(error.message).toContain(`The atlas has ${atlas.pages.length} pages, but 1 textures were passed.`);
@@ -83,7 +83,7 @@ describe('MarrowAsset.from', () => {
         ['4.3/tank-pro.skel', 'path'],
     ])('takes the %s skeleton with %s constraints as it is, with no option', async (id, kind) => {
         const { model, atlas } = await importRig(id);
-        const asset = await MarrowAsset.from({ model, atlas, textures: atlas.pages.map(() => Texture.WHITE) });
+        const asset = await MarrowAsset.fromData({ model, atlas, textures: atlas.pages.map(() => Texture.WHITE) });
 
         expect(model.constraints.some((constraint) => constraint.type === kind)).toBe(true);
         expect(asset.info.features).toContain(kind);
@@ -94,7 +94,7 @@ describe('MarrowAsset.from', () => {
         const { model } = await importRig('4.2/coin-pro.skel');
         const textures = PAGES.pages.map(() => blankTexture());
 
-        await MarrowAsset.from({ model, atlas: PAGES, textures });
+        await MarrowAsset.fromData({ model, atlas: PAGES, textures });
         const setup = textures.map(({ source }) => ({
             alphaMode: source.alphaMode,
             min: source.style.minFilter,
@@ -150,7 +150,7 @@ describe('MarrowAsset.from', () => {
             return sampler;
         });
 
-        await MarrowAsset.from({ model, atlas: PAGES, textures });
+        await MarrowAsset.fromData({ model, atlas: PAGES, textures });
 
         // a new texture premultiplies on upload, which only the first page does not want
         expect(uploads.map((upload) => upload.mock.calls.length)).toEqual([1, 0, 0]);
@@ -279,7 +279,9 @@ describe('MarrowAsset.load', () => {
 
     it('takes bytes, an ArrayBuffer or parsed JSON and fetches the atlas alone', async () => {
         const bytes = BOY.skeleton instanceof Uint8Array ? BOY.skeleton : new Uint8Array();
-        const json: object = JSON.parse(typeof BOY_JSON.skeleton === 'string' ? BOY_JSON.skeleton : '{}');
+        const json: { skeleton: unknown } = JSON.parse(
+            typeof BOY_JSON.skeleton === 'string' ? BOY_JSON.skeleton : '{}',
+        );
         const { model } = await importRig('4.2/spineboy-pro.skel');
 
         for (const skeleton of [bytes, bytes.slice().buffer, json]) {

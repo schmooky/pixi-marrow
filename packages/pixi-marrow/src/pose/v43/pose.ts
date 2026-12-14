@@ -67,6 +67,7 @@ function createSolve(rig: Rig43, state: PoseState): Solve43 {
         inherit: sliders?.inherit ? new Uint8Array(rig.model.bones.count) : state.inherit,
         constrained: new Uint8Array(bones),
         spare: new Float64Array(bones * WORLD_STRIDE),
+        worldBits: new Uint16Array(state.world.buffer, state.world.byteOffset, state.world.length * 4),
         stamp: 0,
         worldStamps: new Uint8Array(bones),
         localStamps: new Uint8Array(bones),

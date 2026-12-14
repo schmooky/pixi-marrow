@@ -4,7 +4,7 @@ import { checkKeys, oneOf } from './values';
 /** How the vertices of the mesh mode are placed: on the CPU, or in the vertex shader from the bone matrices. */
 export type SkinningMode = 'auto' | 'cpu' | 'gpu';
 /** Which animations play from baked frames: none, the ones that can, or the named ones. */
-export type BakeMode = 'off' | 'auto' | readonly string[];
+export type BakeMode<A extends string = string> = 'off' | 'auto' | readonly A[];
 /** What a skeleton does while it is off the screen. */
 export type OffscreenMode = 'update' | 'throttle' | 'pause';
 /** How often the pose is updated: every frame of the display, or at most this many times a second. */
@@ -174,12 +174,20 @@ function check<K extends keyof PerfSettings>(setting: K, value: PerfSettings[K])
 /** The settings in effect, the preset they start from, and which of them were given rather than taken from it. */
 export interface ResolvedPerf extends PerfSettings {
     readonly preset: PerfPreset;
+    /**
+     * The settings that were given by name.
+     *
+     * @experimental The set is outside the semantic versioning promise and can change in a minor
+     * version. `perf.report()` says the same for each setting.
+     */
     readonly given: ReadonlySet<keyof PerfSettings>;
 }
 
 /**
  * The settings in effect: an option given by name wins, then a setting of a `perf` object, then
- * its preset, then `exact`. Throws a `MarrowError` for a preset or a value that does not exist, and for a key of a `perf` object that is no setting.
+ * its preset, then `exact`. Throws a `MarrowError` for a preset or a value that does not exist,
+ * and for a key of a `perf` object that is no setting. A `perf` that is no preset and no object
+ * throws too.
  *
  * @example
  * const settings = resolvePerf('fast', { tightMesh: 'off' });
@@ -189,10 +197,11 @@ export function resolvePerf(
     perf: PerfPreset | PerfOptions | undefined,
     named: { [K in keyof PerfSettings]?: PerfSettings[K] | undefined } = {},
 ): ResolvedPerf {
-    const object = typeof perf === 'object' && perf !== null ? perf : {};
-    const preset = oneOf('a value of perf', typeof perf === 'string' ? perf : (object.preset ?? 'exact'), PRESETS);
+    const object = typeof perf === 'string' || perf === undefined ? {} : perf;
 
+    // first: a `perf` that is no preset and no object has no keys to read
     checkKeys(object, 'perf', SETTINGS);
+    const preset = oneOf('a value of perf', typeof perf === 'string' ? perf : (object.preset ?? 'exact'), PRESETS);
     const settings: PerfSettings = { ...PERF_PRESETS[preset] };
     const given = new Set<keyof PerfSettings>();
 

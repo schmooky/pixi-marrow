@@ -2,7 +2,7 @@ import { Bounds, type Renderer } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { linkRenderer, MarrowPipe } from '../../src/render/batch-pipe';
 import { ClipMask } from '../../src/render/clip-mask';
-import { contextLost, watchContext } from '../../src/render/context-watch';
+import { contextLost, watchContext, watchDepth } from '../../src/render/context-watch';
 import { loadMeshCode } from '../../src/render/mesh-code';
 import { linkMeshPipe } from '../../src/render/mesh-pipe';
 import { createMaskShader, releaseShader } from '../../src/render/shader';
@@ -106,6 +106,47 @@ describe('the watch of a WebGL context', () => {
         gpu.render();
         expect(contextLost()).toBe(false);
         expect(gpu.listeners).toHaveLength(1);
+    });
+
+    it('keeps the answers of a few renders that did not end, and no more', () => {
+        const context = { lost: false, asked: 0 };
+        const ends: { postrender(): void }[] = [];
+        const { renderer, render } = fakeRenderer(context);
+
+        Reflect.set(Reflect.get(renderer, 'runners'), 'postrender', {
+            add: (item: { postrender(): void }) => ends.push(item),
+        });
+        watchContext(renderer);
+        const end = (): void => {
+            for (const item of ends) item.postrender();
+        };
+
+        end();
+        const depth = watchDepth();
+
+        // a render inside a render: each one gives the answers back that it found
+        render();
+        context.lost = true;
+        render();
+        expect([watchDepth(), contextLost()]).toEqual([depth + 2, true]);
+        end();
+        expect([watchDepth(), contextLost()]).toEqual([depth + 1, false]);
+        end();
+        expect(watchDepth()).toBe(depth);
+        // a render that throws does not end. A game that goes on after that must not grow the list
+        for (let frame = 0; frame < 1000; frame++) render();
+        expect(watchDepth()).toBeLessThanOrEqual(16);
+        // the renders after that are answered as before
+        context.lost = false;
+        render();
+        expect(contextLost()).toBe(false);
+        context.lost = true;
+        render();
+        expect(contextLost()).toBe(true);
+        end();
+        expect(contextLost()).toBe(false);
+        end();
+        expect(watchDepth()).toBeLessThanOrEqual(16);
     });
 
     it('begins with the pipe of each mode: both links make their renderer answer', () => {

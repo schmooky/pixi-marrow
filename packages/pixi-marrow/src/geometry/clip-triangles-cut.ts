@@ -52,24 +52,24 @@ const room = (count: number): number => (count + (count >> 1) + 1) << 1;
  * inside of the edge to `output`. Returns the numbers written, plus 1 when the edge cut something.
  */
 function edge41(parts: Float64Array, edge: number, input: Float64Array, count: number, output: Float64Array): number {
-    const edgeX = Number(parts[edge]);
-    const edgeY = Number(parts[edge + 1]);
-    const edgeX2 = Number(parts[edge + 2]);
-    const edgeY2 = Number(parts[edge + 3]);
+    const edgeX = +(parts[edge] as number);
+    const edgeY = +(parts[edge + 1] as number);
+    const edgeX2 = +(parts[edge + 2] as number);
+    const edgeY2 = +(parts[edge + 3] as number);
     const deltaX = edgeX - edgeX2;
     const deltaY = edgeY - edgeY2;
-    let inside = deltaX * (Number(input[1]) - edgeY2) - deltaY * (Number(input[0]) - edgeX2) > 0;
+    let inside = deltaX * (+(input[1] as number) - edgeY2) - deltaY * (+(input[0] as number) - edgeX2) > 0;
     let w = 0;
     let clipped = 0;
 
     for (let i = 0, end = count << 1; i < end; i += 2) {
-        const inputX2 = Number(input[i + 2]);
-        const inputY2 = Number(input[i + 3]);
+        const inputX2 = +(input[i + 2] as number);
+        const inputY2 = +(input[i + 3] as number);
         const inside2 = deltaX * (inputY2 - edgeY2) - deltaY * (inputX2 - edgeX2) > 0;
 
         if (inside !== inside2) {
-            const inputX = Number(input[i]);
-            const inputY = Number(input[i + 1]);
+            const inputX = +(input[i] as number);
+            const inputY = +(input[i + 1] as number);
             const c0 = inputY2 - inputY;
             const c2 = inputX2 - inputX;
             const s = c0 * (edgeX2 - edgeX) - c2 * (edgeY2 - edgeY);
@@ -102,19 +102,19 @@ function edge41(parts: Float64Array, edge: number, input: Float64Array, count: n
  * is inside of the edge to `output`. Returns the numbers written, plus 1 when the edge cut something.
  */
 function edge42(parts: Float64Array, edge: number, input: Float64Array, count: number, output: Float64Array): number {
-    const edgeX = Number(parts[edge]);
-    const edgeY = Number(parts[edge + 1]);
-    const ex = edgeX - Number(parts[edge + 2]);
-    const ey = edgeY - Number(parts[edge + 3]);
-    let x1 = Number(input[0]);
-    let y1 = Number(input[1]);
+    const edgeX = +(parts[edge] as number);
+    const edgeY = +(parts[edge + 1] as number);
+    const ex = edgeX - +(parts[edge + 2] as number);
+    const ey = edgeY - +(parts[edge + 3] as number);
+    let x1 = +(input[0] as number);
+    let y1 = +(input[1] as number);
     let s1 = ey * (edgeX - x1) - ex * (edgeY - y1);
     let w = 0;
     let clipped = 0;
 
     for (let i = 2, end = count << 1; i <= end; i += 2) {
-        const x2 = Number(input[i]);
-        const y2 = Number(input[i + 1]);
+        const x2 = +(input[i] as number);
+        const y2 = +(input[i + 1] as number);
         const s2 = ey * (edgeX - x2) - ex * (edgeY - y2);
 
         if (s1 > 0 !== s2 > 0) {
@@ -151,9 +151,9 @@ function edge42(parts: Float64Array, edge: number, input: Float64Array, count: n
 function loadTriangle(input: Float64Array): void {
     const { triangle } = cutScratch;
 
-    for (let i = 0; i < 6; i++) input[i] = Number(triangle[i]);
-    input[6] = Number(triangle[0]);
-    input[7] = Number(triangle[1]);
+    for (let i = 0; i < 6; i++) input[i] = +(triangle[i] as number);
+    input[6] = +(triangle[0] as number);
+    input[7] = +(triangle[1] as number);
 }
 
 /**
@@ -181,8 +181,8 @@ export function cutInside(parts: Float64Array, first: number, last: number, lega
         count = written >> 1;
         clipped |= written & 1;
         if (count === 0) break;
-        output[count << 1] = Number(output[0]);
-        output[(count << 1) + 1] = Number(output[1]);
+        output[count << 1] = +(output[0] as number);
+        output[(count << 1) + 1] = +(output[1] as number);
         if (edge === last) break;
         const swap = input;
 
@@ -209,19 +209,19 @@ function edgeOutside(
     at: number,
 ): number {
     const { fragments } = cutScratch;
-    const edgeX = Number(parts[edge]);
-    const edgeY = Number(parts[edge + 1]);
-    const ex = edgeX - Number(parts[edge + 2]);
-    const ey = edgeY - Number(parts[edge + 3]);
-    let x1 = Number(input[0]);
-    let y1 = Number(input[1]);
+    const edgeX = +(parts[edge] as number);
+    const edgeY = +(parts[edge + 1] as number);
+    const ex = edgeX - +(parts[edge + 2] as number);
+    const ey = edgeY - +(parts[edge + 3] as number);
+    let x1 = +(input[0] as number);
+    let y1 = +(input[1] as number);
     let s1 = ey * (edgeX - x1) - ex * (edgeY - y1);
     let w = 0;
     let f = at + 1;
 
     for (let i = 2, end = count << 1; i <= end; i += 2) {
-        const x2 = Number(input[i]);
-        const y2 = Number(input[i + 1]);
+        const x2 = +(input[i] as number);
+        const y2 = +(input[i + 1] as number);
         const s2 = ey * (edgeX - x2) - ex * (edgeY - y2);
         const ix = x2 - x1;
         const iy = y2 - y1;
@@ -289,13 +289,13 @@ export function cutOutside(parts: Float64Array, first: number, last: number): nu
         if (output.length < room(count)) output = new Float64Array(room(count) << 1);
         reserveFragments(length, room(count));
         const written = edgeOutside(parts, edge, input, count, output, length);
-        const size = Number(cutScratch.fragments[length]);
+        const size = +(cutScratch.fragments[length] as number);
 
         if (size >= 6) length += size + 1;
         if (written === 0) break;
         count = written >> 1;
-        output[written] = Number(output[0]);
-        output[written + 1] = Number(output[1]);
+        output[written] = +(output[0] as number);
+        output[written + 1] = +(output[1] as number);
         if (edge === last) break;
         const swap = input;
 

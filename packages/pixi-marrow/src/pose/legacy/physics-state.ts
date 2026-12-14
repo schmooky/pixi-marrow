@@ -113,10 +113,10 @@ export function resetPhysics(pose: PoseState, state: Float64Array, s: number): v
 /** The official `Skeleton.physicsTranslate`: every physics constraint sees its bone moved by `x`, `y`. */
 export function translatePhysics(state: Float64Array, x: number, y: number): void {
     for (let s = 0; s < state.length; s += PHYSICS_STRIDE) {
-        state[s + UX] = Number(state[s + UX]) - x;
-        state[s + UY] = Number(state[s + UY]) - y;
-        state[s + CX] = Number(state[s + CX]) - x;
-        state[s + CY] = Number(state[s + CY]) - y;
+        state[s + UX] = +(state[s + UX] as number) - x;
+        state[s + UY] = +(state[s + UY] as number) - y;
+        state[s + CX] = +(state[s + CX] as number) - x;
+        state[s + CY] = +(state[s + CY] as number) - y;
     }
 }
 
@@ -130,14 +130,14 @@ export function rotatePhysics(state: Float64Array, x: number, y: number, degrees
     const sin = Math.sin(r);
 
     for (let s = 0; s < state.length; s += PHYSICS_STRIDE) {
-        const dx = Number(state[s + CX]) - x;
-        const dy = Number(state[s + CY]) - y;
+        const dx = +(state[s + CX] as number) - x;
+        const dy = +(state[s + CY] as number) - y;
         const tx = dx * cos - dy * sin - dx;
         const ty = dx * sin + dy * cos - dy;
 
-        state[s + UX] = Number(state[s + UX]) - tx;
-        state[s + UY] = Number(state[s + UY]) - ty;
-        state[s + CX] = Number(state[s + CX]) - tx;
-        state[s + CY] = Number(state[s + CY]) - ty;
+        state[s + UX] = +(state[s + UX] as number) - tx;
+        state[s + UY] = +(state[s + UY] as number) - ty;
+        state[s + CX] = +(state[s + CX] as number) - tx;
+        state[s + CY] = +(state[s + CY] as number) - ty;
     }
 }

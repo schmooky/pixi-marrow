@@ -39,13 +39,14 @@ function generator(seed: string): () => number {
 }
 
 /** The dice of one script. */
-interface Dice {
+export interface Dice {
     chance(probability: number): boolean;
     below(count: number): number;
     of<T>(values: readonly [T, ...T[]]): T;
 }
 
-function dice(seed: string): Dice {
+/** The dice of a seed: the same seed rolls the same numbers on every run and on every machine. */
+export function dice(seed: string): Dice {
     const random = generator(seed);
     const below = (count: number): number => Math.floor(random() * count);
 
@@ -57,7 +58,7 @@ function dice(seed: string): Dice {
 }
 
 /** Fields for a new entry: the common ones and the ones of the dialect of the rig. */
-function randomFields(rig: PoseRigInfo, { chance, of }: Dice): TrackFields {
+export function randomFields(rig: PoseRigInfo, { chance, of }: Dice): TrackFields {
     const fields: TrackFields = {};
 
     if (chance(0.3)) fields.alpha = of([0.25, 0.5, 0.75, 1]);
@@ -80,7 +81,7 @@ function randomFields(rig: PoseRigInfo, { chance, of }: Dice): TrackFields {
 }
 
 /** A write to one field of any bone of the rig, a bone that is not active or that a constraint writes among them. */
-function writeBone(s: ScriptBuilder, rig: PoseRigInfo, { below, of }: Dice): void {
+export function writeBone(s: ScriptBuilder, rig: PoseRigInfo, { below, of }: Dice): void {
     const field = of(BONE_FIELDS);
     const value =
         field === 'rotation'

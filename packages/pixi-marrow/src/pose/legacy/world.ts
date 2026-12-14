@@ -29,17 +29,17 @@ const parentMatrix = new Float64Array(5);
 /** A bone without a parent. `o` is the index of its applied pose, `w` of its world transform. */
 function rootBone(pose: PoseState, local: Float64Array, o: number, w: number): void {
     const world = pose.world;
-    const rotation = Number(local[o + 2]);
-    const scaleX = Number(local[o + 3]);
-    const scaleY = Number(local[o + 4]);
+    const rotation = +(local[o + 2] as number);
+    const scaleX = +(local[o + 3] as number);
+    const scaleY = +(local[o + 4] as number);
     const sx = pose.scaleX;
     const sy = pose.scaleY;
-    const rx = (rotation + Number(local[o + 5])) * DEG_RAD;
-    const ry = (rotation + 90 + Number(local[o + 6])) * DEG_RAD;
+    const rx = (rotation + +(local[o + 5] as number)) * DEG_RAD;
+    const ry = (rotation + 90 + +(local[o + 6] as number)) * DEG_RAD;
     let cosX = 1;
     let sinX = rx;
-    let cosY = Number(START[START_COS]);
-    let sinY = Number(START[START_SIN]);
+    let cosY = +(START[START_COS] as number);
+    let sinY = +(START[START_SIN] as number);
 
     if (rx !== 0) {
         cosX = Math.cos(rx);
@@ -53,34 +53,34 @@ function rootBone(pose: PoseState, local: Float64Array, o: number, w: number): v
     world[w + 1] = cosY * scaleY * sx;
     world[w + 2] = sinX * scaleX * sy;
     world[w + 3] = sinY * scaleY * sy;
-    world[w + 4] = Number(local[o]) * sx + pose.x;
-    world[w + 5] = Number(local[o + 1]) * sy + pose.y;
+    world[w + 4] = +(local[o] as number) * sx + pose.x;
+    world[w + 5] = +(local[o + 1] as number) * sy + pose.y;
 }
 
 /** The world position of a bone with a parent. `p` is the index of the parent's world transform. */
 function childPosition(local: Float64Array, world: Float64Array, o: number, w: number, p: number): void {
-    const x = Number(local[o]);
-    const y = Number(local[o + 1]);
+    const x = +(local[o] as number);
+    const y = +(local[o + 1] as number);
 
-    world[w + 4] = Number(world[p]) * x + Number(world[p + 1]) * y + Number(world[p + 4]);
-    world[w + 5] = Number(world[p + 2]) * x + Number(world[p + 3]) * y + Number(world[p + 5]);
+    world[w + 4] = +(world[p] as number) * x + +(world[p + 1] as number) * y + +(world[p + 4] as number);
+    world[w + 5] = +(world[p + 2] as number) * x + +(world[p + 3] as number) * y + +(world[p + 5] as number);
 }
 
 /** Inherit mode `normal`. The skeleton scale comes with the parent matrix. */
 function normalBone(local: Float64Array, world: Float64Array, o: number, w: number, p: number): void {
-    const rotation = Number(local[o + 2]);
-    const scaleX = Number(local[o + 3]);
-    const scaleY = Number(local[o + 4]);
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
-    const rx = (rotation + Number(local[o + 5])) * DEG_RAD;
-    const ry = (rotation + 90 + Number(local[o + 6])) * DEG_RAD;
+    const rotation = +(local[o + 2] as number);
+    const scaleX = +(local[o + 3] as number);
+    const scaleY = +(local[o + 4] as number);
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
+    const rx = (rotation + +(local[o + 5] as number)) * DEG_RAD;
+    const ry = (rotation + 90 + +(local[o + 6] as number)) * DEG_RAD;
     let cosX = 1;
     let sinX = rx;
-    let cosY = Number(START[START_COS]);
-    let sinY = Number(START[START_SIN]);
+    let cosY = +(START[START_COS] as number);
+    let sinY = +(START[START_SIN] as number);
 
     if (rx !== 0) {
         cosX = Math.cos(rx);
@@ -103,15 +103,15 @@ function normalBone(local: Float64Array, world: Float64Array, o: number, w: numb
 
 /** Inherit mode `onlyTranslation`, before the skeleton scale. */
 function onlyTranslationBone(local: Float64Array, world: Float64Array, o: number, w: number): void {
-    const rotation = Number(local[o + 2]);
-    const scaleX = Number(local[o + 3]);
-    const scaleY = Number(local[o + 4]);
-    const rx = (rotation + Number(local[o + 5])) * DEG_RAD;
-    const ry = (rotation + 90 + Number(local[o + 6])) * DEG_RAD;
+    const rotation = +(local[o + 2] as number);
+    const scaleX = +(local[o + 3] as number);
+    const scaleY = +(local[o + 4] as number);
+    const rx = (rotation + +(local[o + 5] as number)) * DEG_RAD;
+    const ry = (rotation + 90 + +(local[o + 6] as number)) * DEG_RAD;
     let cosX = 1;
     let sinX = rx;
-    let cosY = Number(START[START_COS]);
-    let sinY = Number(START[START_SIN]);
+    let cosY = +(START[START_COS] as number);
+    let sinY = +(START[START_SIN] as number);
 
     if (rx !== 0) {
         cosX = Math.cos(rx);
@@ -132,10 +132,10 @@ function parentRotation42(pose: PoseState, p: number): void {
     const world = pose.world;
     const sx = 1 / pose.scaleX;
     const sy = 1 / pose.scaleY;
-    let pa = Number(world[p]) * sx;
-    let pb = Number(world[p + 1]);
-    let pc = Number(world[p + 2]) * sy;
-    let pd = Number(world[p + 3]);
+    let pa = +(world[p] as number) * sx;
+    let pb = +(world[p + 1] as number);
+    let pc = +(world[p + 2] as number) * sy;
+    let pd = +(world[p + 3] as number);
     let s = pa * pa + pc * pc;
     let prx = 0;
 
@@ -159,10 +159,10 @@ function parentRotation42(pose: PoseState, p: number): void {
 /** Like {@link parentRotation42}, with the arithmetic of 4.1. */
 function parentRotation41(pose: PoseState, p: number): void {
     const world = pose.world;
-    let pa = Number(world[p]);
-    let pb = Number(world[p + 1]);
-    let pc = Number(world[p + 2]);
-    let pd = Number(world[p + 3]);
+    let pa = +(world[p] as number);
+    let pb = +(world[p + 1] as number);
+    let pc = +(world[p + 2] as number);
+    let pd = +(world[p + 3] as number);
     let s = pa * pa + pc * pc;
     let prx = 0;
 
@@ -189,16 +189,16 @@ function parentRotation41(pose: PoseState, p: number): void {
 function noRotationBone(pose: PoseState, local: Float64Array, o: number, w: number, p: number, v41: boolean): void {
     if (v41) parentRotation41(pose, p);
     else parentRotation42(pose, p);
-    const prx = Number(parentMatrix[4]);
-    const pa = Number(parentMatrix[0]);
-    const pb = Number(parentMatrix[1]);
-    const pc = Number(parentMatrix[2]);
-    const pd = Number(parentMatrix[3]);
-    const rotation = Number(local[o + 2]);
-    const scaleX = Number(local[o + 3]);
-    const scaleY = Number(local[o + 4]);
-    const rx = (rotation + Number(local[o + 5]) - prx) * DEG_RAD;
-    const ry = (rotation + Number(local[o + 6]) - prx + 90) * DEG_RAD;
+    const prx = +(parentMatrix[4] as number);
+    const pa = +(parentMatrix[0] as number);
+    const pb = +(parentMatrix[1] as number);
+    const pc = +(parentMatrix[2] as number);
+    const pd = +(parentMatrix[3] as number);
+    const rotation = +(local[o + 2] as number);
+    const scaleX = +(local[o + 3] as number);
+    const scaleY = +(local[o + 4] as number);
+    const rx = (rotation + +(local[o + 5] as number) - prx) * DEG_RAD;
+    const ry = (rotation + +(local[o + 6] as number) - prx + 90) * DEG_RAD;
     const la = Math.cos(rx) * scaleX;
     const lb = Math.cos(ry) * scaleY;
     const lc = Math.sin(rx) * scaleX;
@@ -215,13 +215,13 @@ function noRotationBone(pose: PoseState, local: Float64Array, o: number, w: numb
 /** Inherit modes `noScale` and `noScaleOrReflection`, before the skeleton scale. */
 function noScaleBone(pose: PoseState, local: Float64Array, o: number, w: number, p: number, mode: number): void {
     const world = pose.world;
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
-    const scaleX = Number(local[o + 3]);
-    const scaleY = Number(local[o + 4]);
-    const rotation = Number(local[o + 2]) * DEG_RAD;
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
+    const scaleX = +(local[o + 3] as number);
+    const scaleY = +(local[o + 4] as number);
+    const rotation = +(local[o + 2] as number) * DEG_RAD;
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
     let za = (pa * cos + pb * sin) / pose.scaleX;
@@ -236,12 +236,12 @@ function noScaleBone(pose: PoseState, local: Float64Array, o: number, w: number,
     const turned = Math.PI / 2 + Math.atan2(zc, za);
     const zb = Math.cos(turned) * s;
     const zd = Math.sin(turned) * s;
-    const shearX = Number(local[o + 5]) * DEG_RAD;
-    const shearY = (90 + Number(local[o + 6])) * DEG_RAD;
+    const shearX = +(local[o + 5] as number) * DEG_RAD;
+    const shearY = (90 + +(local[o + 6] as number)) * DEG_RAD;
     let cosX = 1;
     let sinX = shearX;
-    let cosY = Number(START[START_COS]);
-    let sinY = Number(START[START_SIN]);
+    let cosY = +(START[START_COS] as number);
+    let sinY = +(START[START_SIN] as number);
 
     if (shearX !== 0) {
         cosX = Math.cos(shearX);
@@ -277,10 +277,10 @@ function partBone(
     if (mode === ONLY_TRANSLATION) onlyTranslationBone(local, world, o, w);
     else if (mode === NO_ROTATION_OR_REFLECTION) noRotationBone(pose, local, o, w, p, v41);
     else if (mode === NO_SCALE || mode === NO_SCALE_OR_REFLECTION) noScaleBone(pose, local, o, w, p, mode);
-    world[w] = Number(world[w]) * pose.scaleX;
-    world[w + 1] = Number(world[w + 1]) * pose.scaleX;
-    world[w + 2] = Number(world[w + 2]) * pose.scaleY;
-    world[w + 3] = Number(world[w + 3]) * pose.scaleY;
+    world[w] = +(world[w] as number) * pose.scaleX;
+    world[w + 1] = +(world[w + 1] as number) * pose.scaleX;
+    world[w + 2] = +(world[w + 2] as number) * pose.scaleY;
+    world[w + 3] = +(world[w + 3] as number) * pose.scaleY;
 }
 
 /**

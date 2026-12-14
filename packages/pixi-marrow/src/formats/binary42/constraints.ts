@@ -227,6 +227,7 @@ function readPhysics(state: ImportState, name: string): PhysicsConstraintData {
     const scaleX = optional(input, (flags & 16) !== 0, 0);
     const shearX = optional(input, (flags & 32) !== 0, 0);
     const limit = optional(input, (flags & 64) !== 0, 5000);
+    // 0 steps per second: a step without an end, with which the official update makes no step
     const step = 1 / input.readUnsignedByte();
     const inertia = input.readFloat();
     const strength = input.readFloat();

@@ -131,14 +131,18 @@ export function writeSlotDark(pose: Pose43, slot: number, r: number, g: number, 
  */
 export function switchDeforms(pose: Pose43, on: boolean): void {
     const { state, solve } = pose;
-    const toggle = on ? showDeforms : hideDeforms;
+    const toggle: typeof hideDeforms = on ? showDeforms : hideDeforms;
 
-    toggle(pose.deformLengths, (slot) => stampSlot(pose, slot));
+    toggle(pose.deformLengths, (slot) => stampSlot(pose, slot), pose.attachments);
     if (state.deformLengths !== pose.deformLengths) {
-        toggle(state.deformLengths, (slot) => {
-            state.version = solve.pending;
-            state.slotStamps[slot] = solve.pending;
-        });
+        toggle(
+            state.deformLengths,
+            (slot) => {
+                state.version = solve.pending;
+                state.slotStamps[slot] = solve.pending;
+            },
+            state.attachments,
+        );
     }
     solve.dirty = true;
 }

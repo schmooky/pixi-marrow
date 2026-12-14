@@ -56,8 +56,8 @@ const span = new Float64Array(2);
 export function partsAreTame(parts: ClipParts): boolean {
     const { vertices } = parts;
 
-    for (let i = 0, end = Number(parts.starts[parts.count]); i < end; i++) {
-        if (!(Math.abs(Number(vertices[i])) <= LIMIT)) return false;
+    for (let i = 0, end = +(parts.starts[parts.count] as number); i < end; i++) {
+        if (!(Math.abs(+(vertices[i] as number)) <= LIMIT)) return false;
     }
 
     return true;
@@ -83,9 +83,9 @@ function measure(
     let odd = 0;
 
     for (let i = indexStart, end = indexStart + indexCount; i < end; i++) {
-        const p = positionAt + Number(indices[i]) * positionStride;
-        const x = Number(positions[p]);
-        const y = Number(positions[p + 1]);
+        const p = positionAt + +(indices[i] as number) * positionStride;
+        const x = +(positions[p] as number);
+        const y = +(positions[p + 1] as number);
 
         minX = x < minX ? x : minX;
         maxX = x > maxX ? x : maxX;
@@ -109,15 +109,15 @@ function measure(
  * @param padded Whether the box is the one with the pad.
  */
 function spanOf(vertices: Float64Array, edge: number, legacy: boolean, padded: boolean): void {
-    const pad = padded ? Number(box[4]) : 0;
-    const minX = Number(box[0]) - pad;
-    const minY = Number(box[1]) - pad;
-    const maxX = Number(box[2]) + pad;
-    const maxY = Number(box[3]) + pad;
-    const edgeX = Number(vertices[edge]);
-    const edgeY = Number(vertices[edge + 1]);
-    const edgeX2 = Number(vertices[edge + 2]);
-    const edgeY2 = Number(vertices[edge + 3]);
+    const pad = padded ? +(box[4] as number) : 0;
+    const minX = +(box[0] as number) - pad;
+    const minY = +(box[1] as number) - pad;
+    const maxX = +(box[2] as number) + pad;
+    const maxY = +(box[3] as number) + pad;
+    const edgeX = +(vertices[edge] as number);
+    const edgeY = +(vertices[edge + 1] as number);
+    const edgeX2 = +(vertices[edge + 2] as number);
+    const edgeY2 = +(vertices[edge + 3] as number);
     // the two products of the side test, each at both ends of the box
     const a0 = legacy ? (edgeX - edgeX2) * (minY - edgeY2) : (edgeY - edgeY2) * (edgeX - minX);
     const a1 = legacy ? (edgeX - edgeX2) * (maxY - edgeY2) : (edgeY - edgeY2) * (edgeX - maxX);
@@ -136,7 +136,7 @@ function keepsNothing(vertices: Float64Array, edge: number, cut: boolean): boole
     if (!cut) return true;
     spanOf(vertices, edge, false, true);
 
-    return !(Number(span[1]) > 0);
+    return !(+(span[1] as number) > 0);
 }
 
 /**
@@ -157,9 +157,9 @@ function judgePart(vertices: Float64Array, first: number, last: number, legacy: 
     for (let edge = first; edge <= last; edge += 2) {
         spanOf(vertices, edge, legacy, false);
         // the smallest value of the test in the box is above 0: every vertex is inside
-        if (Number(span[0]) > 0) continue;
+        if (+(span[0] as number) > 0) continue;
         // the largest value is not: every vertex is outside
-        if (!(Number(span[1]) > 0) && keepsNothing(vertices, edge, cut)) return (edge - first) >> 1;
+        if (!(+(span[1] as number) > 0) && keepsNothing(vertices, edge, cut)) return (edge - first) >> 1;
         if (inOrder) return UNSURE;
         cut = true;
     }
@@ -192,7 +192,7 @@ export function judgeTriangles(
     const { vertices, starts, count } = parts;
 
     if (parts.inverse) {
-        const edge = judgePart(vertices, 0, Number(starts[1]) - 4, false, true);
+        const edge = judgePart(vertices, 0, +(starts[1] as number) - 4, false, true);
 
         // inside of the polygon nothing is kept
         if (edge === INSIDE) return VERDICT_NOTHING;
@@ -201,7 +201,7 @@ export function judgeTriangles(
         return edge >= 0 && edge % 3 === 2 ? VERDICT_WHOLE : VERDICT_CUT;
     }
     for (let part = 0; part < count; part++) {
-        const edge = judgePart(vertices, Number(starts[part]), Number(starts[part + 1]) - 4, legacy, legacy);
+        const edge = judgePart(vertices, +(starts[part] as number), +(starts[part + 1] as number) - 4, legacy, legacy);
 
         if (edge === INSIDE) return VERDICT_WHOLE;
         if (edge === UNSURE) return VERDICT_CUT;

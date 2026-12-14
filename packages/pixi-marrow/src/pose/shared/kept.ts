@@ -36,13 +36,13 @@ export function walkFloats(source: Float64Array | undefined, count: number, chec
     floatAt += count;
     if (source === undefined) return true;
     if (!check) {
-        for (let i = 0; i < count; i++) floats[at + i] = Number(source[i]);
+        for (let i = 0; i < count; i++) floats[at + i] = +(source[i] as number);
 
         return true;
     }
     for (let i = 0; i < count; i++) {
-        const now = Number(source[i]);
-        const before = Number(floats[at + i]);
+        const now = +(source[i] as number);
+        const before = +(floats[at + i] as number);
 
         // by bits, where every number that is not a number counts as the same
         if (now === before ? now === 0 && 1 / now !== 1 / before : !(Number.isNaN(now) && Number.isNaN(before))) {
@@ -59,12 +59,12 @@ export function walkInts(source: ArrayLike<number>, count: number, check: boolea
 
     intAt += count;
     if (!check) {
-        for (let i = 0; i < count; i++) ints[at + i] = Number(source[i]);
+        for (let i = 0; i < count; i++) ints[at + i] = +(source[i] as number);
 
         return true;
     }
     for (let i = 0; i < count; i++) {
-        if (Number(source[i]) !== ints[at + i]) return false;
+        if (+(source[i] as number) !== ints[at + i]) return false;
     }
 
     return true;

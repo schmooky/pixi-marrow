@@ -10,6 +10,7 @@ import type { LegacyPlayer } from './player';
 import {
     type Clip,
     FIRST,
+    K_DEFORM,
     K_EVENT,
     K_IK,
     K_INHERIT,
@@ -88,10 +89,9 @@ export function soloEntry(player: LegacyPlayer): LegacyEntry | null {
  * besides its pose. Its event timelines fire, its `complete` is queued and its times move on.
  * The next apply runs every timeline: the pose is not the one the times say.
  *
- * Returns the animation of the entry, and leaves the time its timelines would apply at in
- * `SHARED` at `TIME`.
+ * Returns the entry, and leaves the time its timelines would apply at in `SHARED` at `TIME`.
  */
-export function advanceTracks(player: LegacyPlayer, dt: number): Clip {
+export function advanceTracks(player: LegacyPlayer, dt: number): LegacyEntry {
     const current = soloEntry(player);
 
     if (current === null) {
@@ -103,7 +103,7 @@ export function advanceTracks(player: LegacyPlayer, dt: number): Clip {
     if (player.animationsChanged) computeHolds(player);
     setTimes(current);
     SHARED[ALPHA] = 1;
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
 
     // a reversed entry fires no events in 4.1 and 4.2
     if (!current.reverse) {
@@ -112,30 +112,41 @@ export function advanceTracks(player: LegacyPlayer, dt: number): Clip {
         }
     }
     queueEvents(player, current);
-    current.nextAnimationLast = Number(SHARED[ANIMATION_TIME]);
+    current.nextAnimationLast = +(SHARED[ANIMATION_TIME] as number);
     current.nextTrackLast = current.trackTime;
     player.unkeyedState += 2;
     player.stirred = true;
     // the event timelines move the time while they fire across a loop
     SHARED[TIME] = time;
 
-    return current.clip;
+    return current;
 }
 
-/** The kinds that write the local pose of a bone, its inherit mode or the values of a constraint. */
-const posesBones = (kind: number): boolean => kind <= K_INHERIT || (kind >= K_IK && kind <= K_PATH_MIX);
-
 /**
- * Applies the timelines of `clip` that write the bones and the constraints, at `time` and alpha
- * 1 with blend `first`, as the solo entry would. Nothing else: no slot, no event, no time of an
- * entry moves. The world transforms stay as they are until the next update computes them all.
+ * Applies timelines of an entry at the time of the entry, at alpha 1 with blend `first`: the
+ * official `Animation.apply`, as an entry that plays alone applies its animation. No event fires
+ * and no time of an entry moves.
+ *
+ * Without `hidden` it applies every timeline. That poses the skeleton as the update did that
+ * `advanceTracks` stood in for.
+ *
+ * With `hidden` it applies the deform timelines alone, to the hidden deforms. While
+ * `PoseEngine.deform` is off, the deform timelines of an entry that plays are left out. So a
+ * track is cleared only after this: the pose keeps the deform of the moment the track is cleared
+ * at, not the one of the moment the switch went off. The deform of a path is not hidden and stays
+ * as it is. For an entry with an alpha below 1 or in a mix, the official deform also holds what
+ * was there before, and this one does not.
  */
-export function poseBehind(player: LegacyPlayer, clip: Clip, time: number): void {
-    SHARED[TIME] = time;
+export function poseEntry(player: LegacyPlayer, entry: LegacyEntry, hidden: boolean): void {
+    setTimes(entry);
     SHARED[ALPHA] = 1;
-    for (const timeline of clip.timelines) {
-        if (posesBones(timeline.kind)) applyTimeline(player, timeline, null, FIRST, MIX_IN);
+    player.mixingOut = hidden;
+    for (const timeline of entry.clip.timelines) {
+        if (!hidden || (timeline.kind === K_DEFORM && timeline.attachment?.type !== 'path')) {
+            applyTimeline(player, timeline, null, FIRST, MIX_IN);
+        }
     }
+    player.mixingOut = false;
 }
 
 /** Marks in the keyed scratch the values that one timeline writes. `values` is where the constraint values start. */
@@ -179,14 +190,15 @@ export function holdsSetup(player: LegacyPlayer, clip: Clip, bones: Uint8Array |
         const local = bone * LOCAL_STRIDE;
 
         for (let i = 0; i < LOCAL_STRIDE; i++) {
-            if (keyed[at + i] === 0 && !same(Number(pose.local[local + i]), Number(setup[local + i]))) return false;
+            if (keyed[at + i] === 0 && !same(+(pose.local[local + i] as number), +(setup[local + i] as number)))
+                return false;
         }
         if (keyed[at + 7] === 0 && pose.inherit[bone] !== inherit[bone]) return false;
     }
     const setupValues = rig.plan.setup;
 
     for (let i = 0; i < solver.values.length; i++) {
-        if (keyed[values + i] === 0 && !same(Number(solver.values[i]), Number(setupValues[i]))) return false;
+        if (keyed[values + i] === 0 && !same(+(solver.values[i] as number), +(setupValues[i] as number))) return false;
     }
 
     return true;

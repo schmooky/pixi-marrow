@@ -81,8 +81,9 @@ function outlinesKey(outlines: MarrowLoadOptions['outlines']): string {
  */
 export function loadKey(options: MarrowLoadOptions): string | undefined {
     if (typeof options.skeleton !== 'string') return undefined;
-    const textures = Object.entries(options.textures ?? {})
-        .map(([name, texture]) => [name, typeof texture === 'string' ? texture : `texture ${texture.uid}`])
+    // untyped code can pass a page without a texture: the load of the pages says what is wrong with it
+    const textures = Object.entries<Texture | string | null>(options.textures ?? {})
+        .map(([name, texture]) => [name, typeof texture === 'string' ? texture : `texture ${texture?.uid}`])
         .sort(([a = ''], [b = '']) => a.localeCompare(b));
 
     return JSON.stringify([options.skeleton, options.atlas, textures, outlinesKey(options.outlines)]);

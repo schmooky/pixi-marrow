@@ -36,14 +36,14 @@ function holdsOneValue(timeline: LegacyTimeline): boolean {
 
     for (let key = 0; key < keys; key++) {
         const at = key * entries;
-        const curve = Number(curves[key]);
+        const curve = +(curves[key] as number);
 
-        if (key > 0 && !(Number(frames[at]) > Number(frames[at - entries]))) return false;
+        if (key > 0 && !(+(frames[at] as number) > +(frames[at - entries] as number))) return false;
         if (curved && curve !== STEPPED && (curve !== LINEAR || key === keys - 1)) return false;
         for (let v = 1; v < entries; v++) {
-            const value = Number(frames[at + v]);
+            const value = +(frames[at + v] as number);
 
-            if (!Number.isFinite(value) || Object.is(value, -0) || value !== Number(frames[v])) return false;
+            if (!Number.isFinite(value) || Object.is(value, -0) || value !== +(frames[v] as number)) return false;
         }
     }
 

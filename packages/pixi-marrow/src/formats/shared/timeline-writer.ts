@@ -1,10 +1,20 @@
 import { MarrowError } from '../../base/errors';
 
 /** Floats one Bezier curve takes in a `curves` array: 9 points of x, y. */
-export const BEZIER_SIZE = 18;
+const BEZIER_SIZE = 18;
 const LINEAR = 0;
 const STEPPED = 1;
 const BEZIER = 2;
+
+/**
+ * The error for a timeline with a curve that it has no room for. A key has one Bezier curve for
+ * each of its values at most, and a file declares the curves of a timeline in front of its keys.
+ * A timeline that does not interpolate has no curves.
+ */
+const noRoom = (): MarrowError =>
+    new MarrowError('invalid-data', 'A timeline has too many curves.', {
+        fix: 'Export the skeleton again from Spine.',
+    });
 
 /**
  * Builds the `frames` and `curves` arrays of one timeline with the layout and the arithmetic of
@@ -27,6 +37,8 @@ export class TimelineWriter {
      * does not interpolate.
      */
     constructor(frameCount: number, entries: number, bezierCount: number | null) {
+        // a key has fewer curves than entries. A file that declares more would get room that its keys cannot fill
+        if (bezierCount !== null && bezierCount > frameCount * entries) throw noRoom();
         this.frameCount = frameCount;
         this.frames = new Float32Array(frameCount * entries);
         this.curves = null;
@@ -37,11 +49,7 @@ export class TimelineWriter {
     }
 
     private curveArray(): Float32Array {
-        if (this.curves === null) {
-            throw new MarrowError('invalid-data', 'A curve was written to a timeline that has none.', {
-                fix: 'This is a bug in the importer. Report it with the skeleton file.',
-            });
-        }
+        if (this.curves === null) throw noRoom();
 
         return this.curves;
     }
@@ -133,7 +141,11 @@ export class TimelineWriter {
     }
 }
 
-/** Writes the 9 points of one curve by forward differencing, as the official runtime does. */
+/**
+ * Writes the 9 points of one curve by forward differencing, as the official runtime does. The
+ * official class writes a curve that the timeline has no room for past the end of the array, and
+ * the key then points at nothing.
+ */
 function sample(
     curves: Float32Array,
     start: number,
@@ -153,6 +165,7 @@ function sample(
     let ddx = ddx0;
     let ddy = ddy0;
 
+    if (start + BEZIER_SIZE > curves.length) throw noRoom();
     for (let i = start, n = start + BEZIER_SIZE; i < n; i += 2) {
         curves[i] = x;
         curves[i + 1] = y;

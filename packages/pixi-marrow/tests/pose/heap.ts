@@ -1,6 +1,9 @@
 import { type PerformanceEntry, PerformanceObserver, performance } from 'node:perf_hooks';
 import type { PoseEngine } from '../../src/core';
 
+/** What the measurement calls: a pose engine, or a wrapper that does more in each update. */
+export type Updating = Pick<PoseEngine, 'update' | 'takeEvents'>;
+
 /*
  * Measures what a live pose engine allocates per update while its timelines play.
  *
@@ -15,8 +18,13 @@ import type { PoseEngine } from '../../src/core';
 export const WINDOW = 200;
 /** The seconds one update advances. */
 const STEP = 1 / 60;
-/** What a window may grow the heap by on top of what its events cost: the measurement allocates a little. */
-const NOISE = 2048;
+/**
+ * What a window may grow the heap by on top of what its events cost. The windows that count grow
+ * it by nothing: a budget of 0 held in every run here. The 64 bytes are room for another machine.
+ * They are less than one number on the heap for each look at a busy skeleton: the 4.3 engine looks
+ * at one once in 31 updates, and a number is 16 bytes.
+ */
+const NOISE = 64;
 /** The bytes of the list that `takeEvents` hands out for an update with events. */
 const LIST_BYTES = 192;
 /** The bytes of one event in that list. */
@@ -59,7 +67,7 @@ function collector(): () => void {
     return () => collect();
 }
 
-function runWindow(engine: PoseEngine, collect: () => void): Window {
+function runWindow(engine: Updating, collect: () => void): Window {
     let allowed = 0;
 
     collect();
@@ -84,13 +92,13 @@ const delivered = (): Promise<void> => new Promise((resolve) => setImmediate(res
  * Updates a playing engine in windows until some in a row allocate no more than their events
  * cost, and no collection ran inside them. The engine must have its animations set.
  *
- * The budget of a window is {@link NOISE} bytes for {@link WINDOW} updates, which is about 10
- * bytes per update. One number on the heap per update is 16 bytes. An update that reports events
+ * The budget of a window is {@link NOISE} bytes for {@link WINDOW} updates, which is a third of
+ * a byte per update. One number on the heap per update is 16 bytes. An update that reports events
  * may also allocate the list it hands out and the events in it.
  *
  * @param limit The most windows to run before the engine counts as allocating.
  */
-export async function measureUpdates(engine: PoseEngine, limit = 600): Promise<HeapResult> {
+export async function measureUpdates(engine: Updating, limit = 600): Promise<HeapResult> {
     const collect = collector();
     const collections: PerformanceEntry[] = [];
     const observer = new PerformanceObserver((list) => collections.push(...list.getEntries()));

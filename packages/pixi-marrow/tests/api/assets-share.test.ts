@@ -157,8 +157,48 @@ describe('outlines for an asset of MarrowAsset.get', () => {
         expect(MarrowAsset.get(aliases).destroyed).toBe(false);
     });
 
+    it('warn once of outlines with damaged content, and leave no rejection for a game that reads no optimized', async () => {
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown): void => {
+            unhandled.push(reason);
+        };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        // what the file of an older pixi-marrow holds
+        const damaged: object = { ...outlines, version: 2 };
+
+        process.on('unhandledRejection', onUnhandled);
+        const heroes = [1, 2].map(() =>
+            MarrowSpine.from({ ...aliases, outlines: { ...damaged } as AtlasOutlines, autoUpdate: false }),
+        );
+
+        for (const hero of heroes) {
+            hero.play('walk');
+            hero.update(0.1);
+        }
+        // Node reports a rejection that nobody handles after the microtasks of its turn
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        process.off('unhandledRejection', onUnhandled);
+
+        expect(unhandled).toEqual([]);
+        // once for the page, whatever the number of assets
+        expect(warn).toHaveBeenCalledOnce();
+        expect(warn.mock.calls[0]?.[0]).toContain(
+            'pixi-marrow: the outlines were not read, so every region keeps its quad:',
+        );
+        expect(warn.mock.calls[0]?.[0]).toContain('format version 2');
+        for (const hero of heroes) {
+            expect([hero.asset.outlinesState, hero.asset.outlines]).toEqual(['given', undefined]);
+            expect(() => hero.update(0.1)).not.toThrow();
+            // a game that does read it still gets the error
+            await expect(hero.asset.optimized).rejects.toBeInstanceOf(MarrowError);
+            hero.destroy();
+        }
+    });
+
     it('reject optimized for outlines with damaged content, and the asset keeps its quads', async () => {
         const damaged: object = { ...outlines, version: 2 };
+
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         // what a JSON file that was edited by hand can hold
         const asset = MarrowAsset.get({ ...aliases, outlines: damaged as AtlasOutlines });
         const error = await asset.optimized.then(

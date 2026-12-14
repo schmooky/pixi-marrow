@@ -11,9 +11,9 @@ import { CURRENT, FIRST, type Pose43, SETUP, type Timeline43 } from './types';
 
 /** Gives an IK constraint the bend direction, compress and stretch of its setup pose. */
 function setupFlags(values: Float64Array, setup: Float64Array, i: number): void {
-    values[i + IK_BEND_DIRECTION] = Number(setup[i + IK_BEND_DIRECTION]);
-    values[i + IK_COMPRESS] = Number(setup[i + IK_COMPRESS]);
-    values[i + IK_STRETCH] = Number(setup[i + IK_STRETCH]);
+    values[i + IK_BEND_DIRECTION] = +(setup[i + IK_BEND_DIRECTION] as number);
+    values[i + IK_COMPRESS] = +(setup[i + IK_COMPRESS] as number);
+    values[i + IK_STRETCH] = +(setup[i + IK_STRETCH] as number);
 }
 
 /**
@@ -28,7 +28,7 @@ export function applyIkConstraint(pose: Pose43, timeline: Timeline43, from: numb
     if (pose.solve.active[timeline.target] !== 1) return;
     const i = timeline.offset;
 
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         towardSetup(values, setup, i, 2, from);
         if (from !== CURRENT) setupFlags(values, setup, i);
 
@@ -36,16 +36,16 @@ export function applyIkConstraint(pose: Pose43, timeline: Timeline43, from: numb
     }
     const key = sampleValues(timeline, 2);
     const base = from === SETUP ? setup : values;
-    const alpha = Number(SHARED[ALPHA]);
-    const mix = Number(base[i]);
-    const softness = Number(base[i + 1]);
+    const alpha = +(SHARED[ALPHA] as number);
+    const mix = +(base[i] as number);
+    const softness = +(base[i + 1] as number);
 
-    values[i] = mix + (Number(SHARED[VALUES]) - mix) * alpha;
-    values[i + 1] = softness + (Number(SHARED[VALUES + 1]) - softness) * alpha;
+    values[i] = mix + (+(SHARED[VALUES] as number) - mix) * alpha;
+    values[i + 1] = softness + (+(SHARED[VALUES + 1] as number) - softness) * alpha;
     if (!out) {
-        values[i + IK_BEND_DIRECTION] = Number(frames[key + 3]);
-        values[i + IK_COMPRESS] = Number(frames[key + 4]) !== 0 ? 1 : 0;
-        values[i + IK_STRETCH] = Number(frames[key + 5]) !== 0 ? 1 : 0;
+        values[i + IK_BEND_DIRECTION] = +(frames[key + 3] as number);
+        values[i + IK_COMPRESS] = +(frames[key + 4] as number) !== 0 ? 1 : 0;
+        values[i + IK_STRETCH] = +(frames[key + 5] as number) !== 0 ? 1 : 0;
     } else if (from === SETUP) setupFlags(values, setup, i);
 }
 
@@ -61,18 +61,18 @@ export function applyConstraintMixes(pose: Pose43, timeline: Timeline43, from: n
     const i = timeline.offset;
     const count = timeline.entries - 1;
 
-    if (Number(SHARED[TIME]) < Number(timeline.frames[0])) {
+    if (+(SHARED[TIME] as number) < +(timeline.frames[0] as number)) {
         towardSetup(values, setup, i, count, from);
 
         return;
     }
     sampleValues(timeline, count);
     const base = from === SETUP ? setup : values;
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
     for (let k = 0; k < count; k++) {
-        const start = Number(base[i + k]);
-        const value = Number(SHARED[VALUES + k]);
+        const start = +(base[i + k] as number);
+        const value = +(SHARED[VALUES + k] as number);
 
         values[i + k] = add ? start + value * alpha : start + (value - start) * alpha;
     }
@@ -91,12 +91,12 @@ export function applyConstraintValue(pose: Pose43, timeline: Timeline43, from: n
 
     if (pose.solve.active[timeline.target] !== 1) return;
     const i = timeline.offset;
-    const current = Number(values[i]);
-    const setup = Number(pose.rig.solver.setup[i]);
+    const current = +(values[i] as number);
+    const setup = +(pose.rig.solver.setup[i] as number);
     const frames = timeline.frames;
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         // the official beforeFirstKey
         if (from === SETUP) values[i] = setup;
         else if (from === FIRST) values[i] = current + (setup - current) * alpha;
@@ -104,7 +104,7 @@ export function applyConstraintValue(pose: Pose43, timeline: Timeline43, from: n
         return;
     }
     curveValue(frames, timeline.curves);
-    const value = Number(SHARED[VALUES]);
+    const value = +(SHARED[VALUES] as number);
     const base = from === SETUP ? setup : current;
 
     values[i] = base + (add ? value : value - base) * alpha;

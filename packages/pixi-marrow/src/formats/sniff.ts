@@ -32,12 +32,11 @@ function jsonTextVersion(text: string): string {
     return match[1];
 }
 
-function jsonObjectVersion(source: object): string {
-    if ('skeleton' in source && typeof source.skeleton === 'object' && source.skeleton !== null) {
-        const skeleton = source.skeleton;
+/** The version of parsed JSON. Any value can come here: JSON text can hold `null` or a number. */
+function jsonObjectVersion(source: unknown): string {
+    const spine = (source as { skeleton?: { spine?: unknown } } | null)?.skeleton?.spine;
 
-        if ('spine' in skeleton && typeof skeleton.spine === 'string') return skeleton.spine;
-    }
+    if (typeof spine === 'string') return spine;
     throw invalid('The JSON has no "skeleton.spine" version field.');
 }
 

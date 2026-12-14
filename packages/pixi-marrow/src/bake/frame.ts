@@ -20,7 +20,7 @@ function writeBones(state: PoseState, clip: BakedClip, frame: number, version: n
     let at = frame * bones.length * 6;
 
     for (let j = 0; j < bones.length; j++, at += 6) {
-        const bone = Number(bones[j]);
+        const bone = +(bones[j] as number);
         const to = bone * 6;
 
         if (
@@ -33,7 +33,7 @@ function writeBones(state: PoseState, clip: BakedClip, frame: number, version: n
         ) {
             continue;
         }
-        for (let i = 0; i < 6; i++) out[to + i] = Number(world[at + i]);
+        for (let i = 0; i < 6; i++) out[to + i] = +(world[at + i] as number);
         state.boneStamps[bone] = version;
         changed = true;
     }
@@ -56,14 +56,14 @@ function writeColors(
     let at = frame * slots.length * parts;
 
     for (let j = 0; j < slots.length; j++, at += parts) {
-        const slot = Number(slots[j]);
-        const mask = Number(masks[j]);
+        const slot = +(slots[j] as number);
+        const mask = +(masks[j] as number);
         const to = slot * parts;
         let wrote = false;
 
         for (let part = 0; part < parts; part++) {
             if ((mask & (1 << part)) === 0 || out[to + part] === values[at + part]) continue;
-            out[to + part] = Number(values[at + part]);
+            out[to + part] = +(values[at + part] as number);
             wrote = true;
         }
         if (wrote) {
@@ -112,8 +112,9 @@ function writeShown(state: PoseState, prepared: PreparedClip, frame: number, ver
     let changed = false;
 
     for (let j = 0; j < attachmentSlots.length; j++) {
-        const slot = Number(attachmentSlots[j]);
-        const attachment = found[j * attachmentNames.length + Number(attachments[frame * attachmentSlots.length + j])];
+        const slot = +(attachmentSlots[j] as number);
+        const attachment =
+            found[j * attachmentNames.length + +(attachments[frame * attachmentSlots.length + j] as number)];
 
         const shown = state.attachments[slot] ?? null;
 
@@ -130,8 +131,8 @@ function writeShown(state: PoseState, prepared: PreparedClip, frame: number, ver
         changed = true;
     }
     for (let j = 0; j < sequenceSlots.length; j++) {
-        const slot = Number(sequenceSlots[j]);
-        const index = Number(sequences[frame * sequenceSlots.length + j]);
+        const slot = +(sequenceSlots[j] as number);
+        const index = +(sequences[frame * sequenceSlots.length + j] as number);
 
         if (state.sequenceIndices[slot] === index) continue;
         state.sequenceIndices[slot] = index;
@@ -148,10 +149,10 @@ function writeDeforms(state: PoseState, clip: BakedClip, frame: number, version:
     let changed = false;
 
     for (let j = 0; j < deformSlots.length; j++) {
-        const slot = Number(deformSlots[j]);
+        const slot = +(deformSlots[j] as number);
         const at = frame * deformSlots.length + j;
-        const start = Number(deformStarts[at]);
-        const length = Number(deformLengths[at]);
+        const start = +(deformStarts[at] as number);
+        const length = +(deformLengths[at] as number);
         let out = state.deform[slot] ?? new Float64Array(0);
         let same = state.deformLengths[slot] === length;
 
@@ -161,7 +162,7 @@ function writeDeforms(state: PoseState, clip: BakedClip, frame: number, version:
             out = new Float64Array(length);
             state.deform[slot] = out;
         }
-        for (let i = 0; i < length; i++) out[i] = Number(deforms[start + i]);
+        for (let i = 0; i < length; i++) out[i] = +(deforms[start + i] as number);
         state.deformLengths[slot] = length;
         state.slotStamps[slot] = version;
         changed = true;
@@ -176,12 +177,12 @@ function writeDrawOrder(state: PoseState, clip: BakedClip, frame: number, versio
 
     if (drawOrderFrames.length === 0) return false;
     const slots = state.drawOrder.length;
-    const from = Number(drawOrderFrames[frame]) * slots;
+    const from = +(drawOrderFrames[frame] as number) * slots;
     let same = true;
 
     for (let i = 0; same && i < slots; i++) same = state.drawOrder[i] === drawOrders[from + i];
     if (same) return false;
-    for (let i = 0; i < slots; i++) state.drawOrder[i] = Number(drawOrders[from + i]);
+    for (let i = 0; i < slots; i++) state.drawOrder[i] = +(drawOrders[from + i] as number);
     state.drawOrderStamp = version;
 
     return true;
@@ -241,7 +242,8 @@ export function showsClipAttachments(state: PoseState, prepared: PreparedClip, f
         const slot = attachmentSlots[j] ?? -1;
 
         if (!deformSlots.includes(slot) && !sequenceSlots.includes(slot)) continue;
-        const attachment = found[j * attachmentNames.length + Number(attachments[frame * attachmentSlots.length + j])];
+        const attachment =
+            found[j * attachmentNames.length + +(attachments[frame * attachmentSlots.length + j] as number)];
 
         if (state.attachments[slot] !== attachment) return false;
     }

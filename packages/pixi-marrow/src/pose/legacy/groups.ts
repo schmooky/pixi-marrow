@@ -17,6 +17,12 @@ import { C_IK, C_PATH, C_PHYSICS, C_TRANSFORM, type ConstraintPlan, type LegacyC
  *
  * A group with a physics constraint keeps state from one run to the next: it also runs while its
  * last run changed its bones or left the constraint in motion.
+ *
+ * So does a group that reads what its own last run left. One kind has a constraint that reads a
+ * bone which the update cache poses only after it: the bone of the slot of a path constraint
+ * whose paths are all weighted. The other kind has a constraint that writes a bone without an
+ * entry of its own, which no skin lists: nothing sets that bone back before the constraint
+ * changes it again. Such a group runs until a run changes none of its bones.
  */
 
 /** How the entries of an update cache are grouped. Shared by all instances that wear the skin. */
@@ -47,9 +53,12 @@ export interface Groups {
     readonly physicsStart: Int32Array;
     /** The physics constraints of every group, as indices into the constraint list. */
     readonly physics: Int32Array;
-    /** Per group: 1 when it has a physics constraint. */
+    /**
+     * Per group: 1 when its world transforms are compared after a run, and it runs again while a
+     * run changed them. It has a physics constraint, or it reads what its last run left.
+     */
     readonly physical: Uint8Array;
-    /** How many groups have a physics constraint. */
+    /** How many groups are compared. */
     readonly physicalCount: number;
     /**
      * Per cache entry: 1 when the world transforms of its group are looked at after it. The group
@@ -105,25 +114,23 @@ function sets(size: number) {
     };
 }
 
-/** Per bone: the cache position of the last entry that writes it, and whether it belongs in a group. */
+/** Per bone: the cache positions of the first and the last entry that writes it, and whether it belongs in a group. */
 function writers(plan: ConstraintPlan, entries: readonly number[], boneCount: number) {
+    const firstWrite = new Int32Array(boneCount).fill(-1);
     const lastWrite = new Int32Array(boneCount).fill(-1);
     const bound = new Uint8Array(boneCount);
 
     entries.forEach((entry, i) => {
-        if (entry >= 0) {
-            // a second entry: a constraint moved a bone above this one
-            if (lastWrite[entry] !== -1) bound[entry] = 1;
-            lastWrite[entry] = i;
-        } else {
-            for (const bone of plan.constraints[-1 - entry]?.bones ?? []) {
-                bound[bone] = 1;
-                lastWrite[bone] = i;
-            }
+        // a second entry of a bone: a constraint moved a bone above it
+        if (entry >= 0 && lastWrite[entry] !== -1) bound[entry] = 1;
+        for (const bone of entry >= 0 ? [entry] : (plan.constraints[-1 - entry]?.bones ?? [])) {
+            if (entry < 0) bound[bone] = 1;
+            if (lastWrite[bone] === -1) firstWrite[bone] = i;
+            lastWrite[bone] = i;
         }
     });
 
-    return { lastWrite, bound };
+    return { firstWrite, lastWrite, bound };
 }
 
 /** Packs lists of numbers into one array with the start of each list. */
@@ -147,7 +154,9 @@ export function buildGroups(
     entries: readonly number[],
     boneCount: number,
 ): Groups {
-    const { lastWrite, bound } = writers(plan, entries, boneCount);
+    const { firstWrite, lastWrite, bound } = writers(plan, entries, boneCount);
+    // bones of groups that read what their last run left
+    const looped: number[] = [];
     const { root, join } = sets(boneCount + plan.constraints.length);
     const owner = (entry: number): number => (entry >= 0 ? entry : boneCount - 1 - entry);
     const constraintAt = (entry: number): LegacyConstraint | undefined => plan.constraints[-1 - entry];
@@ -162,6 +171,11 @@ export function buildGroups(
             join(owner(entry), constraint.target);
         }
         for (const read of readsOf(entry, plan, parents)) {
+            // the bone is first posed after this entry: the entry reads what the update before left of it
+            if (read >= 0 && (firstWrite[read] ?? -1) > i) {
+                bound[read] = 1;
+                looped.push(read);
+            }
             // the bone is written again after this entry: the entry sees a world transform that is not final
             if (read < 0 || bound[read] !== 1 || (lastWrite[read] ?? -1) <= i) continue;
             if (entry >= 0) bound[entry] = 1;
@@ -203,7 +217,10 @@ export function buildGroups(
     for (const list of groupEntries) {
         if (list.length > 0) last[list[list.length - 1] ?? 0] = 1;
     }
+    const unlisted = groupBones.flat().filter((bone) => !entries.includes(bone));
     const physical = Uint8Array.from(groupPhysics, (list) => (list.length > 0 ? 1 : 0));
+
+    for (const bone of looped.concat(unlisted)) physical[groupOf(bone)] = 1;
     const checks = Uint8Array.from(entries, (entry, i) => {
         const ends = last[i] === 1 || (settled[i]?.length ?? 0) > 0 || constraintAt(entry)?.kind === C_PHYSICS;
 
@@ -234,7 +251,7 @@ export function buildGroups(
         physical,
         physicalCount: physical.reduce((sum, flag) => sum + flag, 0),
         checks,
-        unlisted: Int16Array.from(groupBones.flat().filter((bone) => !entries.includes(bone))),
+        unlisted: Int16Array.from(unlisted),
         paths: entries.some((entry) => constraintAt(entry)?.kind === C_PATH),
     };
 }

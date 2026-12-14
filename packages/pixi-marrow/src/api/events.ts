@@ -55,6 +55,7 @@ function eventOf(events: readonly EventData[], key: EventKey): MarrowEvent {
         int: key.int,
         float: key.float,
         string: key.string,
+        audioPath: events[key.event]?.audioPath ?? null,
         volume: key.volume,
         balance: key.balance,
         time: key.time,
@@ -83,8 +84,8 @@ export class EventPump {
     /** The engine events since the last flush, each with its handle. */
     pending: EventList = new EventList();
     /** The second list: events that listeners cause wait in `pending` for the next flush. */
-    private spare = new EventList();
-    private emitting = false;
+    #spare = new EventList();
+    #emitting = false;
 
     /**
      * Emits what waits, in order. It stops when a listener destroys the display object.
@@ -95,15 +96,15 @@ export class EventPump {
         const list = this.pending;
 
         // a listener that calls update: the events of that update wait for the next one
-        if (list.types.length === 0 || this.emitting) return;
+        if (list.types.length === 0 || this.#emitting) return;
         // what listeners cause is emitted by the next update, so a listener cannot loop forever
-        this.pending = this.spare;
-        this.spare = list;
-        this.emitting = true;
+        this.pending = this.#spare;
+        this.#spare = list;
+        this.#emitting = true;
         try {
             for (let i = 0; i < list.types.length && !sink.destroyed; i++) emitOne(sink, events, list, i);
         } finally {
-            this.emitting = false;
+            this.#emitting = false;
             list.clear();
         }
     }

@@ -61,7 +61,8 @@ function readVertices(
     user: string,
     ctx: ImportContext,
 ): VertexData {
-    const vertices = requireList(values, `The vertex list of ${user}`);
+    const what = `The vertex list of ${user}`;
+    const vertices = requireList(values, what);
 
     if (verticesLength === vertices.length) {
         return { vertices: Float32Array.from(vertices), bones: null, worldVerticesLength: verticesLength };
@@ -71,11 +72,14 @@ function readVertices(
     const next = (index: number): number => {
         const value = vertices[index];
 
-        if (typeof value !== 'number') throw invalid(`The vertex list of ${user} ends before its data does.`);
+        if (typeof value !== 'number') throw invalid(`${what} ends before its data does.`);
 
         return value;
     };
 
+    // A vertex takes one number or more. A larger count would make room that the list does not
+    // fill. The list has nothing at -1, so this throws
+    if (verticesLength > vertices.length * 2) next(-1);
     for (let i = 0, n = vertices.length; i < n; ) {
         const boneCount = next(i++);
 
@@ -178,10 +182,10 @@ function readBoundingBox(
 }
 
 function readPath(map: JsonPath, name: string, user: string, ctx: ImportContext): PathAttachmentData {
-    const vertexCount = map.vertexCount ?? 0;
     const fileLengths = requireList(map.lengths, `The length list of ${user}`);
+    const vertices = readVertices(map.vertices, (map.vertexCount ?? 0) << 1, user, ctx);
     // one length per curve. The official parser sizes the list by the vertex count first
-    const lengths = new Float64Array(Math.max(Math.ceil(vertexCount / 3), fileLengths.length));
+    const lengths = new Float64Array(Math.max(Math.ceil(vertices.worldVerticesLength / 6), fileLengths.length));
 
     lengths.set(fileLengths);
 
@@ -191,7 +195,7 @@ function readPath(map: JsonPath, name: string, user: string, ctx: ImportContext)
         closed: map.closed ?? false,
         constantSpeed: map.constantSpeed ?? true,
         lengths,
-        ...readVertices(map.vertices, vertexCount << 1, user, ctx),
+        ...vertices,
     };
 }
 

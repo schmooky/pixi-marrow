@@ -18,10 +18,10 @@ import { wakeSliderSlots } from './pose-rig-wake';
  * and events. One slider reads a bone, one runs by its own time and adds, and one has a mix below 1.
  *
  * Two meshes in other slots follow the deform and sequence timelines of the mesh in `s3`. The
- * slider gives the slot of every slot timeline a pose of its own, but not these two slots. The slot
- * `s5` has a color timeline in the animation of the slider, so it has a pose of its own. The slot
- * `s4` has none: there the slider writes the animated pose, and what it wrote stays for the next
- * update.
+ * slider gives the slot of every slot timeline a pose of its own, and from 4.3.14 on these two
+ * slots too. The slot `s5` also has a color timeline in the animation of the slider. The slot `s4`
+ * has no slot timeline there: up to 4.3.13 the slider wrote its animated pose, and what it wrote
+ * stayed for the next update.
  *
  * The animations a script plays key the same slots, so the animated pose and the applied pose differ.
  */
@@ -103,6 +103,8 @@ function constraints(): Constraint[] {
         }),
         // on top of what `paint` left
         slider('fade', 'fade', { time: 0.5, mix: 0.6, additive: true }),
+        // loops an animation without a length. From 4.3.14 on its time is a number, so the sequence runs
+        slider('stuck', 'hold', { bone: 'dial', property: 'rotate', local: true, from: -70, scale: 0.01, loop: true }),
     ];
 }
 
@@ -296,7 +298,7 @@ function main(): Json {
     };
 }
 
-/** No deform and no sequence keys: what the slider wrote to the animated pose of `s4` stays. */
+/** No deform and no sequence keys: only the sliders write the deform and the sequence index of `s3`, `s4` and `s5`. */
 function other(): Json {
     const k = (values: number[]): Json[] => keys(values, 1.3);
 
@@ -331,6 +333,9 @@ function parts(): RigParts {
             shuffle: shuffle(),
             fade: fade(),
             wake: wakeSliderSlots(),
+            hold: {
+                attachments: { default: { s3: { quad: { sequence: [{ mode: 'loop', index: 1, delay: 0.07 }] } } } },
+            },
             // one key at time 0: an animation without a length
             still: { bones: { knob: { translate: [{ x: 45 }] } }, slots: { s4: { alpha: [{ value: 0.4 }] } } },
         },

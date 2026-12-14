@@ -245,7 +245,7 @@ describe('a number that is off by one unit in the last place', () => {
             where: { part: 'darkColors', of: 's1', n: 2 },
             by: 'sliders',
         },
-        // the animated pose of a slot, which a slider wrote
+        // the pose of a slot that follows the mesh of a deform timeline of a slider
         {
             id: '4.3/made-slider-slots.json',
             animation: 'other',
@@ -377,10 +377,12 @@ describe('the rigs made here', () => {
 });
 
 /*
- * The one place where a slider writes the animated pose. `Slider.sort` gives the slot of every
- * slot timeline of its animation a pose of its own. It leaves out the slots a deform or sequence
- * timeline writes besides its own: those that show a mesh which follows the timelines of the mesh
- * in the slot of the timeline. The reference has this in it, and a pose engine must do the same.
+ * A slider never writes the animated pose of a slot. `Slider.sort` gives the slot of every slot
+ * timeline of its animation a pose of its own. From 4.3.14 on it does the same for the slots a
+ * deform or sequence timeline writes besides its own: those that show a mesh which follows the
+ * timelines of the mesh in the slot of the timeline. Up to 4.3.13 it left them out, and the
+ * slider wrote their animated pose. The reference has the new rule in it, and a pose engine must
+ * do the same.
  */
 describe('a 4.3 slider and the extra slots of a timeline', () => {
     /** The deform of three slots after four updates of an animation that keys no deform. */
@@ -412,7 +414,7 @@ describe('a 4.3 slider and the extra slots of a timeline', () => {
         });
     }
 
-    it('writes the animated pose of a slot that has no slot timeline in the animation of the slider', () => {
+    it('gives a slot that has no slot timeline in the animation of the slider a pose of its own', () => {
         const files = sourceOf('4.3/made-slider-slots.json').read();
         const [source, follower, colored] = deforms(files);
         const [, plain] = deforms(withoutSliders(files));
@@ -424,10 +426,9 @@ describe('a 4.3 slider and the extra slots of a timeline', () => {
         expect(colored).toMatchObject({ ownPose: true, animated: [] });
         expect(colored?.applied).toHaveLength(8);
         expect(colored?.applied).toEqual(source?.applied);
-        // the other follower has none: the slider wrote its animated pose
-        expect(follower?.ownPose).toBe(false);
-        expect(follower?.animated).toHaveLength(8);
-        // what the slider wrote stayed for the next update, so the numbers are not those of a fresh pose
-        expect(follower?.animated).not.toEqual(colored?.applied);
+        // the other follower has one too: the slider left its animated pose as it was
+        expect(follower).toMatchObject({ ownPose: true, animated: [] });
+        // every update starts from the animated pose, so the numbers are those of a fresh pose
+        expect(follower?.applied).toEqual(source?.applied);
     });
 });

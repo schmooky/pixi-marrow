@@ -10,6 +10,8 @@ import { blendsAlone, releaseStudio, unmasked } from './idle-gate';
 import {
     createPlacement,
     imageToSpace,
+    invertible,
+    type MatrixArgs,
     type Placement,
     pixelBox,
     placeOf,
@@ -43,6 +45,10 @@ import {
  * - by a render that puts the skeleton elsewhere than whole pixels away, by another renderer,
  *   after the WebGL context came back, with an alpha, a blend mode, a filter or a mask above it,
  *   or to a multisampled target.
+ *
+ * A skeleton at a scale of 0 gets no image: it covers no pixel, and its placement has no inverse
+ * to show an image with. A scale tween that starts or ends at 0 is common, so that is no error.
+ * Neither does a skeleton whose view left the display object, as `removeChild` takes it out.
  *
  * A filter draws at a resolution of its own, 1 unless it says otherwise, so an image drawn on
  * the grid of the target would be sampled between its texels. A mask keeps the skeleton live too.
@@ -225,8 +231,10 @@ class IdleImage implements IdleCache {
             stats.templateBuilds === this.builds &&
             stats.renderMode === this.mode &&
             view.renderMode === this.choice;
-        // a container between the slots draws on its own, and a skeleton that shows nothing needs no image
-        const fits = (view.inserts?.containers.length ?? 0) === 0 && stats.drawCalls > 0;
+        // a container between the slots draws on its own, and a skeleton that shows nothing needs no
+        // image. Neither does a view that the game took out of the display object
+        const fits =
+            (view.inserts?.containers.length ?? 0) === 0 && stats.drawCalls > 0 && view.container.parent === this.owner;
 
         this.time = state.time;
         if (!same || !fits) {
@@ -359,8 +367,10 @@ class IdleImage implements IdleCache {
         // an alpha or a blend mode above the skeleton blends each slot, which an image cannot
         const plain = drawsPlain(owner) && unmasked(owner) && this.untinted();
 
-        // the image is drawn in a batch of the GPU, which the Canvas renderer has none of
-        this.ready = still && !lost && !multisampled && plain && !isCanvas(renderer) ? renderer : null;
+        // the image is drawn in a batch of the GPU, which the Canvas renderer has none of. A skeleton
+        // at scale 0 has no place to show an image at
+        this.ready =
+            still && !lost && !multisampled && plain && !isCanvas(renderer) && invertible(now) ? renderer : null;
     }
 
     /**
@@ -393,8 +403,10 @@ class IdleImage implements IdleCache {
 
             return;
         }
-        const texture = takeTexture(box.width, box.height);
+        // before anything changes, so that a step that throws leaves the view as it is
+        const back = imageToSpace(last, box.x, box.y);
         const index = owner.getChildIndex(container);
+        const texture = takeTexture(box.width, box.height);
 
         studio ??= new Container({ isRenderGroup: true, label: 'marrow-idle-studio' });
         matrix.set(...spaceToImage(last, box.x, box.y));
@@ -409,13 +421,17 @@ class IdleImage implements IdleCache {
             owner.addChildAt(container, index);
             releaseStudio(studio, renderer);
         }
-        this.show(texture, box.x, box.y, renderer, bytes);
+        this.show(texture, back, renderer, bytes);
         // a draw can lay the vertex ranges out again, which changes no pixel
         this.note();
     }
 
-    /** Hides the view and shows an image whose top left corner is at a pixel of the target. */
-    private show(texture: RenderTexture, x: number, y: number, renderer: Renderer, bytes: number): void {
+    /**
+     * Hides the view and shows an image whose top left corner is at a pixel of the target.
+     *
+     * @param back The map from the pixels of the image to the space of the display object.
+     */
+    private show(texture: RenderTexture, back: MatrixArgs, renderer: Renderer, bytes: number): void {
         const { owner, last } = this;
         const body = this.body ?? this.createBody();
         const { container } = this.view;
@@ -424,7 +440,7 @@ class IdleImage implements IdleCache {
         linkRenderer(renderer);
         container.visible = false;
         body.texture = texture;
-        body.setFromMatrix(matrix.set(...imageToSpace(last, x, y)));
+        body.setFromMatrix(matrix.set(...back));
         body.visible = true;
         // the body draws where the view would, also after the children of the display object moved
         if (owner.children[owner.getChildIndex(container) + 1] !== body) {

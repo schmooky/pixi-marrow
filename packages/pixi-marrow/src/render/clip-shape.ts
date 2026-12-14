@@ -68,42 +68,54 @@ function makeClockwiseLegacy(v: Float64Array, n: number): boolean {
     return true;
 }
 
-/** Set in what {@link makeClockwise43} returns when every corner turns the same way. */
+/** Set in what {@link makeClockwise43} returns when the polygon is convex. */
 const CONVEX = 1;
 /** Set in what {@link makeClockwise43} returns when it turned the vertex order around. */
 const REVERSED = 2;
 
-/** The official 4.3 `SkeletonClipping.makeClockwise`. Returns {@link CONVEX} and {@link REVERSED}, each set or not. */
+/**
+ * The official 4.3 `SkeletonClipping.makeClockwise`. Returns {@link CONVEX} and {@link REVERSED},
+ * each set or not. A polygon is convex when every corner turns the same way and its edges change
+ * their direction along x no more than twice: one that goes around more than once is not. Where
+ * an edge has no length along x, its direction along y counts.
+ */
 function makeClockwise43(v: Float64Array, n: number): number {
     let noCW = true;
     let noCCW = true;
     let area = 0;
-    let prevX = f64(v, n - 2);
-    let prevY = f64(v, n - 1);
-    let currX = f64(v, 0);
-    let currY = f64(v, 1);
+    let flips = 0;
+    let x = f64(v, n - 2);
+    let y = f64(v, n - 1);
+    // a polygon of one vertex has no vertex here: no number, and so not convex, as in the official code
+    let dx = x - +(v[n - 4] as number);
+    let dy = y - +(v[n - 3] as number);
+    let dir = dx !== 0 ? dx : dy;
 
-    // one step past the end closes the polygon with its first vertex
-    for (let i = 2; i <= n; i += 2) {
-        const nextX = f64(v, i < n ? i : 0);
-        const nextY = f64(v, i < n ? i + 1 : 1);
-        const cross = (currX - prevX) * (nextY - currY) - (currY - prevY) * (nextX - currX);
+    for (let i = 0; i < n; i += 2) {
+        const nextX = f64(v, i);
+        const nextY = f64(v, i + 1);
+        const nextDx = nextX - x;
+        const nextDy = nextY - y;
+        const nextDir = nextDx !== 0 ? nextDx : nextDy;
+        const cross = dx * nextDy - dy * nextDx;
 
-        area += currX * nextY - nextX * currY;
+        area += x * nextY - nextX * y;
         noCCW = noCCW && cross <= 0;
         noCW = noCW && cross >= 0;
-        prevX = currX;
-        prevY = currY;
-        currX = nextX;
-        currY = nextY;
+        if (dir * nextDir <= 0) flips++;
+        x = nextX;
+        y = nextY;
+        dx = nextDx;
+        dy = nextDy;
+        dir = nextDir;
     }
     if (area >= 0) {
         reverse(v, n);
 
-        return REVERSED | (noCW ? CONVEX : 0);
+        return REVERSED | (noCW && flips <= 2 ? CONVEX : 0);
     }
 
-    return noCCW ? CONVEX : 0;
+    return noCCW && flips <= 2 ? CONVEX : 0;
 }
 
 /** Sorts the vertices of `v` into `sorted` by x, then by y: the insertion sort of the official `makeConvex`. */

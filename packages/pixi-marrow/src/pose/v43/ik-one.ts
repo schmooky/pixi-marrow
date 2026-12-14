@@ -48,12 +48,12 @@ export function ikParent(pose: Pose43, plan: IkPlan, bone: number): number {
  * @param scaleYMode The official `ScaleYMode` number.
  */
 export function scaleBone(local: Float64Array, l: number, scaleYMode: number, factors: Float64Array, at: number): void {
-    const s = Number(factors[at]);
+    const s = +(factors[at] as number);
 
-    local[l + SCALE_X] = Number(local[l + SCALE_X]) * s;
-    if (scaleYMode === SCALE_Y_UNIFORM) local[l + SCALE_Y] = Number(local[l + SCALE_Y]) * s;
+    local[l + SCALE_X] = +(local[l + SCALE_X] as number) * s;
+    if (scaleYMode === SCALE_Y_UNIFORM) local[l + SCALE_Y] = +(local[l + SCALE_Y] as number) * s;
     else if (scaleYMode === SCALE_Y_VOLUME) {
-        local[l + SCALE_Y] = Number(local[l + SCALE_Y]) / (s < 0.7 ? 0.25 + 0.642857 * s : s);
+        local[l + SCALE_Y] = +(local[l + SCALE_Y] as number) / (s < 0.7 ? 0.25 + 0.642857 * s : s);
     }
 }
 
@@ -76,13 +76,13 @@ export function solveOneBone(
     const { state } = pose;
     const { world } = state;
     const { local } = pose.solve;
-    const mix = Number(pose.solve.applied[plan.at + IK_MIX]);
+    const mix = +(pose.solve.applied[plan.at + IK_MIX] as number);
     const inherit = pose.solve.inherit[bone];
     const l = bone * LOCAL_STRIDE;
     const o = bone * WORLD_STRIDE;
     const t = plan.target * WORLD_STRIDE;
-    const rotation = Number(local[l + ROTATION]);
-    let rotationIK = -Number(local[l + SHEAR_X]) - rotation;
+    const rotation = +(local[l + ROTATION] as number);
+    let rotationIK = -+(local[l + SHEAR_X] as number) - rotation;
     // the target minus the bone, in the space the bone turns in
     let tx = 0;
     let ty = 0;
@@ -92,15 +92,15 @@ export function solveOneBone(
         const sx = state.scaleX;
         const sy = state.scaleY;
 
-        tx = (Number(world[t + 4]) - Number(world[o + 4])) * (sx > 0 ? 1 : sx < 0 ? -1 : 0);
-        ty = (Number(world[t + 5]) - Number(world[o + 5])) * (sy > 0 ? 1 : sy < 0 ? -1 : 0);
+        tx = (+(world[t + 4] as number) - +(world[o + 4] as number)) * (sx > 0 ? 1 : sx < 0 ? -1 : 0);
+        ty = (+(world[t + 5] as number) - +(world[o + 5] as number)) * (sy > 0 ? 1 : sy < 0 ? -1 : 0);
     } else {
         // in the coordinates of the parent of the bone
         const p = parent * WORLD_STRIDE;
-        const pa = Number(world[p]);
-        const pc = Number(world[p + 2]);
-        let pb = Number(world[p + 1]);
-        let pd = Number(world[p + 3]);
+        const pa = +(world[p] as number);
+        const pc = +(world[p + 2] as number);
+        let pb = +(world[p + 1] as number);
+        let pd = +(world[p + 3] as number);
 
         if (inherit === NO_ROTATION_OR_REFLECTION) {
             // the bone drops the rotation of its parent: it takes the axes of the parent without their rotation
@@ -112,8 +112,8 @@ export function solveOneBone(
             pd = sa * s * state.scaleY;
             rotationIK += Math.atan2(sc, sa) * RAD_DEG;
         }
-        const x = Number(world[t + 4]) - Number(world[p + 4]);
-        const y = Number(world[t + 5]) - Number(world[p + 5]);
+        const x = +(world[t + 4] as number) - +(world[p + 4] as number);
+        const y = +(world[t + 5] as number) - +(world[p + 5] as number);
         const d = pa * pd - pb * pc;
 
         // written as in the official code, so that a NaN takes the second branch too
@@ -121,22 +121,22 @@ export function solveOneBone(
             tx = 0;
             ty = 0;
         } else {
-            tx = (x * pd - y * pb) / d - Number(local[l]);
-            ty = (y * pa - x * pc) / d - Number(local[l + 1]);
+            tx = (x * pd - y * pb) / d - +(local[l] as number);
+            ty = (y * pa - x * pc) / d - +(local[l + 1] as number);
         }
     }
     rotationIK += Math.atan2(ty, tx) * RAD_DEG;
-    if (Number(local[l + SCALE_X]) < 0) rotationIK += 180;
+    if (+(local[l + SCALE_X] as number) < 0) rotationIK += 180;
     if (rotationIK > 180) rotationIK -= 360;
     else if (rotationIK <= -180) rotationIK += 360;
     local[l + ROTATION] = rotation + rotationIK * mix;
     if (!compress && !stretch) return;
     if (inherit === NO_SCALE || inherit === NO_SCALE_OR_REFLECTION) {
-        tx = Number(world[t + 4]) - Number(world[o + 4]);
-        ty = Number(world[t + 5]) - Number(world[o + 5]);
+        tx = +(world[t + 4] as number) - +(world[o + 4] as number);
+        ty = +(world[t + 5] as number) - +(world[o + 5] as number);
     }
     // the compress and stretch part: scales the bone until it reaches the target
-    const b = Number(pose.rig.model.bones.lengths[bone]) * Number(local[l + SCALE_X]);
+    const b = +(pose.rig.model.bones.lengths[bone] as number) * +(local[l + SCALE_X] as number);
     const dd = tx * tx + ty * ty;
 
     // written as in the official code, so that a NaN ends here too

@@ -1,5 +1,6 @@
-import type { PoseEngine, TrackEntry, TrackFields } from '../pose/engine';
-import type { MarrowNames, StopOptions } from './options';
+import type { PoseEngine, TrackEntry } from '../pose/engine';
+import type { MarrowNames, StopOptions, TrackFields } from './options';
+import { finiteNumbers, fromZero } from './values';
 
 /**
  * Why a {@link Track} ended, as its `finished` promise says it.
@@ -23,7 +24,10 @@ export interface Track<N extends MarrowNames = MarrowNames> {
     readonly track: number;
     /** True when the animation repeats. */
     loop: boolean;
-    /** Multiplies how fast the animation plays. */
+    /**
+     * Multiplies how fast the animation plays. 0 holds it. A value below 0 throws a `MarrowError`:
+     * the `reverse` option of `play` plays an animation backward.
+     */
     speed: number;
     /** How much of the animation is applied, from 0 to 1. */
     alpha: number;
@@ -46,15 +50,28 @@ export interface Track<N extends MarrowNames = MarrowNames> {
      * if ((await hero.play('win').finished) === 'complete') showTotal();
      */
     readonly finished: Promise<TrackEnd>;
-    /** Stops the track this animation is on. Does nothing once the animation was disposed. */
+    /**
+     * Stops the whole track this animation is on, as `stop({ track })` of the display object
+     * does: the animation that plays there, and every animation queued after it. So `stop` on
+     * the handle of a queued animation also stops the one that plays. The official runtime
+     * cannot take one animation out of a queue.
+     *
+     * Does nothing once another animation took the place of this one, and once the animation
+     * was disposed.
+     *
+     * @example
+     * const shot = hero.play('shoot', { track: 1 });
+     * shot.stop({ mix: 0.2 });
+     */
     stop(options?: Pick<StopOptions, 'mix'>): void;
     /**
      * Sets fields of the official `TrackEntry` by their official names, for what the properties
      * above do not cover. Does nothing once the animation was disposed.
      *
-     * Throws a `MarrowError` for a value of the wrong type, and for a field the Spine version
-     * of the skeleton lacks. The error names the fields of that version. The rules of the
-     * official runtime hold: `mixBlend` and `additive` are for an animation before its first update.
+     * Throws a `MarrowError` and sets nothing for a value of the wrong type, for a number that
+     * is NaN or infinite, and for a field the Spine version of the skeleton lacks. The error
+     * names the fields of that version. The rules of the official runtime hold: `mixBlend` and
+     * `additive` are for an animation before its first update.
      *
      * @example
      * const aim = hero.play('aim', { track: 1 });
@@ -90,37 +107,37 @@ export class TrackHandle<N extends MarrowNames = MarrowNames> implements Track<N
     readonly hidden: boolean;
     /** The entry of the pose engine, or null once it was disposed. */
     entry: TrackEntry | null;
-    private readonly owner: TrackOwner;
+    readonly #owner: TrackOwner;
     /** The official `animationStart` of the entry, in seconds. The entry of the engine does not show it. */
-    private start = 0;
+    #start = 0;
     /** The official `animationEnd` of the entry, in seconds. */
-    private end: number;
+    #end: number;
     /** What {@link additive} answers. The entry of the engine does not show it. */
-    private adds = false;
+    #adds = false;
     /** The values the entry had when it was disposed. */
-    private lastLoop = false;
-    private lastSpeed = 1;
-    private lastAlpha = 1;
-    private lastTime = 0;
+    #lastLoop = false;
+    #lastSpeed = 1;
+    #lastAlpha = 1;
+    #lastTime = 0;
     /** Why the entry will end, once an `interrupt` event said so. */
     cause: TrackEnd | undefined;
     /** Why {@link finished} resolved, once it did. */
-    private ended: TrackEnd | undefined;
-    private promise: Promise<TrackEnd> | null = null;
-    private resolve: ((why: TrackEnd) => void) | null = null;
+    #ended: TrackEnd | undefined;
+    #promise: Promise<TrackEnd> | null = null;
+    #resolve: ((why: TrackEnd) => void) | null = null;
 
     /** @param duration The duration of the animation in seconds. */
     constructor(owner: TrackOwner, entry: TrackEntry, animation: N['animations'], duration: number) {
-        this.owner = owner;
+        this.#owner = owner;
         this.entry = entry;
         this.animation = animation;
         this.track = entry.trackIndex;
         this.hidden = entry.animation === -1;
-        this.end = duration;
+        this.#end = duration;
     }
 
     get loop(): boolean {
-        return this.entry === null ? this.lastLoop : this.entry.loop;
+        return this.entry === null ? this.#lastLoop : this.entry.loop;
     }
 
     set loop(value: boolean) {
@@ -128,15 +145,15 @@ export class TrackHandle<N extends MarrowNames = MarrowNames> implements Track<N
     }
 
     get speed(): number {
-        return this.entry === null ? this.lastSpeed : this.entry.timeScale;
+        return this.entry === null ? this.#lastSpeed : this.entry.timeScale;
     }
 
     set speed(value: number) {
-        this.configure({ timeScale: value });
+        this.configure({ timeScale: fromZero('speed', value) });
     }
 
     get alpha(): number {
-        return this.entry === null ? this.lastAlpha : this.entry.alpha;
+        return this.entry === null ? this.#lastAlpha : this.entry.alpha;
     }
 
     set alpha(value: number) {
@@ -144,49 +161,52 @@ export class TrackHandle<N extends MarrowNames = MarrowNames> implements Track<N
     }
 
     get additive(): boolean {
-        return this.adds;
+        return this.#adds;
     }
 
     get time(): number {
-        return this.entry === null ? this.lastTime : this.entry.trackTime;
+        return this.entry === null ? this.#lastTime : this.entry.trackTime;
     }
 
     get finished(): Promise<TrackEnd> {
-        if (this.promise === null) {
+        if (this.#promise === null) {
             // made on first use: most handles are never awaited
-            this.promise =
-                this.ended === undefined
+            this.#promise =
+                this.#ended === undefined
                     ? new Promise((resolve) => {
-                          this.resolve = resolve;
+                          this.#resolve = resolve;
                       })
-                    : Promise.resolve(this.ended);
+                    : Promise.resolve(this.#ended);
         }
 
-        return this.promise;
+        return this.#promise;
     }
 
     stop(options: Pick<StopOptions, 'mix'> = {}): void {
-        if (this.entry !== null) this.owner.stop({ ...options, track: this.track });
+        // an animation that another one replaced holds the track no more
+        if (this.entry !== null && this.cause === undefined) this.#owner.stop({ ...options, track: this.track });
     }
 
     configure(fields: TrackFields): void {
+        // first, so that a setter throws for NaN whether the animation still plays or not
+        finiteNumbers(fields);
         if (this.entry === null) return;
-        this.owner.engine.configure(this.entry, fields);
+        this.#owner.engine.configure(this.entry, fields);
         // after the engine took the fields: what its entry does not show is remembered here
         const { animationStart, animationEnd, additive, mixBlend } = fields;
 
-        if (typeof animationStart === 'number') this.start = animationStart;
-        if (typeof animationEnd === 'number') this.end = animationEnd;
-        if (typeof additive === 'boolean') this.adds = additive;
-        if (mixBlend !== undefined) this.adds = mixBlend === 'add';
+        if (typeof animationStart === 'number') this.#start = animationStart;
+        if (typeof animationEnd === 'number') this.#end = animationEnd;
+        if (typeof additive === 'boolean') this.#adds = additive;
+        if (mixBlend !== undefined) this.#adds = mixBlend === 'add';
     }
 
     /** Resolves {@link finished} with the reason. The first reason stays. */
     settle(why: TrackEnd): void {
-        if (this.ended !== undefined) return;
-        this.ended = why;
-        this.resolve?.(why);
-        this.resolve = null;
+        if (this.#ended !== undefined) return;
+        this.#ended = why;
+        this.#resolve?.(why);
+        this.#resolve = null;
     }
 
     /**
@@ -197,10 +217,10 @@ export class TrackHandle<N extends MarrowNames = MarrowNames> implements Track<N
         const entry = this.entry;
 
         if (entry === null) return;
-        this.lastLoop = entry.loop;
-        this.lastSpeed = entry.timeScale;
-        this.lastAlpha = entry.alpha;
-        this.lastTime = entry.trackTime;
+        this.#lastLoop = entry.loop;
+        this.#lastSpeed = entry.timeScale;
+        this.#lastAlpha = entry.alpha;
+        this.#lastTime = entry.trackTime;
         this.entry = null;
         this.settle(why);
     }
@@ -211,7 +231,7 @@ export class TrackHandle<N extends MarrowNames = MarrowNames> implements Track<N
      */
     trackComplete(): number {
         const time = this.time;
-        const duration = this.end - this.start;
+        const duration = this.#end - this.#start;
 
         if (duration !== 0) {
             if (this.loop) return duration * (1 + ((time / duration) | 0));

@@ -1,7 +1,7 @@
 import type { MarrowError } from '../../base/errors';
 import type { TimelineData, TimelineKind } from '../../model/timelines';
 import { TimelineWriter } from '../shared/timeline-writer';
-import { invalid } from './context';
+import { invalid, requireList } from './context';
 import type { JsonCurve, JsonKey, JsonValueKey } from './schema';
 
 /** Collects the timelines of one animation and tracks its duration. */
@@ -95,6 +95,22 @@ function writeCurve(
 }
 
 /**
+ * Makes the writer for the keys of a timeline. An object with a `length` is not a list of keys:
+ * it would get room for keys that it does not hold.
+ *
+ * @param entries floats per key in `frames`: the time plus the values
+ * @param bezierCount the most Bezier curves the keys can have, or null for a timeline that does not interpolate
+ */
+export function keyWriter(
+    sink: TimelineSink,
+    keys: readonly unknown[],
+    entries: number,
+    bezierCount: number | null = null,
+): TimelineWriter {
+    return new TimelineWriter(requireList(keys, `A timeline of ${sink.user}`).length, entries, bezierCount);
+}
+
+/**
  * Reads a timeline that interpolates, the way the official parser walks its keys.
  *
  * @param entries floats per key in `frames`: the time plus the values
@@ -113,7 +129,7 @@ export function readCurveTimeline<K extends JsonKey>(
     let key = keys[0];
 
     if (!key) throw invalid(`${sink.user} has a timeline of the type "${kind}" without keys.`);
-    const writer = new TimelineWriter(keys.length, entries, keys.length * curved);
+    const writer = keyWriter(sink, keys, entries, keys.length * curved);
     let current = new Array<number>(entries).fill(0);
     let next = new Array<number>(entries).fill(0);
 

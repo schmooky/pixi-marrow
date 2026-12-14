@@ -22,13 +22,16 @@ export function checkIndex(index: number, count: number, what: string): number {
 }
 
 /**
- * Reads the length of a list. Every entry of a list takes at least one byte, so a length above
- * the file size means the file is damaged. It throws before a reader makes room for the list.
+ * Reads the length of a list. Every entry of a list takes at least one byte, so a list with more
+ * entries than the file has bytes left means the file is damaged. It throws before a reader makes
+ * room for the list.
+ *
+ * @param size the fewest bytes an entry takes. A timeline key takes 4, for its time.
  */
-export function readCount(input: BinaryInput, what: string): number {
+export function readCount(input: BinaryInput, what: string, size = 1): number {
     const count = input.readInt(true);
 
-    if (count < 0 || count > input.byteLength) {
+    if (count < 0 || count * size > input.remaining) {
         throw invalid(`The file claims to hold ${count} ${what}, which does not fit its size.`);
     }
 

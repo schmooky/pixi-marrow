@@ -133,17 +133,18 @@ describe.each(VERSIONS)('MarrowSpine of a Spine %s skeleton', (version) => {
             expect(started).not.toHaveBeenCalled();
         });
 
-        it('plays the animation and keeps its track when the engine refuses a field of the option entry', () => {
+        it('plays nothing when the engine refuses a field of the option entry', () => {
             const spine = create();
             const started = vi.fn();
 
             spine.on('start', started);
-            const error = thrownBy(() => spine.play('walk', { speed: 2, entry: { trackEnd: 'never' } }));
+            const error = thrownBy(() =>
+                Reflect.apply(spine.play, spine, ['walk', { speed: 2, entry: { trackEnd: 'never' } }]),
+            );
             spine.update(FRAME);
 
             expect(error.code).toBe('invalid-option');
-            expect(started).toHaveBeenCalledOnce();
-            expect(started.mock.calls[0]?.[0]).toMatchObject({ animation: 'walk', speed: 2 });
+            expect(started).not.toHaveBeenCalled();
         });
 
         it('checks the names of queue and setMix the same way', () => {

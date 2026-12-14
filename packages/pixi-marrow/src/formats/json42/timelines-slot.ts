@@ -3,7 +3,7 @@ import { TimelineWriter } from '../shared/timeline-writer';
 import { addTimeline, type SkeletonRefs, type TimelineSink } from './context';
 import { type CurveLayout, readCurveTimeline, valueLayout } from './curves';
 import type { JsonAnimation, JsonAttachmentKey, JsonColorKey, JsonSlotTimelines } from './schema';
-import { entries, names, pick, readHexColor, resolve, unknownTimeline } from './values';
+import { entries, list, names, pick, readHexColor, resolve, unknownTimeline } from './values';
 
 const SLOT_TIMELINES: readonly string[] = ['attachment', 'rgba', 'rgb', 'alpha', 'rgba2', 'rgb2'];
 
@@ -64,7 +64,7 @@ function readSlotTimeline(
 ): [TimelineData, number] | null {
     switch (name) {
         case 'attachment':
-            return map.attachment ? [readAttachmentTimeline(map.attachment, slot), 1] : null;
+            return map.attachment ? [readAttachmentTimeline(list(map.attachment, what), slot), 1] : null;
         case 'rgba':
             return map.rgba ? [readCurveTimeline('rgba', slot, map.rgba, RGBA, what), RGBA.entries] : null;
         case 'rgb':

@@ -1,10 +1,10 @@
 import { INHERIT_MODES } from '../../model/model';
 import type { TimelineKind } from '../../model/timelines';
-import { TimelineWriter } from '../shared/timeline-writer';
 import { enumIndex, type ImportContext, invalid } from './context';
 import type { JsonAnimation, JsonBoneKey, JsonSlotKey } from './schema';
 import {
     addTimeline,
+    keyWriter,
     readCurveTimeline,
     readValueTimeline,
     type TimelineSink,
@@ -28,7 +28,7 @@ function writeColor(hex: string | undefined, out: number[], offset: number, chan
 }
 
 function readAttachmentNames(sink: TimelineSink, keys: readonly JsonSlotKey[], slot: number): void {
-    const writer = new TimelineWriter(keys.length, 1, null);
+    const writer = keyWriter(sink, keys, 1);
     const attachmentNames = keys.map((key, frame) => {
         writer.frames[frame] = key.time ?? 0;
 
@@ -108,7 +108,7 @@ const VECTOR_TIMELINES: ReadonlyMap<string, readonly [TimelineKind, number]> = n
 ]);
 
 function readInherit(sink: TimelineSink, keys: readonly JsonBoneKey[], bone: number): void {
-    const writer = new TimelineWriter(keys.length, 2, null);
+    const writer = keyWriter(sink, keys, 2);
 
     keys.forEach((key, frame) => {
         writer.frames[frame * 2] = key.time ?? 0;

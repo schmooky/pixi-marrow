@@ -1,14 +1,26 @@
-import { Container } from 'pixi.js';
+import { Container, type ContainerChild } from 'pixi.js';
 import { MarrowError } from '../base/errors';
+import type { PoseEngine } from '../pose/engine';
+import type { SkeletonView } from '../render/skeleton-view';
 import { Bone } from './bone';
-import { namedIndex, noName, warnLater } from './checks';
+import { alive, namedIndex, noName, warnLater } from './checks';
 import type { SpineEventName, SpineListener } from './events';
-import { type LinkParts, Links } from './links';
+import { Links } from './links';
 import type { AttachOptions, MarrowNames } from './options';
 import { Slot } from './slot';
 
 /** What `setupPose` resets. */
 export type SetupPosePart = 'all' | 'bones' | 'slots';
+
+/*
+ * The classes of a display object share state under these keys. A key is a symbol, so a member
+ * of a subclass in a game cannot take its place, whatever its name is.
+ */
+
+/** @internal The key of the view that draws the display object. */
+export const VIEW: unique symbol = Symbol();
+/** @internal The key of the followed and the attached containers. */
+export const LINKS: unique symbol = Symbol();
 
 /**
  * The part of a display object that reaches into the skeleton by name. It holds the handles of
@@ -18,6 +30,9 @@ export type SetupPosePart = 'all' | 'bones' | 'slots';
  * Once the display object was destroyed, every member here that reaches into the skeleton throws
  * a `MarrowError` with the code `destroyed`. `unfollow` and `detach` do nothing then.
  *
+ * @experimental The class is a part of `MarrowSpine`, in a file of its own. It is outside the
+ * semantic versioning promise and can change in a minor version. Use `MarrowSpine`.
+ *
  * @example
  * hero.skins = ['body', 'hat'];
  * hero.slot('glow').alpha = 0.5;
@@ -25,11 +40,17 @@ export type SetupPosePart = 'all' | 'bones' | 'slots';
  * hero.attach('placeholder', label);
  */
 export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Container {
-    /** The followed and the attached containers, once there is one. An update without any pays one check of this field. */
-    protected links: Links | undefined;
-    private linkParts: LinkParts | undefined;
-    private readonly handles = new Map<string, Bone<N>>();
-    private readonly slotHandles = new Map<string, Slot<N>>();
+    /** The pose engine of the instance. See `MarrowSpine.engine`. */
+    abstract readonly engine: PoseEngine;
+    /** @internal The view that draws the object. */
+    protected abstract readonly [VIEW]: SkeletonView;
+    /**
+     * @internal The followed and the attached containers, once there is one. An update without
+     * any pays one check of this field.
+     */
+    protected [LINKS]: Links | undefined;
+    readonly #bones = new Map<string, Bone<N>>();
+    readonly #slots = new Map<string, Slot<N>>();
 
     /**
      * Listens for an event of the skeleton or of the Pixi container: the `on` of Pixi, with
@@ -73,12 +94,14 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * console.log(head.worldX, head.worldY);
      */
     bone(name: N['bones']): Bone<N> {
-        const { state, model } = this.parts();
-        let handle = this.handles.get(name);
+        alive(this);
+        let handle = this.#bones.get(name);
 
         if (handle === undefined) {
-            handle = new Bone<N>(state, indexOf('bone', model.bones.names, name), name);
-            this.handles.set(name, handle);
+            const { engine } = this;
+
+            handle = new Bone<N>(engine, indexOf('bone', engine.state.model.bones.names, name), name);
+            this.#bones.set(name, handle);
         }
 
         return handle;
@@ -96,12 +119,14 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * weapon.tint = 0xff8080;
      */
     slot(name: N['slots']): Slot<N> {
-        const { engine, model } = this.parts();
-        let handle = this.slotHandles.get(name);
+        alive(this);
+        let handle = this.#slots.get(name);
 
         if (handle === undefined) {
-            handle = new Slot<N>(engine, indexOf('slot', model.slots.names, name), name);
-            this.slotHandles.set(name, handle);
+            const { engine } = this;
+
+            handle = new Slot<N>(engine, indexOf('slot', engine.state.model.slots.names, name), name);
+            this.#slots.set(name, handle);
         }
 
         return handle;
@@ -116,11 +141,12 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * several skins, and the attachments and colors that slot handles set. `skins = []` clears them.
      */
     get skin(): N['skins'] | null {
-        const { engine, model } = this.parts();
+        alive(this);
+        const { engine } = this;
         const [only, more] = engine.skins;
 
         // the names type lists the skins of this skeleton
-        return (more === undefined && only !== undefined ? (model.skins[only]?.name ?? null) : null) as
+        return (more === undefined && only !== undefined ? (engine.state.model.skins[only]?.name ?? null) : null) as
             | N['skins']
             | null;
     }
@@ -146,21 +172,24 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * hero.skins = ['body/girl', 'hair/long', 'outfit/knight'];
      */
     get skins(): N['skins'][] {
-        const { engine, model } = this.parts();
+        alive(this);
+        const { engine } = this;
 
         // the names type lists the skins of this skeleton
-        return engine.skins.map((index) => model.skins[index]?.name ?? '') as N['skins'][];
+        return engine.skins.map((index) => engine.state.model.skins[index]?.name ?? '') as N['skins'][];
     }
 
     set skins(names: readonly N['skins'][]) {
-        const { engine, model } = this.parts();
+        alive(this);
+        const { engine } = this;
 
         if (!Array.isArray(names)) {
             throw new MarrowError('invalid-option', `skins takes a list of skin names, not ${String(names)}.`, {
                 fix: "Pass an array of names, such as ['body', 'hat'], or [] for no skin.",
             });
         }
-        const skins = names.map((name) => namedIndex('skin', model.skins, name));
+        // a skin that is named twice counts once, at its first place
+        const skins = [...new Set(names.map((name) => namedIndex('skin', engine.state.model.skins, name)))];
 
         // the same indices in the same order
         if (String(skins) === String(engine.skins)) return;
@@ -179,7 +208,8 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * hero.setupPose();
      */
     setupPose(part: SetupPosePart = 'all'): void {
-        const { engine } = this.parts();
+        alive(this);
+        const { engine } = this;
 
         if (part === 'all') engine.setupPose();
         else if (part === 'bones') engine.setupPoseBones();
@@ -198,23 +228,22 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * is in the display list, and it costs no draw call.
      *
      * Throws a `MarrowError` for an unknown bone, and for a container that follows a bone or is
-     * attached to a slot already. A container that is no child of this object a moment after the
-     * call gets a warning, once: it stands elsewhere than the bone.
+     * attached to a slot already, of this object or of another one. It throws for this object
+     * itself and for a parent of it. A container that is no child of this object a moment after
+     * the call gets a warning, once: it stands elsewhere than the bone.
      *
      * @example
      * hero.addChild(sparkle);
      * hero.follow('hand', sparkle);
      */
     follow(bone: N['bones'], container: Container): void {
-        const { model } = this.parts();
-
-        this.linked().follow(indexOf('bone', model.bones.names, bone), container);
+        this.#linked().follow(indexOf('bone', this.engine.state.model.bones.names, bone), container);
         if (container.parent !== this) warnLater(({ warnStray }) => warnStray(this, container, bone));
     }
 
     /** Lets a container go that follows a bone. It stays where it is. Does nothing for another container. */
     unfollow(container: Container): void {
-        this.links?.release(container, false);
+        this[LINKS]?.release(container, false);
     }
 
     /**
@@ -229,45 +258,53 @@ export abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Co
      * calls of the container. A clipping attachment does not clip it. The code that draws it
      * loads with the first call of a page, and the container is hidden until that code is there.
      *
-     * Throws a `MarrowError` for an unknown slot, for a slot that holds a container, and for a
-     * container that is attached or follows a bone already.
+     * A container that the game gives another parent, or takes out of the display list, is let
+     * go of, as {@link detach} does. A container that is destroyed is let go of too.
+     *
+     * Throws a `MarrowError` for an unknown slot and for a slot that holds a container. It throws
+     * for a container that is attached or follows a bone already, of this object or of another
+     * one. It throws for this object itself and for a parent of it: a container cannot hold itself.
      *
      * @example
      * hero.attach('placeholder', label);
      * hero.attach('glow', flare, { followColor: true });
      */
     attach(slot: N['slots'], container: Container, options?: AttachOptions): void {
-        const { model } = this.parts();
-
-        this.linked().attach(indexOf('slot', model.slots.names, slot), container, options);
+        this.#linked().attach(indexOf('slot', this.engine.state.model.slots.names, slot), container, options);
     }
 
     /** Lets an attached container go: it leaves this object and is visible again. Does nothing for another container. */
     detach(container: Container): void {
-        this.links?.release(container, true);
+        this[LINKS]?.release(container, true);
     }
 
     /**
-     * Says what the handles and the links work on. The constructor of a display object calls it
-     * once, and its `destroy` takes the parts away with undefined.
+     * Removes children as the `removeChildren` of Pixi does, except the children the object draws
+     * its skeleton with. Their labels start with `marrow-`. They stay, and the list that returns
+     * leaves them out. So `hero.removeChildren()` clears what the game added, and the skeleton
+     * still draws.
+     *
+     * @example
+     * hero.addChild(sparkle);
+     * hero.removeChildren(); // the sparkle is gone, and the hero still draws
      */
-    protected linkTo(parts: LinkParts | undefined): void {
-        this.linkParts = parts;
+    override removeChildren(beginIndex = 0, endIndex?: number): ContainerChild[] {
+        const removed = super.removeChildren(beginIndex, endIndex);
+
+        // the `destroy` of Pixi clears the object with this call: then every child goes. Else the
+        // children of the skeleton go back to where the range began. Pixi lists what it removed
+        // from the last child to the first, so they come back in their order
+        return this.destroyed
+            ? removed
+            : removed.filter((child) => !(child.label?.startsWith('marrow-') && this.addChildAt(child, beginIndex)));
     }
 
-    /** What the handles and the links work on. Throws the `MarrowError` of a destroyed display object. */
-    protected parts(): LinkParts {
-        if (this.linkParts === undefined) {
-            throw new MarrowError('destroyed', 'The display object was destroyed.', { fix: 'Make a new one.' });
-        }
+    /** The followed and the attached containers. Throws the `MarrowError` of a destroyed display object. */
+    #linked(): Links {
+        alive(this);
+        this[LINKS] ??= new Links(this.engine.state.model, this[VIEW]);
 
-        return this.linkParts;
-    }
-
-    private linked(): Links {
-        this.links ??= new Links(this.parts());
-
-        return this.links;
+        return this[LINKS];
     }
 }
 

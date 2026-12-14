@@ -36,7 +36,7 @@ export interface DevtoolsOptions {
      * every `every` ticks. Without it, a warning prints when the game calls `diagnose` or `report`.
      */
     ticker?: WarnTicker;
-    /** The ticks between two reports of the ticker. Default 120. */
+    /** The ticks between two reports of the ticker: a whole number from 1. Default 120. */
     every?: number;
 }
 
@@ -99,7 +99,10 @@ function warnNew(result: Diagnosis, printed: Set<string>): Diagnosis {
  * skeleton with `__PIXI_MARROW__.diagnose()`.
  *
  * The hook walks from `options.root`, else from `__PIXI_APP__.stage`. A call without a root
- * throws a `MarrowError` when neither exists.
+ * throws a `MarrowError` when neither exists. The ticker of the warnings throws nothing: without
+ * a root it says so once in the console and waits for one.
+ *
+ * `every` that is not a whole number from 1 throws a `MarrowError`, and no hook is installed.
  *
  * @example
  * if (import.meta.env.DEV) installDevtools({ root: app.stage, renderer: app.renderer });
@@ -108,16 +111,22 @@ function warnNew(result: Diagnosis, printed: Set<string>): Diagnosis {
  * @see https://pixi-marrow.schmooky.dev/performance/rules/
  */
 export function installDevtools(options: DevtoolsOptions = {}): MarrowDevtools {
+    const every = options.every ?? EVERY;
+
+    // a number below 1 would never report, and a fraction or NaN would report at no tick
+    if (!(Number.isInteger(every) && every >= 1)) {
+        throw new MarrowError('invalid-option', `every got ${every}.`, { fix: 'Pass a whole number from 1.' });
+    }
     const printed = new Set<string>();
+    const noRoot = (): MarrowError =>
+        new MarrowError('invalid-option', 'The devtools hook has no root to walk.', {
+            fix: 'Pass a container, or call installDevtools({ root: app.stage }).',
+            docs: DOCS,
+        });
     const rootOf = (root?: Container): Container => {
         const found = root ?? options.root ?? globalApp()?.stage;
 
-        if (found === undefined) {
-            throw new MarrowError('invalid-option', 'The devtools hook has no root to walk.', {
-                fix: 'Pass a container, or call installDevtools({ root: app.stage }).',
-                docs: DOCS,
-            });
-        }
+        if (found === undefined) throw noRoot();
 
         return found;
     };
@@ -128,10 +137,22 @@ export function installDevtools(options: DevtoolsOptions = {}): MarrowDevtools {
     const { ticker } = options;
     let watching: Watch | undefined;
     let ticks = 0;
+    let waits = false;
     const tick = (): void => {
-        watching ??= watch(rootOf(), tree());
+        const root = options.root ?? globalApp()?.stage;
+
+        // an error here would come in every tick: the ticker waits for a root, and says so once
+        if (root === undefined || root.destroyed) {
+            watching?.stop();
+            watching = undefined;
+            if (!waits) console.warn(noRoot().message);
+            waits = true;
+
+            return;
+        }
+        watching ??= watch(root, tree());
         watching.sample();
-        if (++ticks % (options.every ?? EVERY) === 0) told(watching.report());
+        if (++ticks % every === 0) told(watching.report());
     };
     const hook: MarrowDevtools = {
         version: 1,

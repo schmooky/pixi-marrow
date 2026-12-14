@@ -124,8 +124,10 @@ function applySlotTimeline(player: LegacyPlayer, timeline: LegacyTimeline, blend
             applyAttachment(rig, pose, timeline, blend, direction);
             break;
         case K_DEFORM:
-            if (player.deforms) applyDeform(rig, pose, pose.deformLengths, timeline, blend, values);
-            else if (player.mixingOut) applyHiddenDeform(rig, pose, timeline, blend, values);
+            // the deform of a path is never off: bones are on the path
+            if (player.deforms || timeline.attachment?.type === 'path') {
+                applyDeform(rig, pose, pose.deformLengths, timeline, blend, values);
+            } else if (player.mixingOut) applyHiddenDeform(rig, pose, timeline, blend, values);
             break;
         case K_SEQUENCE:
             applySequence(rig, pose, timeline, blend, direction);

@@ -16,15 +16,17 @@ export interface TimelineList {
 
 /**
  * Adds a timeline and extends the duration to the time of its last key, like the official
- * `Animation`. A timeline without keys has no last time, and the duration becomes NaN there too.
+ * `Animation`. A timeline without keys has no last time. The official reader stores a duration
+ * that is not a number for it, and the animation then never ends.
  *
  * @param entries floats per key in `frames`
  */
 export function addTimeline(list: TimelineList, timeline: TimelineData, entries: number): void {
     const lastTime = timeline.frames[timeline.frames.length - entries];
 
+    if (lastTime === undefined) throw invalid('The file holds a timeline without keys.');
     list.timelines.push(timeline);
-    list.duration = Math.max(list.duration, lastTime ?? Number.NaN);
+    list.duration = Math.max(list.duration, lastTime);
 }
 
 /**

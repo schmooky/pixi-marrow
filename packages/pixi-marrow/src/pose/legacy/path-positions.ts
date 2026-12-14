@@ -74,8 +74,8 @@ function worldVertices(
  * `num[PLACE]`, as a length along the path.
  */
 function startPositions(solver: Solver, constraint: LegacyConstraint, spacesCount: number): void {
-    const pathLength = Number(num[PATH_LENGTH]);
-    const position = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + PATH_POSITION]);
+    const pathLength = +(num[PATH_LENGTH] as number);
+    const position = +(solver.values[constraint.index * CONSTRAINT_STRIDE + PATH_POSITION] as number);
 
     num[PLACE] = constraint.positionMode === POSITION_PERCENT ? position * pathLength : position;
     if (constraint.spacingMode === SPACING_PERCENT) num[MULTIPLIER] = pathLength;
@@ -115,8 +115,8 @@ function addOffPathPosition(
     prevCurve: number,
     o: number,
 ): number {
-    const p = Number(num[PLACE]);
-    const pathLength = Number(num[PATH_LENGTH]);
+    const p = +(num[PLACE] as number);
+    const pathLength = +(num[PATH_LENGTH] as number);
 
     if (p < 0) {
         if (prevCurve !== BEFORE) worldVertices(solver, constraint, path, world, 2, 4, 0);
@@ -149,18 +149,18 @@ function positionsByStoredLengths(
     const { closed, lengths } = path;
     const verticesLength = path.worldVerticesLength;
     const curveCount = verticesLength / 6 - (closed ? 1 : 2);
-    const pathLength = Number(lengths[curveCount]);
+    const pathLength = +(lengths[curveCount] as number);
     const world = sizeWorld(8);
     const { spaces, positions: out } = pathScratch;
     let prevCurve = NONE;
 
     num[PATH_LENGTH] = pathLength;
     startPositions(solver, constraint, spacesCount);
-    const multiplier = Number(num[MULTIPLIER]);
-    let position = Number(num[PLACE]);
+    const multiplier = +(num[MULTIPLIER] as number);
+    let position = +(num[PLACE] as number);
 
     for (let i = 0, o = 0, curve = 0; i < spacesCount; i++, o += 3) {
-        const space = Number(spaces[i]) * multiplier;
+        const space = +(spaces[i] as number) * multiplier;
 
         position += space;
         let p = position;
@@ -201,8 +201,8 @@ function loadPath(solver: Solver, constraint: LegacyConstraint, path: PathAttach
 
         worldVertices(solver, constraint, path, world, 2, verticesLength - 4, 0);
         worldVertices(solver, constraint, path, world, 0, 2, verticesLength - 4);
-        world[verticesLength - 2] = Number(world[0]);
-        world[verticesLength - 1] = Number(world[1]);
+        world[verticesLength - 2] = +(world[0] as number);
+        world[verticesLength - 1] = +(world[1] as number);
     } else {
         verticesLength -= 4;
         worldVertices(solver, constraint, path, sizeWorld(verticesLength), 2, verticesLength, 0);
@@ -228,9 +228,9 @@ function positionsAtConstantSpeed(
     measureCurves(path.worldVerticesLength / 6 - (closed ? 0 : 1));
     startPositions(solver, constraint, spacesCount);
     const { spaces, positions: out, world, curves, segments } = pathScratch;
-    const pathLength = Number(num[PATH_LENGTH]);
-    const multiplier = Number(num[MULTIPLIER]);
-    let position = Number(num[PLACE]);
+    const pathLength = +(num[PATH_LENGTH] as number);
+    const multiplier = +(num[MULTIPLIER] as number);
+    let position = +(num[PLACE] as number);
     let prevCurve = NONE;
     let curveLength = 0;
     // the eight numbers of the curve whose segments are measured
@@ -245,7 +245,7 @@ function positionsAtConstantSpeed(
 
     // one loop holds the official steps, so that the place it works on stays in a register
     for (let i = 0, o = 0, curve = 0, segment = 0; i < spacesCount; i++, o += 3) {
-        const space = Number(spaces[i]) * multiplier;
+        const space = +(spaces[i] as number) * multiplier;
 
         position += space;
         let p = position;
@@ -264,37 +264,37 @@ function positionsAtConstantSpeed(
             continue;
         }
         // the curve that holds the place, and how far the place is along it
-        while (p > Number(curves[curve])) curve++;
-        if (curve === 0) p /= Number(curves[curve]);
+        while (p > +(curves[curve] as number)) curve++;
+        if (curve === 0) p /= +(curves[curve] as number);
         else {
-            const prev = Number(curves[curve - 1]);
+            const prev = +(curves[curve - 1] as number);
 
-            p = (p - prev) / (Number(curves[curve]) - prev);
+            p = (p - prev) / (+(curves[curve] as number) - prev);
         }
         if (curve !== prevCurve) {
             const w = curve * 6;
 
             prevCurve = curve;
             measureSegments(world, w);
-            curveLength = Number(num[CURVE_LENGTH]);
+            curveLength = +(num[CURVE_LENGTH] as number);
             segment = 0;
-            x1 = Number(world[w]);
-            y1 = Number(world[w + 1]);
-            cx1 = Number(world[w + 2]);
-            cy1 = Number(world[w + 3]);
-            cx2 = Number(world[w + 4]);
-            cy2 = Number(world[w + 5]);
-            x2 = Number(world[w + 6]);
-            y2 = Number(world[w + 7]);
+            x1 = +(world[w] as number);
+            y1 = +(world[w + 1] as number);
+            cx1 = +(world[w + 2] as number);
+            cy1 = +(world[w + 3] as number);
+            cx2 = +(world[w + 4] as number);
+            cy2 = +(world[w + 5] as number);
+            x2 = +(world[w + 6] as number);
+            y2 = +(world[w + 7] as number);
         }
         // the place as a length along the curve, then as the curve parameter by the lengths of the ten segments
         p *= curveLength;
-        while (p > Number(segments[segment])) segment++;
-        if (segment === 0) p /= Number(segments[segment]);
+        while (p > +(segments[segment] as number)) segment++;
+        if (segment === 0) p /= +(segments[segment] as number);
         else {
-            const prev = Number(segments[segment - 1]);
+            const prev = +(segments[segment - 1] as number);
 
-            p = segment + (p - prev) / (Number(segments[segment]) - prev);
+            p = segment + (p - prev) / (+(segments[segment] as number) - prev);
         }
         p *= 0.1;
         // the official addCurvePosition

@@ -6,15 +6,17 @@ import type { AtlasOutlines } from '../model/outlines';
 /** What `MarrowAsset.load` and `MarrowSpine.load` take. */
 export interface MarrowLoadOptions {
     /**
-     * The skeleton: a URL, the bytes of a `.skel` or a `.json` file, or parsed JSON. The content of
-     * the file says whether it is JSON or binary, not its name. So a URL with a hash, a query or
-     * no extension works, and a `blob:` URL too.
+     * The skeleton: a URL, the bytes of a `.skel` or a `.json` file, or parsed JSON. Parsed JSON
+     * is the object of a Spine export, which has the key `skeleton`. So a promise, a `Response`,
+     * a `File` or a list does not compile. The content of the file says whether it is JSON or
+     * binary, not its name. So a URL with a hash, a query or no extension works, and a `blob:`
+     * URL too.
      *
      * Every URL of a load goes through the resolver of Pixi `Assets`. The `basePath` and the
      * `defaultSearchParams` of `Assets.init` apply to the skeleton, the atlas, the outlines file
      * and the page images alike.
      */
-    skeleton: string | Uint8Array | ArrayBuffer | object;
+    skeleton: string | Uint8Array | ArrayBuffer | { readonly skeleton?: unknown };
     /** The URL of the `.atlas` file. The page images load from next to it, with its query. */
     atlas: string;
     /**

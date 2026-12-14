@@ -89,9 +89,9 @@ export interface PerfOwner {
  * console.log(`${shared + instance} bytes of arrays, ${gpu} bytes on the GPU`);
  */
 export class MarrowPerf {
-    private readonly owner: PerfOwner;
-    private readonly view: SkeletonView;
-    private readonly links: () => readonly Link[];
+    readonly #owner: PerfOwner;
+    readonly #view: SkeletonView;
+    readonly #links: () => readonly Link[];
 
     /**
      * @internal
@@ -99,9 +99,9 @@ export class MarrowPerf {
      * @param links Hands out the containers that follow a bone or are attached to a slot at the moment.
      */
     constructor(owner: PerfOwner, view: SkeletonView, links: () => readonly Link[] = () => []) {
-        this.owner = owner;
-        this.view = view;
-        this.links = links;
+        this.#owner = owner;
+        this.#view = view;
+        this.#links = links;
     }
 
     /**
@@ -111,7 +111,7 @@ export class MarrowPerf {
      * @internal
      */
     parts(): PerfParts {
-        return { owner: this.owner, view: this.view, links: this.links() };
+        return { owner: this.#owner, view: this.#view, links: this.#links() };
     }
 
     /**
@@ -132,7 +132,7 @@ export class MarrowPerf {
     async report(): Promise<PerfEntry[]> {
         const { readReport } = await import('./perf-read');
 
-        return readReport(this.owner, this.view, this.links());
+        return readReport(this.#owner, this.#view, this.#links());
     }
 
     /**
@@ -148,6 +148,6 @@ export class MarrowPerf {
     async memory(): Promise<PerfMemory> {
         const { readMemory } = await import('./perf-read');
 
-        return readMemory(this.owner, this.view);
+        return readMemory(this.#owner, this.#view);
     }
 }

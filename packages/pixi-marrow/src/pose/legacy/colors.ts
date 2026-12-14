@@ -24,16 +24,16 @@ function mixChannels(
     fromSetup: boolean,
     clamped: boolean,
 ): boolean {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
     let changed = false;
 
     for (let c = 0; c < count; c++) {
-        const value = Number(values[from + c]);
-        const current = Number(color[at + c]);
+        const value = +(values[from + c] as number);
+        const current = +(color[at + c] as number);
         let mixed = value;
 
         if (alpha !== 1) {
-            const start = fromSetup ? Number(setup[at + c]) : current;
+            const start = fromSetup ? +(setup[at + c] as number) : current;
 
             mixed = start + (value - start) * alpha;
         }
@@ -59,13 +59,13 @@ function channelsBeforeFirstKey(
     blend: number,
     clamped: boolean,
 ): boolean {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
     let changed = false;
 
     if (blend !== SETUP && blend !== FIRST) return false;
     for (let c = 0; c < count; c++) {
-        const target = Number(setup[at + c]);
-        const current = Number(color[at + c]);
+        const target = +(setup[at + c] as number);
+        const current = +(color[at + c] as number);
         let next = target;
 
         if (blend !== SETUP) {
@@ -89,10 +89,10 @@ export function applyRgba(
     blend: number,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const at = timeline.target * 4;
 
-    if (time < Number(timeline.frames[0])) {
+    if (time < +(timeline.frames[0] as number)) {
         if (channelsBeforeFirstKey(pose.colors, slots.colors, at, 4, blend, true)) stampSlot(pose, timeline.target);
 
         return;
@@ -110,10 +110,10 @@ export function applyRgb(
     blend: number,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const at = timeline.target * 4;
 
-    if (time < Number(timeline.frames[0])) {
+    if (time < +(timeline.frames[0] as number)) {
         if (channelsBeforeFirstKey(pose.colors, slots.colors, at, 3, blend, false)) stampSlot(pose, timeline.target);
 
         return;
@@ -131,10 +131,10 @@ export function applyAlpha(
     blend: number,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const at = timeline.target * 4 + 3;
 
-    if (time < Number(timeline.frames[0])) {
+    if (time < +(timeline.frames[0] as number)) {
         if (channelsBeforeFirstKey(pose.colors, slots.colors, at, 1, blend, false)) stampSlot(pose, timeline.target);
 
         return;
@@ -152,11 +152,11 @@ export function applyRgba2(
     blend: number,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const light = timeline.target * 4;
     const dark = timeline.target * 3;
 
-    if (time < Number(timeline.frames[0])) {
+    if (time < +(timeline.frames[0] as number)) {
         const lit = channelsBeforeFirstKey(pose.colors, slots.colors, light, 4, blend, true);
         const darkened = channelsBeforeFirstKey(pose.darkColors, slots.darkColors, dark, 3, blend, false);
 
@@ -179,11 +179,11 @@ export function applyRgb2(
     blend: number,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const light = timeline.target * 4;
     const dark = timeline.target * 3;
 
-    if (time < Number(timeline.frames[0])) {
+    if (time < +(timeline.frames[0] as number)) {
         const lit = channelsBeforeFirstKey(pose.colors, slots.colors, light, 3, blend, false);
         const darkened = channelsBeforeFirstKey(pose.darkColors, slots.darkColors, dark, 3, blend, false);
 

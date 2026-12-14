@@ -1,8 +1,8 @@
 import type { AttachmentData, AttachmentRef, VertexData } from '../../model/attachments';
-import { TimelineWriter } from '../shared/timeline-writer';
-import { type ImportContext, invalid } from './context';
+import type { TimelineWriter } from '../shared/timeline-writer';
+import { type ImportContext, invalid, requireList } from './context';
 import type { JsonAnimation, JsonAttachmentKey, JsonCurve } from './schema';
-import { addTimeline, type TimelineSink, unknownTimeline } from './timelines-curve';
+import { addTimeline, keyWriter, type TimelineSink, unknownTimeline } from './timelines-curve';
 
 /** The official `SequenceMode` names. A sequence key stores the position of its mode in this list. */
 const SEQUENCE_MODES: readonly string[] = [
@@ -59,7 +59,7 @@ function deformVertices(
     if (!values) return weighted ? new Float32Array(deformLength) : setup;
     const start = key.offset ?? 0;
 
-    if (!(start >= 0 && start + values.length <= deformLength)) {
+    if (!(start >= 0 && start + requireList(values, user).length <= deformLength)) {
         throw invalid(`${user} has a deform key with more vertices than its attachment.`);
     }
     if (weighted) {
@@ -83,7 +83,7 @@ function readDeform(
 ): void {
     const setup = geometry.vertices;
     const deformLength = geometry.bones === null ? setup.length : (setup.length / 3) * 2;
-    const writer = new TimelineWriter(keys.length, 1, keys.length);
+    const writer = keyWriter(sink, keys, 1, keys.length);
     const vertices: Float32Array[] = [];
     let key = first;
     let time = key.time ?? 0;
@@ -109,7 +109,7 @@ function readDeform(
 }
 
 function readSequence(sink: TimelineSink, keys: readonly JsonAttachmentKey[], attachment: AttachmentRef): void {
-    const writer = new TimelineWriter(keys.length, 3, null);
+    const writer = keyWriter(sink, keys, 3);
     let lastDelay = 0;
 
     keys.forEach((key, frame) => {

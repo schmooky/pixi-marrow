@@ -14,9 +14,9 @@ const BEZIER = CURVE_BEZIER;
 const BEZIER_SIZE = CURVE_BEZIER_SIZE;
 
 /*
- * Reading numbers in this engine: `Number(array[index])`.
+ * Reading numbers in this engine: `+(array[index] as number)`.
  *
- * `Number` turns the `undefined` of a read outside the array into NaN. The official runtime
+ * The unary plus turns the `undefined` of a read outside the array into NaN. The official runtime
  * computes with `undefined` there, and arithmetic and comparisons treat it as NaN, so both give
  * the same results. The read is written out instead of put into a helper function: a call that
  * returns a number with a fraction allocates unless V8 inlines it.
@@ -57,12 +57,12 @@ export const STAMPED = 9;
  * finds it. `step` is the number of floats per key.
  */
 export function search(frames: Float32Array, step: number): number {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
 
     if (n > LONG_KEYS * step) return searchLong(frames, step, SHARED, TIME);
     for (let i = step; i < n; i += step) {
-        if (Number(frames[i]) > time) return i - step;
+        if (+(frames[i] as number) > time) return i - step;
     }
 
     return n - step;
@@ -83,26 +83,26 @@ function bezierValue(
     entries: number,
     out: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
-    const i = Number(curves[frameIndex / entries]) + BEZIER_SIZE * (valueOffset - 1) - BEZIER;
+    const time = +(SHARED[TIME] as number);
+    const i = +(curves[frameIndex / entries] as number) + BEZIER_SIZE * (valueOffset - 1) - BEZIER;
     // the straight piece of the curve that holds `time` runs from x, y to endX, endY
-    let x = Number(frames[frameIndex]);
-    let y = Number(frames[frameIndex + valueOffset]);
-    let endX = Number(curves[i]);
-    let endY = Number(curves[i + 1]);
+    let x = +(frames[frameIndex] as number);
+    let y = +(frames[frameIndex + valueOffset] as number);
+    let endX = +(curves[i] as number);
+    let endY = +(curves[i + 1] as number);
 
     if (!(endX > time)) {
         const n = i + BEZIER_SIZE;
         let ii = i + 2;
 
-        while (ii < n && !(Number(curves[ii]) >= time)) ii += 2;
+        while (ii < n && !(+(curves[ii] as number) >= time)) ii += 2;
         const last = ii < n ? ii : n;
 
-        x = Number(curves[last - 2]);
-        y = Number(curves[last - 1]);
+        x = +(curves[last - 2] as number);
+        y = +(curves[last - 1] as number);
         // after the last sample the piece ends at the next key
-        endX = ii < n ? Number(curves[ii]) : Number(frames[frameIndex + entries]);
-        endY = ii < n ? Number(curves[ii + 1]) : Number(frames[frameIndex + entries + valueOffset]);
+        endX = ii < n ? +(curves[ii] as number) : +(frames[frameIndex + entries] as number);
+        endY = ii < n ? +(curves[ii + 1] as number) : +(frames[frameIndex + entries + valueOffset] as number);
     }
     out[valueOffset - 1] = y + ((time - x) / (endX - x)) * (endY - y);
 }
@@ -115,7 +115,7 @@ function bezierValue(
  * go to an array because a number returned from a call can cost an allocation.
  */
 export function curveValues(frames: Float32Array, curves: Float32Array, entries: number, out: Float64Array): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
     // the official search, written out: this is the busiest loop of the timelines
     let i = n - entries;
@@ -123,25 +123,25 @@ export function curveValues(frames: Float32Array, curves: Float32Array, entries:
     if (n > LONG_KEYS * entries) i = searchLong(frames, entries, SHARED, TIME);
     else {
         for (let ii = entries; ii < n; ii += entries) {
-            if (Number(frames[ii]) > time) {
+            if (+(frames[ii] as number) > time) {
                 i = ii - entries;
                 break;
             }
         }
     }
-    const curveType = Number(curves[i / entries]);
+    const curveType = +(curves[i / entries] as number);
 
     if (curveType === LINEAR) {
-        const before = Number(frames[i]);
-        const t = (time - before) / (Number(frames[i + entries]) - before);
+        const before = +(frames[i] as number);
+        const t = (time - before) / (+(frames[i + entries] as number) - before);
 
         for (let v = 1; v < entries; v++) {
-            const value = Number(frames[i + v]);
+            const value = +(frames[i + v] as number);
 
-            out[v - 1] = value + (Number(frames[i + entries + v]) - value) * t;
+            out[v - 1] = value + (+(frames[i + entries + v] as number) - value) * t;
         }
     } else if (curveType === STEPPED) {
-        for (let v = 1; v < entries; v++) out[v - 1] = Number(frames[i + v]);
+        for (let v = 1; v < entries; v++) out[v - 1] = +(frames[i + v] as number);
     } else {
         for (let v = 1; v < entries; v++) bezierValue(frames, curves, i, v, entries, out);
     }
@@ -154,43 +154,43 @@ export function curveValues(frames: Float32Array, curves: Float32Array, entries:
  * depend on that: the number of values is written into it, and so is the Bezier case.
  */
 export function curveValue(frames: Float32Array, curves: Float32Array, out: Float64Array): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
     let i = n - 2;
 
     if (n > LONG_KEYS * 2) i = searchLong(frames, 2, SHARED, TIME);
     else {
         for (let ii = 2; ii < n; ii += 2) {
-            if (Number(frames[ii]) > time) {
+            if (+(frames[ii] as number) > time) {
                 i = ii - 2;
                 break;
             }
         }
     }
-    const curveType = Number(curves[i >> 1]);
-    let value = Number(frames[i + 1]);
+    const curveType = +(curves[i >> 1] as number);
+    let value = +(frames[i + 1] as number);
 
     if (curveType === LINEAR) {
-        const before = Number(frames[i]);
+        const before = +(frames[i] as number);
 
-        value += (Number(frames[i + 3]) - value) * ((time - before) / (Number(frames[i + 2]) - before));
+        value += (+(frames[i + 3] as number) - value) * ((time - before) / (+(frames[i + 2] as number) - before));
     } else if (curveType !== STEPPED) {
         // the straight piece of the curve that holds `time` runs from x, y to endX, endY
         const c = curveType - BEZIER;
         const end = c + BEZIER_SIZE;
-        let x = Number(frames[i]);
-        let endX = Number(curves[c]);
-        let endY = Number(curves[c + 1]);
+        let x = +(frames[i] as number);
+        let endX = +(curves[c] as number);
+        let endY = +(curves[c + 1] as number);
 
         if (!(endX > time)) {
             let at = c + 2;
 
-            while (at < end && !(Number(curves[at]) >= time)) at += 2;
-            x = Number(curves[(at < end ? at : end) - 2]);
-            value = Number(curves[(at < end ? at : end) - 1]);
+            while (at < end && !(+(curves[at] as number) >= time)) at += 2;
+            x = +(curves[(at < end ? at : end) - 2] as number);
+            value = +(curves[(at < end ? at : end) - 1] as number);
             // after the last sample the piece ends at the next key
-            endX = at < end ? Number(curves[at]) : Number(frames[i + 2]);
-            endY = at < end ? Number(curves[at + 1]) : Number(frames[i + 3]);
+            endX = at < end ? +(curves[at] as number) : +(frames[i + 2] as number);
+            endY = at < end ? +(curves[at + 1] as number) : +(frames[i + 3] as number);
         }
         value += ((time - x) / (endX - x)) * (endY - value);
     }
@@ -202,27 +202,27 @@ export function curveValue(frames: Float32Array, curves: Float32Array, out: Floa
  * in one call. `i` is the index of the key in `frames`.
  */
 export function bezierPair(frames: Float32Array, curves: Float32Array, i: number, out: Float64Array): void {
-    const time = Number(SHARED[TIME]);
-    const curveType = Number(curves[i / 3]);
+    const time = +(SHARED[TIME] as number);
+    const curveType = +(curves[i / 3] as number);
 
     for (let v = 1; v < 3; v++) {
         // the straight piece of the curve that holds `time` runs from x, y to endX, endY
         const c = curveType + BEZIER_SIZE * (v - 1) - BEZIER;
         const end = c + BEZIER_SIZE;
-        let x = Number(frames[i]);
-        let y = Number(frames[i + v]);
-        let endX = Number(curves[c]);
-        let endY = Number(curves[c + 1]);
+        let x = +(frames[i] as number);
+        let y = +(frames[i + v] as number);
+        let endX = +(curves[c] as number);
+        let endY = +(curves[c + 1] as number);
 
         if (!(endX > time)) {
             let at = c + 2;
 
-            while (at < end && !(Number(curves[at]) >= time)) at += 2;
-            x = Number(curves[(at < end ? at : end) - 2]);
-            y = Number(curves[(at < end ? at : end) - 1]);
+            while (at < end && !(+(curves[at] as number) >= time)) at += 2;
+            x = +(curves[(at < end ? at : end) - 2] as number);
+            y = +(curves[(at < end ? at : end) - 1] as number);
             // after the last sample the piece ends at the next key
-            endX = at < end ? Number(curves[at]) : Number(frames[i + 3]);
-            endY = at < end ? Number(curves[at + 1]) : Number(frames[i + 3 + v]);
+            endX = at < end ? +(curves[at] as number) : +(frames[i + 3] as number);
+            endY = at < end ? +(curves[at + 1] as number) : +(frames[i + 3 + v] as number);
         }
         out[v - 1] = y + ((time - x) / (endX - x)) * (endY - y);
     }
@@ -239,21 +239,21 @@ export function leadingCurveValues(
     count: number,
     out: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const i = search(frames, entries);
-    const curveType = Number(curves[i / entries]);
+    const curveType = +(curves[i / entries] as number);
 
     if (curveType === LINEAR) {
-        const before = Number(frames[i]);
-        const t = (time - before) / (Number(frames[i + entries]) - before);
+        const before = +(frames[i] as number);
+        const t = (time - before) / (+(frames[i + entries] as number) - before);
 
         for (let v = 1; v <= count; v++) {
-            const value = Number(frames[i + v]);
+            const value = +(frames[i + v] as number);
 
-            out[v - 1] = value + (Number(frames[i + entries + v]) - value) * t;
+            out[v - 1] = value + (+(frames[i + entries + v] as number) - value) * t;
         }
     } else if (curveType === STEPPED) {
-        for (let v = 1; v <= count; v++) out[v - 1] = Number(frames[i + v]);
+        for (let v = 1; v <= count; v++) out[v - 1] = +(frames[i + v] as number);
     } else {
         for (let v = 1; v <= count; v++) bezierValue(frames, curves, i, v, entries, out);
     }
@@ -264,27 +264,27 @@ export function leadingCurveValues(
  * the key at `frame` and the next key, from 0 to 1.
  */
 export function curvePercent(frames: Float32Array, curves: Float32Array, frame: number, out: Float64Array): void {
-    const time = Number(SHARED[TIME]);
-    const curveType = Number(curves[frame]);
+    const time = +(SHARED[TIME] as number);
+    const curveType = +(curves[frame] as number);
     const i = curveType - BEZIER;
-    const start = Number(frames[frame]);
+    const start = +(frames[frame] as number);
 
     if (curveType === LINEAR) {
-        out[0] = (time - start) / (Number(frames[frame + 1]) - start);
+        out[0] = (time - start) / (+(frames[frame + 1] as number) - start);
     } else if (curveType === STEPPED) {
         out[0] = 0;
-    } else if (Number(curves[i]) > time) {
-        out[0] = (Number(curves[i + 1]) * (time - start)) / (Number(curves[i]) - start);
+    } else if (+(curves[i] as number) > time) {
+        out[0] = (+(curves[i + 1] as number) * (time - start)) / (+(curves[i] as number) - start);
     } else {
         const n = i + BEZIER_SIZE;
         let ii = i + 2;
 
-        while (ii < n && !(Number(curves[ii]) >= time)) ii += 2;
+        while (ii < n && !(+(curves[ii] as number) >= time)) ii += 2;
         const last = ii < n ? ii : n;
-        const x = Number(curves[last - 2]);
-        const y = Number(curves[last - 1]);
+        const x = +(curves[last - 2] as number);
+        const y = +(curves[last - 1] as number);
 
-        if (ii < n) out[0] = y + ((time - x) / (Number(curves[ii]) - x)) * (Number(curves[ii + 1]) - y);
-        else out[0] = y + ((1 - y) * (time - x)) / (Number(frames[frame + 1]) - x);
+        if (ii < n) out[0] = y + ((time - x) / (+(curves[ii] as number) - x)) * (+(curves[ii + 1] as number) - y);
+        else out[0] = y + ((1 - y) * (time - x)) / (+(frames[frame + 1] as number) - x);
     }
 }

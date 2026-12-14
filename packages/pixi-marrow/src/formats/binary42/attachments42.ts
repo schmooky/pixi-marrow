@@ -57,10 +57,15 @@ function readMesh(state: ImportState, flags: number, name: string): MeshAttachme
     const regionUVs = readFloats(input, geometry.worldVerticesLength);
     const triangleCount = (geometry.worldVerticesLength - hullCount - 2) * 3;
 
-    if (triangleCount < 0) throw invalid(`The mesh ${name} has a hull that is larger than the mesh.`);
+    // a triangle index takes a byte or more, so a hull below 0 would make room that the file does not fill
+    if (triangleCount < 0 || triangleCount > input.remaining) {
+        throw invalid(`The mesh ${name} has a hull that does not fit the mesh.`);
+    }
     const triangles = new Uint16Array(triangleCount);
 
-    for (let i = 0; i < triangleCount; i++) triangles[i] = input.readInt(true);
+    for (let i = 0; i < triangleCount; i++) {
+        triangles[i] = readIndex(state, geometry.worldVerticesLength >> 1, 'mesh vertex');
+    }
     if (state.nonessential) {
         // the edges, which only the editor draws
         for (let i = 0, n = readCount(state, 'mesh edges'); i < n; i++) input.readInt(true);

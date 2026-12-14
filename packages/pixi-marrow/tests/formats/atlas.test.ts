@@ -107,6 +107,32 @@ describe('importAtlas', () => {
         expect(() => importAtlas('\n\n')).toThrow('holds no page');
     });
 
+    it.each([
+        'bounds: 1, 2',
+        'xy: 1',
+        'size: wide, 4',
+        'bounds: 1, 2, 4294967297, 4',
+        'offsets: 0, 0, 99999999999, 4',
+        'index: last',
+        'rotate: left',
+    ])('refuses the region field "%s": a number is missing, is no number or does not fit 32 bits', (field) => {
+        const read = (): unknown => importAtlas(`page.png\nsize: 64, 64\nhead\n${field}\n`);
+
+        expect(read).toThrow(MarrowError);
+        expect(read).toThrow('The atlas region "head" has a number');
+    });
+
+    it.each(['', 'size: 64', 'size: 0, 64', 'size: 64, tall', 'size: -64, 64'])(
+        'refuses a page with the size "%s", from which no region gets a place in the texture',
+        (size) => {
+            const read = (): unknown =>
+                importAtlas(`page.png\n${size}\nfilter: Linear, Linear\nhead\nbounds: 1, 2, 3, 4\n`);
+
+            expect(read).toThrow(MarrowError);
+            expect(read).toThrow('The atlas page "page.png" has no size above 0');
+        },
+    );
+
     it('rejects an unknown texture filter and lists the known ones', () => {
         try {
             importAtlas('page.png\nfilter: Cubic, Linear\n');

@@ -99,6 +99,23 @@ export interface OfficialDriver extends PoseDriver {
     forces(windX: number, windY: number, gravityX: number, gravityY: number): void;
     /** Copies the pose out. The next call reuses the arrays. */
     read(): OfficialPose;
+    /**
+     * An update that leaves the pose behind, as `PoseEngine.advance` does: the official
+     * `state.update(dt)` and `skeleton.update(dt)`, then `state.apply` on a second skeleton. So the
+     * events fire and every time moves on, and the skeleton that `read` copies stays as it is.
+     * Only for one entry that plays alone on track 0.
+     */
+    advance(dt: number): void;
+    /** The animation that the last `advance` left the pose behind, or -1 when the pose is not behind. */
+    behind(): number;
+    /**
+     * Poses the skeleton at the time the last `advance` left the pose behind. That is the
+     * official `Animation.apply` of that animation at the times the entry had, at alpha 1 as the
+     * entry applies it alone, without events. Then it is the official `updateWorldTransform`,
+     * with `Physics.pose` so that no physics constraint takes a step, or with `Physics.none` in
+     * that mode. Does nothing when the pose is not behind.
+     */
+    catchUp(): void;
 }
 
 /** A skeleton file loaded by the official core of its version, ready to make drivers. */

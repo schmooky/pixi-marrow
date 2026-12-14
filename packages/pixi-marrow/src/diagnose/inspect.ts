@@ -115,7 +115,8 @@ export function inspect(hero: Inspected): SkeletonInspection {
             drawCalls: stats.drawCalls,
             sharedBy: report.mode.sharedBy,
             runs: batched ? report.mode.batches : stats.drawCalls - stats.maskDraws,
-            blendSlots: report.visible.filter(({ slot }) => Number(model.slots.blendModes[slot]) >= MULTIPLY).length,
+            blendSlots: report.visible.filter(({ slot }) => +(model.slots.blendModes[slot] as number) >= MULTIPLY)
+                .length,
             skinning: report.mode.gpu ? 'gpu' : 'cpu',
             instancing: {
                 active: report.instancing.why === null,

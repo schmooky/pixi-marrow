@@ -12,7 +12,7 @@ import { ROLE_EVENT, type Timeline43 } from './types';
 /** True when the entry completed its animation, or a loop of it, since it was last applied. */
 function completed(entry: Entry): boolean {
     if (!entry.loop) {
-        return Number(SHARED[ANIMATION_TIME]) >= entry.animationEnd && entry.animationLast < entry.animationEnd;
+        return +(SHARED[ANIMATION_TIME] as number) >= entry.animationEnd && entry.animationLast < entry.animationEnd;
     }
     const duration = entry.animationEnd - entry.animationStart;
 
@@ -69,13 +69,13 @@ function pushEvent(events: Fired, timeline: Timeline43, index: number): void {
 function reversedEvents(events: Fired, timeline: Timeline43): void {
     const frames = timeline.frames;
     const frameCount = frames.length;
-    const from = Number(SHARED[VALUES]);
-    const to = Number(SHARED[VALUES + 1]);
+    const from = +(SHARED[VALUES] as number);
+    const to = +(SHARED[VALUES + 1] as number);
     let i = 0;
 
     if (from >= to) {
         for (; i < frameCount; i++) {
-            const time = Number(frames[i]);
+            const time = +(frames[i] as number);
 
             if (time < to) continue;
             if (time >= from) break;
@@ -85,9 +85,9 @@ function reversedEvents(events: Fired, timeline: Timeline43): void {
         return;
     }
     // the animation looped: from the last apply down to 0, then from the end down to this apply
-    for (; i < frameCount && !(Number(frames[i]) >= from); i++) pushEvent(events, timeline, i);
+    for (; i < frameCount && !(+(frames[i] as number) >= from); i++) pushEvent(events, timeline, i);
     i = 0;
-    while (i < frameCount && !(Number(frames[i]) >= to)) i++;
+    while (i < frameCount && !(+(frames[i] as number) >= to)) i++;
     for (; i < frameCount; i++) pushEvent(events, timeline, i);
 }
 
@@ -100,7 +100,7 @@ export function eventsReverse(player: Player43, entry: Entry): void {
 
         if (timeline?.role !== ROLE_EVENT) continue;
         SHARED[VALUES] = duration - entry.animationLast;
-        SHARED[VALUES + 1] = duration - Number(SHARED[ANIMATION_TIME]);
+        SHARED[VALUES + 1] = duration - +(SHARED[ANIMATION_TIME] as number);
         reversedEvents(player.fired, timeline);
     }
 }

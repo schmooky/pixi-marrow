@@ -255,7 +255,9 @@ describe('the physics constraints of the 4.3 pose engine', () => {
         const damaged = await importSkeleton(TEXT);
 
         expect(() => Object.assign(engine, { physics: 'later' })).toThrow(MarrowError);
-        expect(() => Object.assign(engine, { physics: 'later' })).toThrow('"later" is no physics mode.');
+        expect(() => Object.assign(engine, { physics: 'later' })).toThrow(
+            'later is not one of none,reset,update,pose.',
+        );
         expect(engine.physics).toBe('update');
         // the keys of the first physics constraint now point at an IK constraint
         damaged.constraints.unshift({ type: 'ik', name: 'aim', skinRequired: false, ...IK });

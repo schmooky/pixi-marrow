@@ -18,15 +18,15 @@ export function applyRelative(pose: Pose43, timeline: Timeline43, from: number, 
 
     if (active[bone] !== 1) return;
     const i = bone * LOCAL_STRIDE + timeline.offset;
-    const setup = Number(pose.rig.model.bones.setup[i]);
+    const setup = +(pose.rig.model.bones.setup[i] as number);
     const frames = timeline.frames;
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         // the official beforeFirstKey
         if (from === SETUP) local[i] = setup;
         else if (from === FIRST) {
-            const current = Number(local[i]);
+            const current = +(local[i] as number);
 
             local[i] = current + (setup - current) * alpha;
         }
@@ -34,11 +34,11 @@ export function applyRelative(pose: Pose43, timeline: Timeline43, from: number, 
         return;
     }
     curveValue(frames, timeline.curves);
-    const value = Number(SHARED[VALUES]);
+    const value = +(SHARED[VALUES] as number);
 
     if (from === SETUP) local[i] = setup + value * alpha;
     else {
-        const current = Number(local[i]);
+        const current = +(local[i] as number);
 
         local[i] = current + (add ? value : value + setup - current) * alpha;
     }
@@ -57,16 +57,16 @@ function mixScale(
     add: boolean,
     out: boolean,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const setup = Number(setups[i]);
-    const value = Number(SHARED[k]) * setup;
+    const alpha = +(SHARED[ALPHA] as number);
+    const setup = +(setups[i] as number);
+    const value = +(SHARED[k] as number) * setup;
 
     if (alpha === 1 && !add) {
         local[i] = value;
 
         return;
     }
-    let base = from === SETUP ? setup : Number(local[i]);
+    let base = from === SETUP ? setup : +(local[i] as number);
 
     if (add) local[i] = base + (value - setup) * alpha;
     else if (out) local[i] = base + (Math.abs(value) * Math.sign(base) - base) * alpha;
@@ -86,7 +86,7 @@ export function applyScale(pose: Pose43, timeline: Timeline43, from: number, add
     const setups = pose.rig.model.bones.setup;
     const frames = timeline.frames;
 
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         towardSetup(local, setups, i, 1, from);
 
         return;
@@ -104,28 +104,28 @@ export function applyPair(pose: Pose43, timeline: Timeline43, from: number, add:
     const setup = pose.rig.model.bones.setup;
     const i = timeline.target * LOCAL_STRIDE + timeline.offset;
 
-    if (Number(SHARED[TIME]) < Number(timeline.frames[0])) {
+    if (+(SHARED[TIME] as number) < +(timeline.frames[0] as number)) {
         towardSetup(local, setup, i, 2, from);
 
         return;
     }
     sampleValues(timeline, 2);
-    const x = Number(SHARED[VALUES]);
-    const y = Number(SHARED[VALUES + 1]);
-    const alpha = Number(SHARED[ALPHA]);
+    const x = +(SHARED[VALUES] as number);
+    const y = +(SHARED[VALUES + 1] as number);
+    const alpha = +(SHARED[ALPHA] as number);
 
     if (from === SETUP) {
-        local[i] = Number(setup[i]) + x * alpha;
-        local[i + 1] = Number(setup[i + 1]) + y * alpha;
+        local[i] = +(setup[i] as number) + x * alpha;
+        local[i + 1] = +(setup[i + 1] as number) + y * alpha;
     } else if (add) {
-        local[i] = Number(local[i]) + x * alpha;
-        local[i + 1] = Number(local[i + 1]) + y * alpha;
+        local[i] = +(local[i] as number) + x * alpha;
+        local[i + 1] = +(local[i + 1] as number) + y * alpha;
     } else {
-        const currentX = Number(local[i]);
-        const currentY = Number(local[i + 1]);
+        const currentX = +(local[i] as number);
+        const currentY = +(local[i + 1] as number);
 
-        local[i] = currentX + (Number(setup[i]) + x - currentX) * alpha;
-        local[i + 1] = currentY + (Number(setup[i + 1]) + y - currentY) * alpha;
+        local[i] = currentX + (+(setup[i] as number) + x - currentX) * alpha;
+        local[i + 1] = currentY + (+(setup[i + 1] as number) + y - currentY) * alpha;
     }
 }
 
@@ -138,7 +138,7 @@ export function applyScalePair(pose: Pose43, timeline: Timeline43, from: number,
     const setups = pose.rig.model.bones.setup;
     const i = timeline.target * LOCAL_STRIDE + timeline.offset;
 
-    if (Number(SHARED[TIME]) < Number(timeline.frames[0])) {
+    if (+(SHARED[TIME] as number) < +(timeline.frames[0] as number)) {
         towardSetup(local, setups, i, 2, from);
 
         return;
@@ -156,10 +156,10 @@ export function applyInherit(pose: Pose43, timeline: Timeline43, from: number, o
     const frames = timeline.frames;
 
     if (active[bone] !== 1) return;
-    if (out || Number(SHARED[TIME]) < Number(frames[0])) {
+    if (out || +(SHARED[TIME] as number) < +(frames[0] as number)) {
         if (from !== CURRENT) inherit[bone] = pose.rig.model.bones.inherit[bone] ?? 0;
 
         return;
     }
-    inherit[bone] = Number(frames[search(frames, 2) + 1]);
+    inherit[bone] = +(frames[search(frames, 2) + 1] as number);
 }

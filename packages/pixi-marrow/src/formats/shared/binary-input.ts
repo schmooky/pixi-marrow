@@ -10,13 +10,18 @@ export class BinaryInput {
     /** The string table of the file. `readStringRef` reads from it. */
     readonly strings: string[] = [];
     private readonly view: DataView;
-    /** The size of the file in bytes. No list in the file has more entries than this. */
-    readonly byteLength: number;
+    /** The size of the file in bytes. */
+    private readonly byteLength: number;
     private index = 0;
 
     constructor(bytes: Uint8Array) {
         this.byteLength = bytes.byteLength;
         this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    }
+
+    /** The bytes that are not read yet. No list that follows has more entries: each takes a byte or more. */
+    get remaining(): number {
+        return this.byteLength - this.index;
     }
 
     readByte(): number {

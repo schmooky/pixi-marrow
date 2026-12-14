@@ -111,7 +111,7 @@ describe.each(VERSIONS)('the point conversion of a bone of Spine %s', (version) 
         const points = [new Point(31.7, -12.3), new Point(-0.001, 250.5), new Point(1e4, 3)];
 
         names.forEach((name, index) => {
-            const bone = new Bone(state, index, name);
+            const bone = new Bone(spine.engine, index, name);
             const w = state.world.subarray(index * WORLD_STRIDE, index * WORLD_STRIDE + 6);
             const [a = 0, b = 0, c = 0, d = 0, wx = 0, wy = 0] = w;
 

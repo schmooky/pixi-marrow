@@ -14,19 +14,14 @@ export type SlotStore = Pick<
  */
 export interface SliderRig43 {
     /**
-     * The slots a slider can give a pose of its own: the slot of every slot timeline of the
-     * animation of a slider, each once. With one or more, an engine keeps the animated pose of
-     * the slots apart from `PoseState`.
+     * The slots a slider can give a pose of its own, each once. They are the slot of every slot
+     * timeline of the animation of a slider, and the official `timelineSlots` of its deform and
+     * sequence timelines. With one or more, an engine keeps the animated pose of the slots
+     * apart from `PoseState`.
      */
     readonly slots: Int16Array;
     /** Per slot: its position in `slots`, or -1. Empty when `slots` is. */
     readonly ordinals: Int16Array;
-    /**
-     * The other slots that a deform or sequence timeline of a slider writes: the official
-     * `timelineSlots`. `Slider.sort` gives them no pose of their own, so a slider can write their
-     * animated pose.
-     */
-    readonly leaks: Int16Array;
     /** True when the animation of a slider has a draw order timeline or a draw order folder timeline. */
     readonly drawOrder: boolean;
     /** True when the animation of a slider has an inherit timeline. */

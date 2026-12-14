@@ -3,6 +3,7 @@ import type { AttachmentData, AttachmentRef, VertexData } from '../../model/atta
 import type { AnimationData, SkeletonModel } from '../../model/model';
 import type { TimelineData, TimelineKind } from '../../model/timelines';
 import { onSkinFreed } from '../shared/combine-skins';
+import { refuse } from '../shared/limits';
 import { type AttachmentLookup, createAttachmentLookup, meshSource } from '../shared/lookup';
 import type { UpdateCache } from './cache';
 import { type ConstraintPlan, createConstraintPlan } from './constraints';
@@ -329,7 +330,7 @@ function compileClip(rig: Rig, index: number, animation: AnimationData): Clip {
         ids,
         still: timelines.every(timelineIsStill),
         stillFrom: timelines.reduce(
-            (from, timeline) => Math.max(from, Number(timeline.frames[0])),
+            (from, timeline) => Math.max(from, +(timeline.frames[0] as number)),
             Number.NEGATIVE_INFINITY,
         ),
     };
@@ -343,11 +344,7 @@ export function clipOf(rig: Rig, index: number): Clip {
     const animation = rig.model.animations[index];
 
     if (animation === undefined || !Number.isInteger(index)) {
-        const count = rig.model.animations.length;
-
-        throw new MarrowError('invalid-option', `The skeleton has no animation ${index}. It has ${count} animations.`, {
-            fix: 'Pass an index into the animation list of the model.',
-        });
+        throw refuse(index, `an animation index below ${rig.model.animations.length}`);
     }
     let clip = rig.clips[index];
 

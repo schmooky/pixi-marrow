@@ -28,10 +28,10 @@ function mixValue(
 ): void {
     const state = solver.physics;
     const at = p * PHYSICS_STRIDE + value;
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
     const mass = value === MASS_INVERSE;
-    const stored = Number(state[at]);
-    const data = Number(solver.rig.plan.physicsData[p * PHYSICS_DATA_STRIDE + PHYSICS_SETUP + value]);
+    const stored = +(state[at] as number);
+    const data = +(solver.rig.plan.physicsData[p * PHYSICS_DATA_STRIDE + PHYSICS_SETUP + value] as number);
     const current = mass ? 1 / stored : stored;
     const setup = mass ? 1 / data : data;
     let result = current;
@@ -40,14 +40,14 @@ function mixValue(
         if (blend === SETUP) result = setup;
         else if (blend === FIRST) result = current + (setup - current) * alpha;
     } else if (blend === SETUP) {
-        result = setup + (Number(scratch[0]) - setup) * alpha;
+        result = setup + (+(scratch[0] as number) - setup) * alpha;
     } else {
-        result = current + (Number(scratch[0]) - current) * alpha;
+        result = current + (+(scratch[0] as number) - current) * alpha;
     }
     const next = mass ? 1 / result : result;
 
     if (next !== stored || (next === 0 && 1 / next !== 1 / stored)) {
-        noteConstraint(solver, Number(solver.rig.plan.physics[p]));
+        noteConstraint(solver, +(solver.rig.plan.physics[p] as number));
         state[at] = next;
     }
 }
@@ -61,20 +61,21 @@ function applyValue(solver: Solver, timeline: LegacyTimeline, blend: number, scr
     const { physics, physicsGlobal } = solver.rig.plan;
     const value = timeline.kind - K_PHYSICS_INERTIA;
     const bit = 1 << value;
-    const time = Number(SHARED[TIME]);
-    const before = time < Number(frames[0]);
+    const time = +(SHARED[TIME] as number);
+    const before = time < +(frames[0] as number);
 
     if (target !== -1) {
-        if (!constraintIsActive(solver, Number(physics[target]))) return;
+        if (!constraintIsActive(solver, +(physics[target] as number))) return;
         if (!before) curveValues(frames, curves, 2, scratch);
         mixValue(solver, target, value, blend, before, scratch);
 
         return;
     }
-    if (time >= Number(frames[0])) curveValues(frames, curves, 2, scratch);
+    if (time >= +(frames[0] as number)) curveValues(frames, curves, 2, scratch);
     else scratch[0] = 0;
     for (let p = 0, n = physics.length; p < n; p++) {
-        if ((Number(physicsGlobal[p]) & bit) === 0 || !constraintIsActive(solver, Number(physics[p]))) continue;
+        if ((+(physicsGlobal[p] as number) & bit) === 0 || !constraintIsActive(solver, +(physics[p] as number)))
+            continue;
         mixValue(solver, p, value, blend, before, scratch);
     }
 }
@@ -87,19 +88,19 @@ function applyValue(solver: Solver, timeline: LegacyTimeline, blend: number, scr
  * does not compare it with the last key.
  */
 function resetIsDue(frames: Float32Array, checkEnd: boolean): boolean {
-    const last = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const last = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
 
-    if (checkEnd && last >= Number(frames[n - 1])) return false;
-    if (time < Number(frames[0])) return false;
-    if (last < Number(frames[0])) return true;
+    if (checkEnd && last >= +(frames[n - 1] as number)) return false;
+    if (time < +(frames[0] as number)) return false;
+    if (last < +(frames[0] as number)) return true;
     // the official search for the last time, plus one: the first key after it
     let i = 1;
 
-    while (i < n && !(Number(frames[i]) > last)) i++;
+    while (i < n && !(+(frames[i] as number) > last)) i++;
 
-    return time >= Number(frames[i]);
+    return time >= +(frames[i] as number);
 }
 
 /**
@@ -110,11 +111,11 @@ function applyReset(solver: Solver, timeline: LegacyTimeline): void {
     const { frames, target } = timeline;
     const { pose, physics: state } = solver;
     const physics = solver.rig.plan.physics;
-    const last = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const last = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
     let due = false;
 
-    if (target !== -1 && !constraintIsActive(solver, Number(physics[target]))) return;
+    if (target !== -1 && !constraintIsActive(solver, +(physics[target] as number))) return;
     if (last > time) {
         // the keys up to the end of the loop first, then those from its start
         SHARED[TIME] = Number.MAX_VALUE;
@@ -128,9 +129,9 @@ function applyReset(solver: Solver, timeline: LegacyTimeline): void {
     }
     if (!due) return;
     for (let p = target === -1 ? 0 : target, n = target === -1 ? physics.length : target + 1; p < n; p++) {
-        if (!constraintIsActive(solver, Number(physics[p]))) continue;
+        if (!constraintIsActive(solver, +(physics[p] as number))) continue;
         resetPhysics(pose, state, p * PHYSICS_STRIDE);
-        noteConstraint(solver, Number(physics[p]));
+        noteConstraint(solver, +(physics[p] as number));
     }
 }
 

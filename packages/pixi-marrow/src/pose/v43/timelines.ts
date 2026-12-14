@@ -75,8 +75,10 @@ export function applyTimeline(
             applyAttachment(pose, timeline, from, out);
             break;
         case OP_DEFORM:
-            if (!pose.solve.deformOff) applyDeform(pose, pose.deformLengths, timeline, from, add);
-            else if (out) applyHiddenDeform(pose, timeline, from, add);
+            // the deform of a path is never off: bones are on the path
+            if (!pose.solve.deformOff || timeline.attachment?.type === 'path') {
+                applyDeform(pose, pose.deformLengths, timeline, from, add);
+            } else if (out) applyHiddenDeform(pose, timeline, from, add);
             break;
         case OP_SEQUENCE:
             applySequence(pose, timeline, from, out);

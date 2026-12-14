@@ -76,7 +76,7 @@ function readFolderTimeline(state: ImportState): TimelineData {
 /** Reads the draw order timeline of an animation, when it has one, and then its draw order folder timelines. */
 export function readDrawOrderTimelines(state: ImportState, sink: TimelineSink): void {
     const input = state.input;
-    const frameCount = readCount(input, 'timeline keys');
+    const frameCount = readCount(input, 'timeline keys', 4);
 
     if (frameCount > 0) {
         const keys = readDrawOrderKeys(input, frameCount, state.slotCount);
@@ -112,7 +112,7 @@ function readEventKey(state: ImportState): EventKey {
 
 /** Reads the event timeline of an animation, when it has one. */
 export function readEventTimeline(state: ImportState, sink: TimelineSink): void {
-    const frameCount = readCount(state.input, 'timeline keys');
+    const frameCount = readCount(state.input, 'timeline keys', 4);
 
     if (frameCount <= 0) return;
     const writer = new TimelineWriter(frameCount, 1, null);

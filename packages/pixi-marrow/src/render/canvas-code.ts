@@ -37,8 +37,36 @@ export interface CanvasCode {
     createPaint(options: CanvasPaintOptions): CanvasPaint;
 }
 
+/**
+ * The pause before the second try to load the code, in milliseconds. Every pause after it is
+ * twice as long as the one before, up to 64 times this one.
+ */
+export const CANVAS_RETRY_MS = 1000;
+
 let loaded: CanvasCode | undefined;
 let loading: Promise<void> | undefined;
+/** The pause before the next try. 0 while no load has failed. */
+let pause = 0;
+
+/** Imports the chunk. After a load that failed it warns, the first time, and tries again after a pause. */
+function load(): Promise<void> {
+    return import('./canvas-paint').then(
+        ({ canvasMode }) => {
+            loaded = canvasMode;
+        },
+        (cause: unknown) => {
+            if (pause === 0) {
+                console.warn(
+                    'pixi-marrow: the code of the canvas mode did not load. No skeleton draws without it.',
+                    cause,
+                );
+            }
+            pause = Math.min(pause * 2 || CANVAS_RETRY_MS, CANVAS_RETRY_MS * 64);
+
+            return new Promise<void>((resolve) => setTimeout(resolve, pause)).then(load);
+        },
+    );
+}
 
 /**
  * The code of the canvas mode, or undefined while it is not loaded.
@@ -52,22 +80,16 @@ export function canvasCode(): CanvasCode | undefined {
 
 /**
  * Loads the code of the canvas mode. Resolves when it is there, and at once when it was loaded
- * before. It never rejects: a view draws nothing on a Canvas renderer while the code is missing.
- * A call after a load that failed tries again.
+ * before. It never rejects and asks for the chunk once, however often it is called. After a load
+ * that failed, the console warns once, and the chunk is asked for again after a pause, see
+ * {@link CANVAS_RETRY_MS}. A view draws nothing on a Canvas renderer while the code is missing.
  *
  * @example
  * await loadCanvasCode();
- * console.log(canvasCode() !== undefined); // true, unless the chunk did not load
+ * console.log(canvasCode() !== undefined); // true
  */
 export function loadCanvasCode(): Promise<void> {
-    loading ??= import('./canvas-paint').then(
-        ({ canvasMode }) => {
-            loaded = canvasMode;
-        },
-        () => {
-            loading = undefined;
-        },
-    );
+    loading ??= load();
 
     return loading;
 }

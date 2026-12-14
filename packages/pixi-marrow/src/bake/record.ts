@@ -4,13 +4,13 @@ import type { SkeletonModel } from '../model/model';
 import type { PoseEngine, PoseEngineFactory } from '../pose/engine';
 import { createAttachmentLookup } from '../pose/shared/lookup';
 import { type PoseState, WORLD_STRIDE } from '../pose/state';
-import { type BakedClip, frameCount } from './clip';
+import { type BakedClip, frameCount, MAX_FRAMES } from './clip';
 import { bakeBlocker, skinIndices } from './eligible';
 import { packClip } from './pack';
 
 /** What `bakeAnimation` takes besides the model and the animation. */
 export interface BakeOptions {
-    /** Frames per second. Default 60. */
+    /** Frames per second. Default 60. A clip holds 100 000 frames at most: a rate that gives more throws. */
     fps?: number;
     /** The skins to bake with, by name, combined in this order. Default none: the default skin shows. */
     skins?: readonly string[];
@@ -55,7 +55,7 @@ function keep(recording: Recording, state: PoseState, at: number): void {
     recording.sequences.set(state.sequenceIndices, at * slots);
     recording.drawOrders.set(state.drawOrder, at * slots);
     for (let slot = 0; slot < slots; slot++) {
-        const length = Number(state.deformLengths[slot]);
+        const length = +(state.deformLengths[slot] as number);
         const deform = state.deform[slot];
 
         recording.attachments[at * slots + slot] = state.attachments[slot] ?? null;
@@ -161,7 +161,8 @@ export interface ClipRecorder {
  * A bake of an animation with an engine of the factory, in steps. The first step creates the
  * engine and starts the playback, each next one records a frame, and the last packs the clip.
  * There is one update of `1 / fps` seconds per frame, and one to the end for the last frame.
- * Throws a `MarrowError` for a rate that is not one.
+ * Throws a `MarrowError` for a rate that is not one, and for a rate that gives the animation
+ * more than `MAX_FRAMES` frames.
  *
  * @example
  * const recorder = recordClip(createEngine, model, 0, { fps: 60 });
@@ -183,6 +184,16 @@ export function recordClip(
     }
     const placement = [...(options.placement ?? DISPLAY_PLACEMENT)] as const;
     const duration = model.animations[animation]?.duration ?? 0;
+    const frames = frameCount(duration, fps);
+
+    // the poses of every frame are kept at once, so a rate or a duration without a limit asks for memory without end
+    if (!(frames <= MAX_FRAMES)) {
+        throw new MarrowError(
+            'invalid-option',
+            `"${model.animations[animation]?.name}" has ${frames} frames at ${fps} frames a second, and a clip holds ${MAX_FRAMES} at most.`,
+            { fix: 'Bake at a lower rate, or play the animation without baking.' },
+        );
+    }
     let engine: PoseEngine | undefined;
     let recording: Recording | undefined;
     let frame = 0;

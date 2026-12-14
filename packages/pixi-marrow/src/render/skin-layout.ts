@@ -143,7 +143,7 @@ function writeEntry(
 
         for (let v = 0; v < count; v++, texel++) {
             vertices[(first + v) * 2] = texel;
-            vertices[(first + v) * 2 + 1] = Number(vertices[(first + v) * 2 + 1]) | 1;
+            vertices[(first + v) * 2 + 1] = +(vertices[(first + v) * 2 + 1] as number) | 1;
             put(out, texel, bone, float(points, start + v * 2), float(points, start + v * 2 + 1), 1);
         }
 
@@ -155,7 +155,7 @@ function writeEntry(
         const n = i16(bones, b++);
 
         vertices[(first + v) * 2] = texel;
-        vertices[(first + v) * 2 + 1] = Number(vertices[(first + v) * 2 + 1]) | n;
+        vertices[(first + v) * 2 + 1] = +(vertices[(first + v) * 2 + 1] as number) | n;
         for (let k = 0; k < n; k++, texel++, w += 3) {
             put(out, texel, i16(bones, b++), f32(weights, w), f32(weights, w + 1), f32(weights, w + 2));
         }

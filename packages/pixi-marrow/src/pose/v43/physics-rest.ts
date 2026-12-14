@@ -1,13 +1,6 @@
 import { WORLD_STRIDE } from '../state';
-import { PHYSICS_LAST_TIME, PHYSICS_REMAINING, stepPhysics } from './physics';
-import {
-    PHYSICS_MIX,
-    PHYSICS_NONE,
-    PHYSICS_RESET,
-    PHYSICS_STATE,
-    PHYSICS_UPDATE,
-    type PhysicsPlan,
-} from './solver-types';
+import { PHYSICS_LAST_TIME, PHYSICS_RAN, PHYSICS_REMAINING, stepPhysics } from './physics';
+import { PHYSICS_NONE, PHYSICS_RESET, PHYSICS_STATE, PHYSICS_UPDATE, type PhysicsPlan } from './solver-types';
 import type { Pose43 } from './types';
 
 /*
@@ -28,14 +21,17 @@ import type { Pose43 } from './types';
  * zero for minutes. It rests when nothing ever moved it, or in the modes that keep no state.
  */
 
-/** True when an update runs the constraint: it is active, it has a mix and the mode is not `none`. */
+/**
+ * True when an update runs the constraint: it is active, it had a mix when its turn came and the
+ * mode is not `none`. The mix of the applied pose does not tell: a slider can write it afterwards.
+ */
 function runs(pose: Pose43, plan: PhysicsPlan): boolean {
     const { solve } = pose;
 
     return (
         solve.physicsMode !== PHYSICS_NONE &&
         solve.active[plan.index] === 1 &&
-        Number(solve.applied[plan.at + PHYSICS_MIX]) !== 0
+        solve.physics[plan.state + PHYSICS_RAN] !== 0
     );
 }
 
@@ -53,8 +49,8 @@ function trial(pose: Pose43, plan: PhysicsPlan, step: boolean): boolean {
     const b = plan.bone * WORLD_STRIDE;
     const k = (o / PHYSICS_STATE) * WORLD_STRIDE;
 
-    for (let i = 0; i < PHYSICS_STATE; i++) s[o + i] = Number(kept[i]);
-    for (let i = 0; i < WORLD_STRIDE; i++) world[b + i] = Number(seen[k + i]);
+    for (let i = 0; i < PHYSICS_STATE; i++) s[o + i] = +(kept[i] as number);
+    for (let i = 0; i < WORLD_STRIDE; i++) world[b + i] = +(seen[k + i] as number);
     s[o + PHYSICS_REMAINING] = step ? plan.step : -1;
     s[o + PHYSICS_LAST_TIME] = step ? state.time : state.time - 1;
     stepPhysics(pose, plan);
@@ -67,18 +63,20 @@ function trial(pose: Pose43, plan: PhysicsPlan, step: boolean): boolean {
 
 /** True when one more update of a constraint changes nothing but its clock. The state and the bone stay as they are. */
 function rests(pose: Pose43, plan: PhysicsPlan): boolean {
+    // a step without an end: the official update makes no step, and a trial of one step would never end
+    if (!(plan.step < Number.POSITIVE_INFINITY)) return false;
     const { world } = pose.state;
     const s = pose.solve.physics;
     const { kept } = pose.rig.solver.scratch;
     const o = plan.state;
     const b = plan.bone * WORLD_STRIDE;
 
-    for (let i = 0; i < PHYSICS_STATE; i++) kept[i] = Number(s[o + i]);
-    for (let i = 0; i < WORLD_STRIDE; i++) kept[PHYSICS_STATE + i] = Number(world[b + i]);
+    for (let i = 0; i < PHYSICS_STATE; i++) kept[i] = +(s[o + i] as number);
+    for (let i = 0; i < WORLD_STRIDE; i++) kept[PHYSICS_STATE + i] = +(world[b + i] as number);
     const still = trial(pose, plan, false) && trial(pose, plan, true);
 
-    for (let i = 0; i < PHYSICS_STATE; i++) s[o + i] = Number(kept[i]);
-    for (let i = 0; i < WORLD_STRIDE; i++) world[b + i] = Number(kept[PHYSICS_STATE + i]);
+    for (let i = 0; i < PHYSICS_STATE; i++) s[o + i] = +(kept[i] as number);
+    for (let i = 0; i < WORLD_STRIDE; i++) world[b + i] = +(kept[PHYSICS_STATE + i] as number);
 
     return still;
 }
@@ -88,7 +86,14 @@ function rests(pose: Pose43, plan: PhysicsPlan): boolean {
  * update that was probed, in which every constraint noted the bone it found.
  */
 export function physicsRest(pose: Pose43): boolean {
-    for (const plan of pose.rig.solver.physics) if (runs(pose, plan) && !rests(pose, plan)) return false;
+    const plans = pose.rig.solver.physics;
+
+    // by index: a loop over the values makes objects until the function is compiled, which is late for one that runs seldom
+    for (let i = 0; i < plans.length; i++) {
+        const plan = plans[i];
+
+        if (plan !== undefined && runs(pose, plan) && !rests(pose, plan)) return false;
+    }
 
     return true;
 }
@@ -108,7 +113,7 @@ export function idlePhysics(pose: Pose43): void {
         if (!runs(pose, plan)) continue;
         const o = plan.state;
         const t = plan.step;
-        let a = Number(s[o + PHYSICS_REMAINING]) + Math.max(time - Number(s[o + PHYSICS_LAST_TIME]), 0);
+        let a = +(s[o + PHYSICS_REMAINING] as number) + Math.max(time - +(s[o + PHYSICS_LAST_TIME] as number), 0);
 
         s[o + PHYSICS_LAST_TIME] = time;
         if (mode === PHYSICS_RESET) continue;

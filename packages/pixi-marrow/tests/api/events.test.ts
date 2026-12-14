@@ -108,6 +108,7 @@ describe.each(VERSIONS)('MarrowSpine events of a Spine %s skeleton', (version) =
                 int: key.int,
                 float: key.float,
                 string: key.string,
+                audioPath: null,
                 volume: key.volume,
                 balance: key.balance,
                 time: key.time,

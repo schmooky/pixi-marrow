@@ -440,7 +440,10 @@ describe('importJson42 on broken data', () => {
     it.each([
         ['bones', { bones: Array.from({ length: 0x8000 }, (_, i) => ({ name: `bone${i}` })) }],
         ['slots', { slots: Array.from({ length: 0x8000 }, (_, i) => ({ name: `slot${i}`, bone: 'root' })) }],
-        ['vertices in a mesh', skin({ image: { ...QUAD, uvs: new Array(0x20002).fill(0) } })],
+        [
+            'vertices in a mesh',
+            skin({ image: { ...QUAD, uvs: new Array(0x20002).fill(0), vertices: new Array(0x20002).fill(0) } }),
+        ],
     ])('throws unsupported-feature for more %s than the model can index', (_what, entries) => {
         const run = (): unknown => importJson42({ ...BASE, ...entries }, '4.2');
 

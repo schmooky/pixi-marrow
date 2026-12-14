@@ -5,7 +5,7 @@ import { solveIk } from './ik';
 import { DEG_RAD, NORMAL, QUARTER, START, START_COS, START_SIN } from './math';
 import { solvePath } from './path';
 import { solvePhysics } from './physics';
-import { physicsStays, restEveryPhysics, restPhysics, watchPhysics } from './physics-rest';
+import { physicsStays, restEveryPhysics, restPhysics } from './physics-rest';
 import type { Solver } from './solver';
 import { solveTransform } from './transform';
 import { updateBone } from './world';
@@ -78,8 +78,8 @@ function makeRoom(bones: number, groups: number): void {
 /** True when the world transform at `w` has the bits that were saved before the pass. */
 function kept(world: Float64Array, w: number): boolean {
     for (let c = w; c < w + WORLD_STRIDE; c++) {
-        const now = Number(world[c]);
-        const before = Number(saved[c]);
+        const now = +(world[c] as number);
+        const before = +(saved[c] as number);
 
         if (now !== before || (now === 0 && 1 / now !== 1 / before)) return false;
     }
@@ -92,13 +92,13 @@ function kept(world: Float64Array, w: number): boolean {
  * of a pass read the version of the update from `SHARED`: as an argument it would be allocated.
  */
 function entryNeeds(solver: Solver, i: number, entry: number): boolean {
-    const stamp = Number(SHARED[STAMP]);
+    const stamp = +(SHARED[STAMP] as number);
     const { pose, moved, noted, rig } = solver;
     const { boneStamps } = pose;
     const { readStart, reads } = solver.cache.groups;
 
     if (entry >= 0) {
-        const parent = Number(rig.model.bones.parents[entry]);
+        const parent = +(rig.model.bones.parents[entry] as number);
 
         return moved[entry + 1] !== 0 || (parent >= 0 && boneStamps[parent] === stamp);
     }
@@ -106,8 +106,8 @@ function entryNeeds(solver: Solver, i: number, entry: number): boolean {
 
     if (constraint === undefined || noted[constraint.index] !== 0) return true;
     // a bone that is read has a new stamp when its world transform or, for a free bone, its pose changed
-    for (let r = Number(readStart[i]), n = Number(readStart[i + 1]); r < n; r++) {
-        if (boneStamps[Number(reads[r])] === stamp) return true;
+    for (let r = +(readStart[i] as number), n = +(readStart[i + 1] as number); r < n; r++) {
+        if (boneStamps[+(reads[r] as number)] === stamp) return true;
     }
 
     // a path lies in a slot: its attachment and its deform are stamped there
@@ -131,14 +131,14 @@ function solveConstraint(solver: Solver, constraint: LegacyConstraint): void {
  * next update when this run changed something.
  */
 function endEntry(solver: Solver, i: number, group: number, entry: number): void {
-    const stamp = Number(SHARED[STAMP]);
+    const stamp = +(SHARED[STAMP] as number);
     const { world, boneStamps } = solver.pose;
     const { settleStart, settled, last, entryStart } = solver.cache.groups;
     // a list is asked only for a place it can have: a miss below zero is slow
     const constraint = entry < 0 ? solver.rig.plan.constraints[-1 - entry] : undefined;
 
-    for (let at = Number(settleStart[i]), n = Number(settleStart[i + 1]); at < n; at++) {
-        const bone = Number(settled[at]);
+    for (let at = +(settleStart[i] as number), n = +(settleStart[i + 1] as number); at < n; at++) {
+        const bone = +(settled[at] as number);
 
         if (kept(world, bone * WORLD_STRIDE)) continue;
         boneStamps[bone] = stamp;
@@ -152,18 +152,17 @@ function endEntry(solver: Solver, i: number, group: number, entry: number): void
     }
     if (last[i] === 0) return;
     // a group that is at rest now does not run in the next update: its entries do not count as run
-    if (changed[group] === 0) worked -= Number(entryStart[group + 1]) - Number(entryStart[group]);
-    solver.restlessCount += Number(changed[group]) - Number(solver.restless[group]);
-    solver.restless[group] = Number(changed[group]);
+    if (changed[group] === 0) worked -= +(entryStart[group + 1] as number) - +(entryStart[group] as number);
+    solver.restlessCount += +(changed[group] as number) - +(solver.restless[group] as number);
+    solver.restless[group] = +(changed[group] as number);
 }
 
 /** Runs the entry of a group at cache position `i`, as the official update would. */
 function runEntry(solver: Solver, i: number, group: number): void {
     const { rig, pose } = solver;
-    const entry = Number(solver.cache.entries[i]);
+    const entry = +(solver.cache.entries[i] as number);
     const constraint = entry < 0 ? rig.plan.constraints[-1 - entry] : undefined;
 
-    if (asking && constraint?.kind === C_PHYSICS) watchPhysics(solver, constraint);
     if (constraint !== undefined) solveConstraint(solver, constraint);
     else updateBone(pose, solver.applied, rig.model.bones.parents, entry, rig.v41);
     if (solver.cache.groups.checks[i] !== 0) endEntry(solver, i, group, entry);
@@ -176,24 +175,24 @@ function runEntry(solver: Solver, i: number, group: number): void {
  * to compare with.
  */
 function startGroup(solver: Solver, group: number, i: number): void {
-    const stamp = Number(SHARED[STAMP]);
+    const stamp = +(SHARED[STAMP] as number);
     const { applied, pose, moved } = solver;
     const { local, world, boneStamps } = pose;
     const { boneStart, bones, entryStart, entries } = solver.cache.groups;
     const compares = solver.cache.groups.physical[group] !== 0;
-    const first = Number(boneStart[group]);
-    const end = Number(boneStart[group + 1]);
+    const first = +(boneStart[group] as number);
+    const end = +(boneStart[group + 1] as number);
 
     for (let at = first; at < end; at++) {
-        const bone = Number(bones[at]);
+        const bone = +(bones[at] as number);
         const w = bone * WORLD_STRIDE;
         const o = bone * LOCAL_STRIDE;
 
         // a skeleton with a group has an applied pose of its own
-        for (let c = 0; c < LOCAL_STRIDE; c++) applied[o + c] = Number(local[o + c]);
+        for (let c = 0; c < LOCAL_STRIDE; c++) applied[o + c] = +(local[o + c] as number);
         moved[bone + 1] = 0;
         if (!compares) boneStamps[bone] = stamp;
-        else for (let c = 0; c < WORLD_STRIDE; c++) saved[w + c] = Number(world[w + c]);
+        else for (let c = 0; c < WORLD_STRIDE; c++) saved[w + c] = +(world[w + c] as number);
     }
     if (!compares) {
         settledAnew += end - first;
@@ -201,8 +200,8 @@ function startGroup(solver: Solver, group: number, i: number): void {
     }
     ran[group] = passId;
     changed[group] = 0;
-    for (let at = Number(entryStart[group]); Number(entries[at]) < i; at++) {
-        runEntry(solver, Number(entries[at]), group);
+    for (let at = +(entryStart[group] as number); +(entries[at] as number) < i; at++) {
+        runEntry(solver, +(entries[at] as number), group);
         worked++;
     }
 }
@@ -221,8 +220,8 @@ function groupStarts(solver: Solver, group: number, i: number, entry: number): b
         return true;
     }
     if (last[i] === 0) return false;
-    for (let at = Number(physicsStart[group]), n = Number(physicsStart[group + 1]); at < n; at++) {
-        const constraint = solver.rig.plan.constraints[Number(physics[at])];
+    for (let at = +(physicsStart[group] as number), n = +(physicsStart[group + 1] as number); at < n; at++) {
+        const constraint = solver.rig.plan.constraints[+(physics[at] as number)];
 
         if (constraint !== undefined) restPhysics(solver, constraint);
     }
@@ -270,7 +269,7 @@ function poseChanges(solver: Solver): void {
     const { entries, groups } = solver.cache;
     const { of, checks } = groups;
     const parents = rig.model.bones.parents;
-    const stamp = Number(SHARED[STAMP]);
+    const stamp = +(SHARED[STAMP] as number);
     const n = entries.length;
     let free = 0;
 
@@ -281,9 +280,9 @@ function poseChanges(solver: Solver): void {
     asking = solver.motion <= 0;
     inMotion = false;
     for (let i = 0; i < n; i++) {
-        const entry = Number(entries[i]);
-        const group = Number(of[i]);
-        const parent = entry < 0 ? -1 : Number(parents[entry]);
+        const entry = +(entries[i] as number);
+        const group = +(of[i] as number);
+        const parent = entry < 0 ? -1 : +(parents[entry] as number);
         const o = entry * LOCAL_STRIDE;
         // the applied pose of a free bone is its local pose: no constraint writes or reads it
         const from = group >= 0 ? applied : local;
@@ -305,21 +304,21 @@ function poseChanges(solver: Solver): void {
         }
         const w = entry * WORLD_STRIDE;
         const p = parent * WORLD_STRIDE;
-        const pa = Number(world[p]);
-        const pb = Number(world[p + 1]);
-        const pc = Number(world[p + 2]);
-        const pd = Number(world[p + 3]);
-        const x = Number(from[o]);
-        const y = Number(from[o + 1]);
-        const rotation = Number(from[o + 2]);
-        const scaleX = Number(from[o + 3]);
-        const scaleY = Number(from[o + 4]);
-        const rx = (rotation + Number(from[o + 5])) * DEG_RAD;
-        const ry = (rotation + 90 + Number(from[o + 6])) * DEG_RAD;
+        const pa = +(world[p] as number);
+        const pb = +(world[p + 1] as number);
+        const pc = +(world[p + 2] as number);
+        const pd = +(world[p + 3] as number);
+        const x = +(from[o] as number);
+        const y = +(from[o + 1] as number);
+        const rotation = +(from[o + 2] as number);
+        const scaleX = +(from[o + 3] as number);
+        const scaleY = +(from[o + 4] as number);
+        const rx = (rotation + +(from[o + 5] as number)) * DEG_RAD;
+        const ry = (rotation + 90 + +(from[o + 6] as number)) * DEG_RAD;
         let cosX = 1;
         let sinX = rx;
-        let cosY = Number(START[START_COS]);
-        let sinY = Number(START[START_SIN]);
+        let cosY = +(START[START_COS] as number);
+        let sinY = +(START[START_SIN] as number);
 
         if (rx !== 0) {
             cosX = Math.cos(rx);
@@ -334,8 +333,8 @@ function poseChanges(solver: Solver): void {
         const lc = sinX * scaleX;
         const ld = sinY * scaleY;
 
-        world[w + 4] = pa * x + pb * y + Number(world[p + 4]);
-        world[w + 5] = pc * x + pd * y + Number(world[p + 5]);
+        world[w + 4] = pa * x + pb * y + +(world[p + 4] as number);
+        world[w + 5] = pc * x + pd * y + +(world[p + 5] as number);
         world[w] = pa * la + pb * lc;
         world[w + 1] = pa * lb + pb * ld;
         world[w + 2] = pc * la + pd * lc;
@@ -356,7 +355,7 @@ function poseChanges(solver: Solver): void {
 
 /** Stamps the bones whose world transform is not the one that was saved before the pass. */
 function stampChanged(pose: PoseState): void {
-    const stamp = Number(SHARED[STAMP]);
+    const stamp = +(SHARED[STAMP] as number);
     const { world, boneStamps } = pose;
 
     for (let bone = 0, w = 0, n = world.length; w < n; bone++, w += WORLD_STRIDE) {
@@ -381,7 +380,7 @@ function poseAll(solver: Solver, compares: boolean): void {
     const parents = rig.model.bones.parents;
     const constraints = rig.plan.constraints;
     const v41 = rig.v41;
-    const stamp = Number(SHARED[STAMP]);
+    const stamp = +(SHARED[STAMP] as number);
 
     if (applied !== local) applied.set(local);
     if (compares) {
@@ -392,14 +391,14 @@ function poseAll(solver: Solver, compares: boolean): void {
     // not posed. A pass that compares stamps afterwards: its stores go where nothing reads them.
     const boneStamps = compares ? unused : pose.boneStamps;
     for (let i = 0, n = entries.length; i < n; i++) {
-        const entry = Number(entries[i]);
+        const entry = +(entries[i] as number);
         const constraint = entry < 0 ? constraints[-1 - entry] : undefined;
 
         if (constraint !== undefined) {
             solveConstraint(solver, constraint);
             continue;
         }
-        const parent = Number(parents[entry]);
+        const parent = +(parents[entry] as number);
 
         boneStamps[entry] = stamp;
         if (parent < 0 || inherit[entry] !== NORMAL) {
@@ -409,21 +408,21 @@ function poseAll(solver: Solver, compares: boolean): void {
         const o = entry * LOCAL_STRIDE;
         const w = entry * WORLD_STRIDE;
         const p = parent * WORLD_STRIDE;
-        const pa = Number(world[p]);
-        const pb = Number(world[p + 1]);
-        const pc = Number(world[p + 2]);
-        const pd = Number(world[p + 3]);
-        const x = Number(applied[o]);
-        const y = Number(applied[o + 1]);
-        const rotation = Number(applied[o + 2]);
-        const scaleX = Number(applied[o + 3]);
-        const scaleY = Number(applied[o + 4]);
-        const rx = (rotation + Number(applied[o + 5])) * DEG_RAD;
-        const ry = (rotation + 90 + Number(applied[o + 6])) * DEG_RAD;
+        const pa = +(world[p] as number);
+        const pb = +(world[p + 1] as number);
+        const pc = +(world[p + 2] as number);
+        const pd = +(world[p + 3] as number);
+        const x = +(applied[o] as number);
+        const y = +(applied[o + 1] as number);
+        const rotation = +(applied[o + 2] as number);
+        const scaleX = +(applied[o + 3] as number);
+        const scaleY = +(applied[o + 4] as number);
+        const rx = (rotation + +(applied[o + 5] as number)) * DEG_RAD;
+        const ry = (rotation + 90 + +(applied[o + 6] as number)) * DEG_RAD;
         let cosX = 1;
         let sinX = rx;
-        let cosY = Number(START[START_COS]);
-        let sinY = Number(START[START_SIN]);
+        let cosY = +(START[START_COS] as number);
+        let sinY = +(START[START_SIN] as number);
 
         if (rx !== 0) {
             cosX = Math.cos(rx);
@@ -438,8 +437,8 @@ function poseAll(solver: Solver, compares: boolean): void {
         const lc = sinX * scaleX;
         const ld = sinY * scaleY;
 
-        world[w + 4] = pa * x + pb * y + Number(world[p + 4]);
-        world[w + 5] = pc * x + pd * y + Number(world[p + 5]);
+        world[w + 4] = pa * x + pb * y + +(world[p + 4] as number);
+        world[w + 5] = pc * x + pd * y + +(world[p + 5] as number);
         world[w] = pa * la + pb * lc;
         world[w + 1] = pa * lb + pb * ld;
         world[w + 2] = pc * la + pd * lc;
@@ -447,7 +446,7 @@ function poseAll(solver: Solver, compares: boolean): void {
     }
     if (compares) stampChanged(pose);
     else {
-        for (let at = 0, n = unlisted.length; at < n; at++) boneStamps[Number(unlisted[at])] = stamp;
+        for (let at = 0, n = unlisted.length; at < n; at++) boneStamps[+(unlisted[at] as number)] = stamp;
         SHARED[STAMPED] = 1;
     }
     moved[0] = 0;
@@ -471,7 +470,7 @@ export function updateWorldTransform(solver: Solver): void {
         !Object.is(pose.scaleY, solver.scaleY) ||
         pose.yDown !== solver.yDown;
     // a path lies in a slot: when this update stamped one, a path may have another shape
-    const reshaped = solver.cache.groups.paths && Number(SHARED[STAMPED]) !== 0;
+    const reshaped = solver.cache.groups.paths && +(SHARED[STAMPED] as number) !== 0;
 
     if (placed) {
         solver.x = pose.x;
@@ -480,7 +479,7 @@ export function updateWorldTransform(solver: Solver): void {
         solver.scaleY = pose.scaleY;
         solver.yDown = pose.yDown;
     }
-    if (placed || solver.all) {
+    if (placed || solver.all || solver.foreign) {
         solver.all = false;
         solver.busy = 0;
         poseAll(solver, false);

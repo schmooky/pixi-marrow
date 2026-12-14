@@ -3,7 +3,7 @@ import type { TimelineData } from '../../model/timelines';
 import type { BinaryInput } from '../shared/binary-input';
 import { TimelineWriter } from '../shared/timeline-writer';
 import { checkChoice, findAttachment, type ImportState, invalid, readCount, readIndex } from './reader';
-import { checkBezierRoom, pushTimeline, readCurveType, readFrameCount, type TimelineSink } from './timelines-curve';
+import { pushTimeline, readCurveType, readFrameCount, type TimelineSink } from './timelines-curve';
 
 const ATTACHMENT_DEFORM = 0;
 const ATTACHMENT_SEQUENCE = 1;
@@ -32,8 +32,13 @@ function readDeform(input: BinaryInput, geometry: VertexData, deformLength: numb
     if (count === 0) return weighted ? new Float32Array(deformLength) : vertices;
     const deform = new Float32Array(deformLength);
     const start = input.readInt(true);
+    const end = start + count;
 
-    for (let v = start, end = start + count; v < end; v++) deform[v] = input.readFloat();
+    // the official reader drops such values, and the key then holds other vertices than the file
+    if (count < 0 || start < 0 || end > deformLength) {
+        throw invalid('A deform key moves vertices that its attachment does not have.');
+    }
+    for (let v = start; v < end; v++) deform[v] = input.readFloat();
     if (!weighted) {
         for (let v = 0; v < deform.length; v++) deform[v] = (deform[v] ?? 0) + (vertices[v] ?? 0);
     }
@@ -50,7 +55,6 @@ function readDeformBezier(
     time1: number,
     time2: number,
 ): void {
-    checkBezierRoom(writer, bezier);
     const cx1 = input.readFloat();
     const cy1 = input.readFloat();
     const cx2 = input.readFloat();

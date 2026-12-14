@@ -15,14 +15,14 @@ function sameZeros(pose: Pose43): boolean {
     const { placed } = pose.solve;
 
     return (
-        1 / Number(placed[0]) === 1 / state.x &&
-        1 / Number(placed[1]) === 1 / state.y &&
-        1 / Number(placed[2]) === 1 / state.scaleX &&
-        1 / Number(placed[3]) === 1 / state.scaleY &&
-        1 / Number(placed[4]) === 1 / state.windX &&
-        1 / Number(placed[5]) === 1 / state.windY &&
-        1 / Number(placed[6]) === 1 / state.gravityX &&
-        1 / Number(placed[7]) === 1 / state.gravityY
+        1 / +(placed[0] as number) === 1 / state.x &&
+        1 / +(placed[1] as number) === 1 / state.y &&
+        1 / +(placed[2] as number) === 1 / state.scaleX &&
+        1 / +(placed[3] as number) === 1 / state.scaleY &&
+        1 / +(placed[4] as number) === 1 / state.windX &&
+        1 / +(placed[5] as number) === 1 / state.windY &&
+        1 / +(placed[6] as number) === 1 / state.gravityX &&
+        1 / +(placed[7] as number) === 1 / state.gravityY
     );
 }
 

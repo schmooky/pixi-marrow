@@ -281,6 +281,13 @@ describe('readAtlasOutlines', () => {
         );
     });
 
+    it('reads the pages that the command wrote, and a file without them', () => {
+        const pages = atlas.pages.map(({ width, height }) => ({ width, height, alphaHash: '0a1b2c3d' }));
+
+        expect(readAtlasOutlines({ ...parsed(), pages }, atlas)).toEqual({ ...built, pages });
+        expect(readAtlasOutlines(parsed(), atlas).pages).toBeUndefined();
+    });
+
     it('refuses data that is not what the format holds', () => {
         /** The file with other values in one region. */
         const change = (file: AtlasOutlines, index: number, values: Record<string, unknown>): unknown => ({
@@ -295,6 +302,22 @@ describe('readAtlasOutlines', () => {
             [(file) => change(file, 0, { polygon: [2, 2, 40, 2, 40] }), 'the polygon of region 0 "disc"'],
             [(file) => change(file, 0, { polygon: [2, 2, 43, 2, 40, 30] }), 'points inside the region'],
             [(file) => change(file, 0, { polygon: 'round' }), 'is not a list of numbers'],
+            [(file) => change(file, 0, { polygon: [2, 2, 2, 2, 2, 2], triangles: [0, 1, 2] }), 'has no area'],
+            [(file) => change(file, 0, { polygon: [2, 2, 20, 2, 40, 2], triangles: [0, 1, 2] }), 'has no area'],
+            [(file) => ({ ...file, pages: [] }), `the atlas has ${atlas.pages.length} pages and the file has 0`],
+            [(file) => ({ ...file, pages: 'two' }), 'and the file has none'],
+            [(file) => ({ ...file, pages: atlas.pages.map(() => 5) }), 'page 0'],
+            [
+                (file) => ({
+                    ...file,
+                    pages: atlas.pages.map((page) => ({ width: page.width + 1, height: page.height, alphaHash: 'x' })),
+                }),
+                'pixels in the file',
+            ],
+            [
+                (file) => ({ ...file, pages: atlas.pages.map(({ width, height }) => ({ width, height })) }),
+                'the alpha hash of page 0',
+            ],
             [(file) => change(file, 0, { triangles: [0, 1, 8] }), 'the triangles of region 0 "disc"'],
             [(file) => change(file, 1, { triangles: [0, 1, 2] }), 'do not cover its polygon of 0 vertices'],
             [(file) => change(file, 0, { coverage: 1.5 }), 'the coverage of region 0 "disc" is 1.5'],

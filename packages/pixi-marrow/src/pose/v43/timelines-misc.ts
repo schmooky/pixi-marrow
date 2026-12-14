@@ -80,10 +80,10 @@ function setSequenceIndex(pose: Pose43, slot: number, index: number): void {
 /** The official sequence timeline: the region of an attachment's sequence, in every slot that follows it. */
 export function applySequence(pose: Pose43, timeline: Timeline43, from: number, out: boolean): void {
     const { frames, target, slots } = timeline;
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
 
     if (!timelineActive(pose, target, timeline, slots)) return;
-    if (out || time < Number(frames[0])) {
+    if (out || time < +(frames[0] as number)) {
         if (from === CURRENT) return;
         if (followerInfo(pose, target, timeline) !== null) setSequenceIndex(pose, target, -1);
         for (let i = 0; i < slots.length; i++) {
@@ -95,12 +95,12 @@ export function applySequence(pose: Pose43, timeline: Timeline43, from: number, 
         return;
     }
     const i = search(frames, 3);
-    const modeAndIndex = Number(frames[i + 1]);
+    const modeAndIndex = +(frames[i + 1] as number);
     const mode = modeAndIndex & 0xf;
     let index = modeAndIndex >> 4;
 
     // the frames that passed since the key. Whole numbers from here on.
-    if (mode !== HOLD) index += ((time - Number(frames[i])) / Number(frames[i + 2]) + 0.00001) | 0;
+    if (mode !== HOLD) index += ((time - +(frames[i] as number)) / +(frames[i + 2] as number) + 0.00001) | 0;
     applySequenceToSlot(pose, timeline, target, mode, index);
     for (let k = 0; k < slots.length; k++) applySequenceToSlot(pose, timeline, slots[k] ?? -1, mode, index);
 }
@@ -114,23 +114,23 @@ export function applySequence(pose: Pose43, timeline: Timeline43, from: number, 
 function collectEvents(timeline: Timeline43, events: Fired, checkEnd: boolean): void {
     const frames = timeline.frames;
     const frameCount = frames.length;
-    const lastTime = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const lastTime = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
 
-    if (checkEnd && lastTime >= Number(frames[frameCount - 1])) return;
-    if (time < Number(frames[0])) return;
+    if (checkEnd && lastTime >= +(frames[frameCount - 1] as number)) return;
+    if (time < +(frames[0] as number)) return;
     let i = 0;
 
-    if (!(lastTime < Number(frames[0]))) {
+    if (!(lastTime < +(frames[0] as number))) {
         // the official search for the last time, plus one: the first key after it
         i = 1;
-        while (i < frameCount && !(Number(frames[i]) > lastTime)) i++;
-        const frameTime = Number(frames[i]);
+        while (i < frameCount && !(+(frames[i] as number) > lastTime)) i++;
+        const frameTime = +(frames[i] as number);
 
         // keys at one time fire together
-        while (i > 0 && Number(frames[i - 1]) === frameTime) i--;
+        while (i > 0 && +(frames[i - 1] as number) === frameTime) i--;
     }
-    for (; i < frameCount && time >= Number(frames[i]); i++) {
+    for (; i < frameCount && time >= +(frames[i] as number); i++) {
         const event = timeline.events[i];
 
         if (event !== undefined) events.keys[events.count++] = event;
@@ -140,8 +140,8 @@ function collectEvents(timeline: Timeline43, events: Fired, checkEnd: boolean): 
 /** The official event timeline: collects the events of the keys after the last time, up to the time. */
 export function applyEvent(timeline: Timeline43, events: Fired | null): void {
     if (!events) return;
-    const lastTime = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const lastTime = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
 
     if (!(lastTime > time)) {
         collectEvents(timeline, events, true);
@@ -168,7 +168,7 @@ export function applyDrawOrder(pose: Pose43, timeline: Timeline43, from: number,
     const frames = timeline.frames;
     let order: Int16Array | null = null;
 
-    if (out || Number(SHARED[TIME]) < Number(frames[0])) {
+    if (out || +(SHARED[TIME] as number) < +(frames[0] as number)) {
         if (from === CURRENT) return;
     } else {
         order = timeline.orders[search(frames, 1)] ?? null;
@@ -182,7 +182,7 @@ export function applyDrawOrder(pose: Pose43, timeline: Timeline43, from: number,
     let changed = false;
 
     for (let i = 0; i < count; i++) {
-        const slot = order === null ? i : Number(order[i]);
+        const slot = order === null ? i : +(order[i] as number);
 
         if (drawOrder[i] === slot) continue;
         drawOrder[i] = slot;
@@ -203,7 +203,7 @@ export function applyDrawOrderFolder(pose: Pose43, timeline: Timeline43, from: n
     const drawOrder = pose.drawOrder;
     let order: Int16Array | null = null;
 
-    if (out || Number(SHARED[TIME]) < Number(frames[0])) {
+    if (out || +(SHARED[TIME] as number) < +(frames[0] as number)) {
         if (from === CURRENT) return;
     } else {
         order = timeline.orders[search(frames, 1)] ?? null;

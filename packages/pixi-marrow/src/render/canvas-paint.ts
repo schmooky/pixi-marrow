@@ -3,7 +3,7 @@ import { i32 } from '../geometry/read';
 import type { PoseState } from '../pose/state';
 import type { CanvasCode, CanvasPaintOptions } from './canvas-code';
 import { CANVAS_PIPE, linkCanvasPipe } from './canvas-pipe';
-import type { TintedCopy } from './canvas-tint';
+import { COPY_KEYS, type TintedCopy } from './canvas-tint';
 import { isCanvas } from './context-watch';
 import { type PosePass, poseEntries } from './pose-pass';
 import { type Template, templateBytes } from './template';
@@ -32,9 +32,6 @@ function link(this: CanvasBody | CanvasTail, renderer: Renderer): void {
     if (isCanvas(renderer)) linkCanvasPipe(renderer);
     else paint.options.gate.useCanvas(false);
 }
-
-/** The numbers {@link CanvasPaint.copyKeys} holds per entry. */
-export const COPY_KEYS = 4;
 
 /**
  * The display object of a skeleton in the canvas mode. Pixi hands it to the pipe of the canvas

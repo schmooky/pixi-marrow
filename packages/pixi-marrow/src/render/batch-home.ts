@@ -15,7 +15,7 @@ import type { VisibleList } from './visible';
 
 /** What an element reads and marks of the batcher that holds it. */
 export interface BatchHome {
-    /** Counts the builds of the instructions. An element that carries the number is in the batch. */
+    /** Counts the builds of the instructions. An element that carries the number is in the batch. -1 once the batcher is destroyed. */
     readonly serial: number;
     /** Says that a stretch of the positions changed: `words` words from word `from` on. */
     touchPositions(from: number, words: number): void;

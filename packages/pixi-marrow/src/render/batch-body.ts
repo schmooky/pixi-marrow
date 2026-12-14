@@ -88,6 +88,8 @@ export class BatchBody extends ViewContainer {
         // A skeleton that shows nothing joins no batch. One that is in a batch stays there with
         // triangles without area: to leave would make Pixi build the instructions again
         this.visible = shows || (empty && this.visible && element.placed);
+        // and it has no box then: Pixi must not add one without a point to the bounds of a parent
+        this.measurable = !empty;
         stats.drawCalls = shows ? runs : 0;
         stats.maskDraws = 0;
         stats.indices = indices;

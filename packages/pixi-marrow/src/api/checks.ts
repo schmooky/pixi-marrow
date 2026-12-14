@@ -57,6 +57,19 @@ export function noName(kind: string, name: unknown, names: readonly string[]): M
 }
 
 /**
+ * Throws the {@link MarrowError} of a destroyed display object. Every member that would change
+ * such an object calls it first.
+ *
+ * @example
+ * alive(hero);
+ */
+export function alive(owner: { readonly destroyed: boolean }): void {
+    if (owner.destroyed) {
+        throw new MarrowError('destroyed', 'The display object was destroyed.', { fix: 'Make a new one.' });
+    }
+}
+
+/**
  * The index of the item with a name. Throws the {@link MarrowError} of {@link noName} for a name
  * that finds nothing.
  *
@@ -97,22 +110,39 @@ export function renderMode(mode: unknown): RenderMode {
     return oneOf('a render mode', mode, RENDER_MODES);
 }
 
+/** What {@link checkSpineOptions} reads of the options. */
+interface CheckedOptions {
+    occlusion?: unknown;
+    autoUpdate?: unknown;
+    renderMode?: unknown;
+    ticker?: { add?: unknown } | null;
+    label?: unknown;
+    name?: unknown;
+}
+
 /**
- * Checks the options of a display object before anything is made. Throws a {@link MarrowError}
- * for a key that is no option and for a value `occlusion` or `autoUpdate` do not take. The
- * `perf` settings and `renderMode` have checks of their own. A `ticker` that is none fails in
- * its first use.
+ * Checks the options of a display object, and those of a load, before anything is made. Throws
+ * a {@link MarrowError} for options that are no object, for a key that is no option, and for a
+ * value that `occlusion`, `autoUpdate`, `renderMode`, `ticker`, `label` or `name` do not take.
+ * The `perf` settings have a check of their own.
+ *
+ * @param where What takes the options, for the message.
  *
  * @example
  * checkSpineOptions({ autoUpdat: false }); // "autoUpdat" is not an option of MarrowSpine.
  */
-export function checkSpineOptions(options: { occlusion?: unknown; autoUpdate?: unknown }): void {
-    const { occlusion, autoUpdate } = options;
+export function checkSpineOptions(options: CheckedOptions, where = 'MarrowSpine'): void {
+    checkKeys(options, where, SPINE_OPTIONS, ELSEWHERE);
+    const { occlusion, autoUpdate, ticker } = options;
 
-    checkKeys(options, 'MarrowSpine', SPINE_OPTIONS, ELSEWHERE);
     if (occlusion !== undefined) oneOf('a value of occlusion', occlusion, OCCLUSIONS);
     if (autoUpdate !== undefined && typeof autoUpdate !== 'boolean') {
         throw wrongValue('autoUpdate', autoUpdate, 'true or false');
+    }
+    renderMode(options.renderMode ?? 'auto');
+    if (ticker !== undefined && typeof ticker?.add !== 'function') throw wrongValue('ticker', ticker, 'a Pixi Ticker');
+    for (const key of ['label', 'name'] as const) {
+        if (typeof (options[key] ?? '') !== 'string') throw wrongValue(key, options[key], 'a string');
     }
 }
 

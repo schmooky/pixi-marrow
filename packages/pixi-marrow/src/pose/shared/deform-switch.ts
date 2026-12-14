@@ -1,3 +1,5 @@
+import type { AttachmentData } from '../../model/attachments';
+
 /*
  * What `PoseEngine.deform` keeps of the deforms it hides. Off, the length of every deform of a
  * pose is kept here and set to 0 in the pose, so that every mesh shows its setup vertices. The
@@ -10,6 +12,9 @@
  * what they write does not depend on the deforms that were left out. A deform that mixes out
  * while hidden comes back as the official runtime leaves it: at the setup shape.
  *
+ * The deform of a path is never hidden, and its timelines always run: a path constraint puts
+ * bones on the path, and they must not move with the switch.
+ *
  * The lengths are kept by the array of lengths they belong to. A 4.3 engine with sliders has
  * two such arrays, one for the animated pose and one for the applied pose.
  */
@@ -18,19 +23,28 @@
 const HIDDEN = new WeakMap<Int32Array, Int32Array>();
 
 /**
- * Hides every deform of a pose: keeps its length and sets the length to 0. Calls `changed` for
- * every slot whose deform it hid. Does nothing for lengths that are hidden already.
+ * Hides every deform of a pose but those of the paths among `attachments`, which are what the
+ * slots of the pose show: keeps its length and sets the length to 0. Calls `changed` for every
+ * slot whose deform it hid. Does nothing for lengths that are hidden already.
  *
  * @example
- * hideDeforms(state.deformLengths, (slot) => stampSlot(state, slot));
+ * hideDeforms(state.deformLengths, (slot) => stampSlot(state, slot), state.attachments);
  */
-export function hideDeforms(lengths: Int32Array, changed: (slot: number) => void): void {
+export function hideDeforms(
+    lengths: Int32Array,
+    changed: (slot: number) => void,
+    attachments: readonly (AttachmentData | null | undefined)[],
+): void {
     if (HIDDEN.has(lengths)) return;
-    HIDDEN.set(lengths, Int32Array.from(lengths));
+    const hidden = Int32Array.from(lengths);
+
+    HIDDEN.set(lengths, hidden);
     for (let slot = 0; slot < lengths.length; slot++) {
-        if (lengths[slot] === 0) continue;
-        lengths[slot] = 0;
-        changed(slot);
+        if (attachments[slot]?.type === 'path') hidden[slot] = 0;
+        else if (lengths[slot] !== 0) {
+            lengths[slot] = 0;
+            changed(slot);
+        }
     }
 }
 
@@ -47,7 +61,7 @@ export function showDeforms(lengths: Int32Array, changed: (slot: number) => void
     if (hidden === undefined) return;
     HIDDEN.delete(lengths);
     for (let slot = 0; slot < lengths.length; slot++) {
-        const length = Number(hidden[slot]);
+        const length = +(hidden[slot] as number);
 
         if (length === 0 || lengths[slot] !== 0) continue;
         lengths[slot] = length;

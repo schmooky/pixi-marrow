@@ -29,17 +29,17 @@ function writeOwnAxes(state: PoseState, local: Float64Array, bone: number): void
     const { world } = state;
     const l = bone * LOCAL_STRIDE;
     const o = bone * WORLD_STRIDE;
-    const rotation = Number(local[l + 2]);
-    const scaleX = Number(local[l + 3]);
-    const scaleY = Number(local[l + 4]);
+    const rotation = +(local[l + 2] as number);
+    const scaleX = +(local[l + 3] as number);
+    const scaleY = +(local[l + 4] as number);
     const sx = state.scaleX;
     const sy = state.scaleY;
-    const rx = (rotation + Number(local[l + 5])) * DEG_RAD;
-    const ry = (rotation + 90 + Number(local[l + 6])) * DEG_RAD;
+    const rx = (rotation + +(local[l + 5] as number)) * DEG_RAD;
+    const ry = (rotation + 90 + +(local[l + 6] as number)) * DEG_RAD;
     let cosX = 1;
     let sinX = rx;
-    let cosY = Number(START[START_COS]);
-    let sinY = Number(START[START_SIN]);
+    let cosY = +(START[START_COS] as number);
+    let sinY = +(START[START_SIN] as number);
 
     if (rx !== 0) {
         cosX = Math.cos(rx);
@@ -62,8 +62,8 @@ function updateRoot(state: PoseState, local: Float64Array, bone: number): void {
     const o = bone * WORLD_STRIDE;
 
     writeOwnAxes(state, local, bone);
-    world[o + 4] = Number(local[l]) * state.scaleX + state.x;
-    world[o + 5] = Number(local[l + 1]) * state.scaleY + state.y;
+    world[o + 4] = +(local[l] as number) * state.scaleX + state.x;
+    world[o + 5] = +(local[l + 1] as number) * state.scaleY + state.y;
 }
 
 /** The official `Inherit.NoRotationOrReflection`: the scale of the parent without its rotation. */
@@ -72,13 +72,13 @@ function inheritNoRotation(state: PoseState, local: Float64Array, bone: number, 
     const l = bone * LOCAL_STRIDE;
     const o = bone * WORLD_STRIDE;
     const p = parent * WORLD_STRIDE;
-    let pa = Number(world[p]);
-    let pb = Number(world[p + 1]);
-    let pc = Number(world[p + 2]);
-    let pd = Number(world[p + 3]);
-    const rotation = Number(local[l + 2]);
-    const scaleX = Number(local[l + 3]);
-    const scaleY = Number(local[l + 4]);
+    let pa = +(world[p] as number);
+    let pb = +(world[p + 1] as number);
+    let pc = +(world[p + 2] as number);
+    let pd = +(world[p + 3] as number);
+    const rotation = +(local[l + 2] as number);
+    const scaleX = +(local[l + 3] as number);
+    const scaleY = +(local[l + 4] as number);
     const sx = state.scaleX;
     const sy = state.scaleY;
     const sxi = 1 / sx;
@@ -99,8 +99,8 @@ function inheritNoRotation(state: PoseState, local: Float64Array, bone: number, 
         pc = 0;
         r = rotation - 90 + Math.atan2(pd, pb) * RAD_DEG;
     }
-    const rx = (r + Number(local[l + 5])) * DEG_RAD;
-    const ry = (r + Number(local[l + 6]) + 90) * DEG_RAD;
+    const rx = (r + +(local[l + 5] as number)) * DEG_RAD;
+    const ry = (r + +(local[l + 6] as number) + 90) * DEG_RAD;
     const la = Math.cos(rx) * scaleX;
     const lb = Math.cos(ry) * scaleY;
     const lc = Math.sin(rx) * scaleX;
@@ -124,25 +124,25 @@ function inheritNoScale(
     const l = bone * LOCAL_STRIDE;
     const o = bone * WORLD_STRIDE;
     const p = parent * WORLD_STRIDE;
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
-    const scaleX = Number(local[l + 3]);
-    const scaleY = Number(local[l + 4]);
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
+    const scaleX = +(local[l + 3] as number);
+    const scaleY = +(local[l + 4] as number);
     const sx = state.scaleX;
     const sy = state.scaleY;
     const sxi = 1 / sx;
     const syi = 1 / sy;
-    const r = Number(local[l + 2]) * DEG_RAD;
-    const rx = Number(local[l + 5]) * DEG_RAD;
-    const ry = (90 + Number(local[l + 6])) * DEG_RAD;
+    const r = +(local[l + 2] as number) * DEG_RAD;
+    const rx = +(local[l + 5] as number) * DEG_RAD;
+    const ry = (90 + +(local[l + 6] as number)) * DEG_RAD;
     let cos = 1;
     let sin = r;
     let cosX = 1;
     let sinX = rx;
-    let cosY = Number(START[START_COS]);
-    let sinY = Number(START[START_SIN]);
+    let cosY = +(START[START_COS] as number);
+    let sinY = +(START[START_SIN] as number);
 
     if (r !== 0) {
         cos = Math.cos(r);
@@ -189,11 +189,11 @@ function updateChild(state: PoseState, local: Float64Array, bone: number, parent
     const p = parent * WORLD_STRIDE;
     const l = bone * LOCAL_STRIDE;
     const o = bone * WORLD_STRIDE;
-    const x = Number(local[l]);
-    const y = Number(local[l + 1]);
+    const x = +(local[l] as number);
+    const y = +(local[l + 1] as number);
 
-    world[o + 4] = Number(world[p]) * x + Number(world[p + 1]) * y + Number(world[p + 4]);
-    world[o + 5] = Number(world[p + 2]) * x + Number(world[p + 3]) * y + Number(world[p + 5]);
+    world[o + 4] = +(world[p] as number) * x + +(world[p + 1] as number) * y + +(world[p + 4] as number);
+    world[o + 5] = +(world[p + 2] as number) * x + +(world[p + 3] as number) * y + +(world[p + 5] as number);
     if (inherit === ONLY_TRANSLATION) writeOwnAxes(state, local, bone);
     else if (inherit === NO_ROTATION_OR_REFLECTION) inheritNoRotation(state, local, bone, parent);
     else if (inherit === NO_SCALE) inheritNoScale(state, local, bone, parent, true);

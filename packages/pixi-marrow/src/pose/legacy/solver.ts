@@ -1,5 +1,5 @@
 import { LOCAL_STRIDE, type PoseState } from '../state';
-import { cacheOf, type UpdateCache } from './cache';
+import { cacheOf, showsForeignPath, type UpdateCache } from './cache';
 import { createPhysicsState, PHYSICS_UPDATE, setPhysicsToSetupPose } from './physics-state';
 import type { Rig } from './rig';
 import { stampBone } from './stamps';
@@ -43,15 +43,21 @@ export interface Solver {
     /** Per constraint: 1 when a timeline changed its values since the world transforms were last computed. */
     readonly noted: Uint8Array;
     /**
-     * Per group of the update cache: 1 when it has a physics constraint and its last run changed
-     * one of its bones or left the constraint in motion. Such a group runs in the next update
-     * whatever else happens.
+     * Per group of the update cache: 1 when its world transforms are compared and its last run
+     * changed one of its bones or left a physics constraint in motion. Such a group runs in the
+     * next update whatever else happens.
      */
     restless: Uint8Array;
     /** How many groups are restless. */
     restlessCount: number;
     /** True when the next update computes every world transform: after a command that may change any of them. */
     all: boolean;
+    /**
+     * True while the slot of a path constraint may show a path of another slot, as
+     * `showsForeignPath` finds it. Then every update computes every world transform. A skin that
+     * becomes active then gets an update cache of its own, sorted for that path too.
+     */
+    foreign: boolean;
     /**
      * Above 1 while the skeleton is busy: most of its bones got a new stamp when it was last
      * looked at. Then an update computes everything without looking, and counts this down. At 1
@@ -85,8 +91,12 @@ export interface Solver {
  * Bones that become active or inactive are stamped. The stamps must be open.
  */
 export function useSkin(solver: Solver): void {
-    const cache = cacheOf(solver.rig, solver.pose.skin);
-    const active = solver.pose.active;
+    const { rig, pose } = solver;
+    const active = pose.active;
+
+    // the official sort also reads the path that a slot shows now
+    solver.foreign = showsForeignPath(rig.plan, pose.attachments, active.length);
+    const cache = cacheOf(rig, pose.skin, solver.foreign ? pose.attachments : undefined);
 
     for (let bone = 0; bone < active.length; bone++) {
         if (active[bone] !== cache.boneActive[bone]) stampBone(solver.pose, bone);
@@ -133,6 +143,7 @@ export function createSolver(rig: Rig, pose: PoseState): Solver {
         restless: new Uint8Array(cache.groups.count),
         restlessCount: 0,
         all: true,
+        foreign: false,
         busy: 0,
         busyFor: 0,
         compares: false,

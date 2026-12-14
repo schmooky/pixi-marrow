@@ -3,7 +3,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { viewOf } from '../../src/api/view-of';
 import { type MarrowAsset, MarrowSpine, type PerfEntry, type PerfFeature } from '../../src/index';
 import { loadMeshCode } from '../../src/render/mesh-code';
-import type { SkeletonView } from '../../src/render/skeleton-view';
 import type { CoverSlot } from '../render/cover-rig';
 import { outlineOf, PENTAGON, pageTextures, setPolygon } from '../render/cuts';
 import { coverAsset, drawWith, fakeRenderer } from './cover-asset';
@@ -345,10 +344,10 @@ describe('the rows of the perf report about the cuts of overdraw', () => {
             const spine = create(await coverAsset(BEHIND));
 
             // a caller of the view that only says that edges move
-            const view: SkeletonView = Reflect.get(spine, 'skeletonView');
+            const view = viewOf(spine);
 
             spine.update(FRAME);
-            view.beforeDraw(true);
+            view?.beforeDraw(true);
 
             expect(await row(spine, 'occlusion')).toMatchObject({
                 value: 'off',

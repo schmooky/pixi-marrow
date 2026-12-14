@@ -1,6 +1,6 @@
-import { MarrowError } from '../../base/errors';
 import type { AttachmentData } from '../../model/attachments';
 import { forgetDeform } from '../shared/deform-switch';
+import { refuse } from '../shared/limits';
 import type { PoseState } from '../state';
 import { factsOf, type Rig } from './rig';
 import { type Solver, setConstraintsToSetupPose, useSkin } from './solver';
@@ -82,19 +82,22 @@ function attachAll(rig: Rig, pose: PoseState, newSkin: number, oldSkin: number):
     }
 }
 
-/**
- * The official `Skeleton.setSkin`. -1 is no skin. A new skin gets the update cache sorted for it,
- * which decides the bones and constraints that are active.
- */
-export function setSkin(rig: Rig, pose: PoseState, solver: Solver, skin: number): void {
-    const { slots } = rig.model;
+/** Throws a `MarrowError` unless `skin` is a skin of the model, one that `combineSkins` made, or -1 for none. */
+export function checkSkin(rig: Rig, skin: number): void {
     const count = rig.lookup.skinCount;
 
     if (!Number.isInteger(skin) || skin < -1 || skin >= count || (skin >= 0 && rig.lookup.skin(skin) === undefined)) {
-        throw new MarrowError('invalid-option', `The skeleton has no skin ${skin}. It has ${count} skins.`, {
-            fix: 'Pass an index into the skin list of the model, one that combineSkins made, or -1 for no skin.',
-        });
+        throw refuse(skin, `a skin index below ${count}, or -1 for no skin`);
     }
+}
+
+/**
+ * The official `Skeleton.setSkin` for a skin that {@link checkSkin} let pass. -1 is no skin. A new
+ * skin gets the update cache sorted for it, which decides the bones and constraints that are active.
+ */
+export function setSkin(rig: Rig, pose: PoseState, solver: Solver, skin: number): void {
+    const { slots } = rig.model;
+
     if (skin === pose.skin) return;
     if (skin !== -1) {
         if (pose.skin !== -1) {

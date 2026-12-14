@@ -48,9 +48,9 @@ function beforeFirstKey(
     moved: Uint8Array,
     bone: number,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const setup = Number(setupPose[i]);
-    const current = Number(local[i]);
+    const alpha = +(SHARED[ALPHA] as number);
+    const setup = +(setupPose[i] as number);
+    const current = +(local[i] as number);
     let next = setup;
 
     if (blend === FIRST) next = current + (setup - current) * alpha;
@@ -81,14 +81,14 @@ export function applyRelative(
     sumFirst: boolean,
     moved: Uint8Array,
 ): void {
-    const time = Number(SHARED[TIME]);
-    const alpha = Number(SHARED[ALPHA]);
+    const time = +(SHARED[TIME] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     const { frames, curves, target } = timeline;
     const i = target * LOCAL_STRIDE + property;
     const n = frames.length;
     let key = n - 2;
 
-    if (time < Number(frames[0])) {
+    if (time < +(frames[0] as number)) {
         beforeFirstKey(local, setupPose, i, blend, moved, target);
 
         return;
@@ -96,41 +96,41 @@ export function applyRelative(
     if (n > LONG_KEYS * 2) key = searchLong(frames, 2, SHARED, TIME);
     else {
         for (let k = 2; k < n; k += 2) {
-            if (Number(frames[k]) > time) {
+            if (+(frames[k] as number) > time) {
                 key = k - 2;
                 break;
             }
         }
     }
-    const curveType = Number(curves[key >> 1]);
-    let value = Number(frames[key + 1]);
+    const curveType = +(curves[key >> 1] as number);
+    let value = +(frames[key + 1] as number);
 
     if (curveType === CURVE_LINEAR) {
-        const before = Number(frames[key]);
+        const before = +(frames[key] as number);
 
-        value += (Number(frames[key + 3]) - value) * ((time - before) / (Number(frames[key + 2]) - before));
+        value += (+(frames[key + 3] as number) - value) * ((time - before) / (+(frames[key + 2] as number) - before));
     } else if (curveType !== CURVE_STEPPED) {
         // the straight piece of the curve that holds the time runs from x, y to endX, endY
         const c = curveType - CURVE_BEZIER;
         const end = c + CURVE_BEZIER_SIZE;
-        let x = Number(frames[key]);
-        let endX = Number(curves[c]);
-        let endY = Number(curves[c + 1]);
+        let x = +(frames[key] as number);
+        let endX = +(curves[c] as number);
+        let endY = +(curves[c + 1] as number);
 
         if (!(endX > time)) {
             let at = c + 2;
 
-            while (at < end && !(Number(curves[at]) >= time)) at += 2;
-            x = Number(curves[(at < end ? at : end) - 2]);
-            value = Number(curves[(at < end ? at : end) - 1]);
+            while (at < end && !(+(curves[at] as number) >= time)) at += 2;
+            x = +(curves[(at < end ? at : end) - 2] as number);
+            value = +(curves[(at < end ? at : end) - 1] as number);
             // after the last sample the piece ends at the next key
-            endX = at < end ? Number(curves[at]) : Number(frames[key + 2]);
-            endY = at < end ? Number(curves[at + 1]) : Number(frames[key + 3]);
+            endX = at < end ? +(curves[at] as number) : +(frames[key + 2] as number);
+            endY = at < end ? +(curves[at + 1] as number) : +(frames[key + 3] as number);
         }
         value += ((time - x) / (endX - x)) * (endY - value);
     }
-    const current = Number(local[i]);
-    const setup = Number(setupPose[i]);
+    const current = +(local[i] as number);
+    const setup = +(setupPose[i] as number);
     let next = 0;
 
     if (blend === SETUP) next = setup + value * alpha;
@@ -159,10 +159,10 @@ function mixScale(
     moved: Uint8Array,
     bone: number,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const current = Number(local[i]);
-    const setup = Number(setupPose[i]);
-    const value = Number(values[v]) * setup;
+    const alpha = +(SHARED[ALPHA] as number);
+    const current = +(local[i] as number);
+    const setup = +(setupPose[i] as number);
+    const value = +(values[v] as number) * setup;
     const base = blend === SETUP ? setup : current;
     let next = 0;
 
@@ -202,12 +202,12 @@ export function applyScaleValue(
     values: Float64Array,
     moved: Uint8Array,
 ): void {
-    const time = Number(SHARED[TIME]);
-    const alpha = Number(SHARED[ALPHA]);
+    const time = +(SHARED[TIME] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     const { frames, curves, target } = timeline;
     const i = target * LOCAL_STRIDE + property;
 
-    if (time < Number(frames[0])) {
+    if (time < +(frames[0] as number)) {
         beforeFirstKey(local, setupPose, i, blend, moved, target);
 
         return;
@@ -218,9 +218,9 @@ export function applyScaleValue(
 
         return;
     }
-    const current = Number(local[i]);
-    const setup = Number(setupPose[i]);
-    const value = Number(values[0]) * setup;
+    const current = +(local[i] as number);
+    const setup = +(setupPose[i] as number);
+    const value = +(values[0] as number) * setup;
     let next = value;
 
     if (blend === ADD) next = v41 ? current + (value - setup) : current + value - setup;
@@ -247,36 +247,36 @@ export function applyRelativePair(
     values: Float64Array,
     moved: Uint8Array,
 ): void {
-    const time = Number(SHARED[TIME]);
-    const alpha = Number(SHARED[ALPHA]);
+    const time = +(SHARED[TIME] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     const { frames, curves, target } = timeline;
     const i = target * LOCAL_STRIDE + property;
 
-    if (time < Number(frames[0])) {
+    if (time < +(frames[0] as number)) {
         beforeFirstKey(local, setupPose, i, blend, moved, target);
         beforeFirstKey(local, setupPose, i + 1, blend, moved, target);
 
         return;
     }
     const key = search(frames, 3);
-    const curveType = Number(curves[key / 3]);
-    let first = Number(frames[key + 1]);
-    let second = Number(frames[key + 2]);
+    const curveType = +(curves[key / 3] as number);
+    let first = +(frames[key + 1] as number);
+    let second = +(frames[key + 2] as number);
 
     if (curveType === CURVE_LINEAR) {
-        const before = Number(frames[key]);
-        const t = (time - before) / (Number(frames[key + 3]) - before);
+        const before = +(frames[key] as number);
+        const t = (time - before) / (+(frames[key + 3] as number) - before);
 
-        first += (Number(frames[key + 4]) - first) * t;
-        second += (Number(frames[key + 5]) - second) * t;
+        first += (+(frames[key + 4] as number) - first) * t;
+        second += (+(frames[key + 5] as number) - second) * t;
     } else if (curveType !== CURVE_STEPPED) {
         bezierPair(frames, curves, key, values);
-        first = Number(values[0]);
-        second = Number(values[1]);
+        first = +(values[0] as number);
+        second = +(values[1] as number);
     }
     for (let v = 0; v < 2; v++) {
-        const current = Number(local[i + v]);
-        const setup = Number(setupPose[i + v]);
+        const current = +(local[i + v] as number);
+        const setup = +(setupPose[i + v] as number);
         const value = v === 0 ? first : second;
         let next = 0;
 
@@ -304,36 +304,36 @@ export function applyScalePair(
     values: Float64Array,
     moved: Uint8Array,
 ): void {
-    const time = Number(SHARED[TIME]);
-    const alpha = Number(SHARED[ALPHA]);
+    const time = +(SHARED[TIME] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     const { frames, curves, target } = timeline;
     const i = target * LOCAL_STRIDE + LOCAL_SCALE_X;
 
-    if (time < Number(frames[0])) {
+    if (time < +(frames[0] as number)) {
         beforeFirstKey(local, setupPose, i, blend, moved, target);
         beforeFirstKey(local, setupPose, i + 1, blend, moved, target);
 
         return;
     }
     const key = search(frames, 3);
-    const curveType = Number(curves[key / 3]);
+    const curveType = +(curves[key / 3] as number);
 
     if (curveType === CURVE_LINEAR) {
-        const before = Number(frames[key]);
-        const t = (time - before) / (Number(frames[key + 3]) - before);
-        const first = Number(frames[key + 1]);
-        const second = Number(frames[key + 2]);
+        const before = +(frames[key] as number);
+        const t = (time - before) / (+(frames[key + 3] as number) - before);
+        const first = +(frames[key + 1] as number);
+        const second = +(frames[key + 2] as number);
 
-        values[0] = first + (Number(frames[key + 4]) - first) * t;
-        values[1] = second + (Number(frames[key + 5]) - second) * t;
+        values[0] = first + (+(frames[key + 4] as number) - first) * t;
+        values[1] = second + (+(frames[key + 5] as number) - second) * t;
     } else if (curveType === CURVE_STEPPED) {
-        values[0] = Number(frames[key + 1]);
-        values[1] = Number(frames[key + 2]);
+        values[0] = +(frames[key + 1] as number);
+        values[1] = +(frames[key + 2] as number);
     } else bezierPair(frames, curves, key, values);
     for (let v = 0; v < 2; v++) {
-        const setup = Number(setupPose[i + v]);
-        const current = Number(local[i + v]);
-        const value = Number(values[v]) * setup;
+        const setup = +(setupPose[i + v] as number);
+        const current = +(local[i + v] as number);
+        const value = +(values[v] as number) * setup;
         const next = blend === ADD ? current + (value - setup) : value;
 
         if (alpha !== 1) {
@@ -357,16 +357,16 @@ export function applyInherit(
     direction: number,
     moved: Uint8Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const { frames, target } = timeline;
     let mode = setupInherit[target] ?? 0;
 
     if (direction === MIX_OUT) {
         if (blend !== SETUP) return;
-    } else if (time < Number(frames[0])) {
+    } else if (time < +(frames[0] as number)) {
         if (blend !== SETUP && blend !== FIRST) return;
     } else {
-        mode = Number(frames[search(frames, 2) + 1]);
+        mode = +(frames[search(frames, 2) + 1] as number);
     }
     // the array holds bytes: compare what it will hold
     if (inherit[target] !== (mode & 255)) {

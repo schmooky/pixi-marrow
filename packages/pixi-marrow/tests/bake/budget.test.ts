@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { addBakedClips, type BakedClip, bakeAnimation, bakedBytes, setBakeBudget } from '../../src/bake';
-import { playBaked } from '../../src/bake/playback';
+import { type BakeHost, playBaked } from '../../src/bake/playback';
 import { BAKE_BUDGET, type Baker, bakesOf, type ModelBakes } from '../../src/bake/store';
 import { importSkeleton, loadPoseEngine, MarrowError, type SkeletonModel } from '../../src/core';
 import { MarrowSpine } from '../../src/index';
@@ -173,6 +173,111 @@ describe('the byte budget of baked clips', () => {
         expect(tally.budget).toBe(BAKE_BUDGET);
         expect(tally.evicted).toBe(0);
         expect(tally.bytes).toBe(bytes.walk);
+    });
+});
+
+/*
+ * A clip that an instance plays is in use, however seldom that instance updates. An audit found
+ * that 100 instances of another animation aged it in 6 frames: the clip of a throttled instance
+ * went, the instance played on from bytes that nothing counted, and the next one baked it again.
+ */
+describe('the clip that an instance holds', () => {
+    /** A model of its own with a baker that answers at once, and the bytes of three of its clips. */
+    async function scene() {
+        const model = await importSkeleton(fixtureFiles('4.2/spineboy-pro.skel').skeleton);
+        const createEngine = await loadPoseEngine(model);
+        const host: BakeHost = { model, createEngine, bakeLater: (work) => void whileSteps(work) };
+        const bytes = await Promise.all(
+            ['walk', 'run', 'jump'].map(async (name) => bakedBytes(await bakeAnimation(model, name))),
+        );
+        /** An instance that plays an animation, placed as a display object places it. */
+        const playing = (name: string) => {
+            const engine = createEngine();
+
+            engine.state.scaleY = -1;
+            engine.state.yDown = true;
+            const tally = playBaked(host, engine, null);
+
+            engine.setAnimation(0, animationIndex(model, name), true);
+
+            return { engine, tally };
+        };
+
+        return { model, bakes: bakesOf(model), bytes: bytes as [number, number, number], playing };
+    }
+
+    const whileSteps = (work: { step(): boolean }): void => {
+        while (!work.step());
+    };
+
+    it('never goes for the budget, and goes once the instance plays something else', async () => {
+        const { model, bakes, bytes, playing } = await scene();
+        const [walk, run, jump] = bytes;
+
+        setBakeBudget({ model }, walk + run + jump - 1);
+        // an instance off the screen updates seldom: here, twice
+        const slow = playing('walk');
+
+        slow.engine.update(1 / 60);
+        slow.engine.update(1 / 60);
+        expect(slow.tally.baked).toBe(1);
+        // 100 instances play run, which uses the clips of the model 1400 times
+        const crowd = Array.from({ length: 100 }, () => playing('run'));
+
+        for (let frame = 0; frame < 14; frame++) for (const { engine } of crowd) engine.update(1 / 60);
+        expect(bakes.bytes).toBe(walk + run);
+        // a new instance plays jump, which finds no room: walk is held and run is in use
+        const late = playing('jump');
+
+        for (let i = 0; i < 3; i++) late.engine.update(1 / 60);
+        expect(bakes.evicted).toBe(0);
+        expect(bakes.bytes).toBe(walk + run);
+        expect(late.tally.baked).toBe(0);
+        expect(late.tally.last).toContain('does not fit the byte budget');
+        // the slow instance plays on from the clip that the store still counts
+        slow.engine.update(15 / 60);
+        expect(slow.tally.baked).toBe(2);
+        // it stops, as a destroyed display object does: the clip is out of use after a while
+        slow.engine.clearTracks();
+        for (let frame = 0; frame < 7; frame++) for (const { engine } of crowd) engine.update(1 / 60);
+        for (let i = 0; i < 3; i++) late.engine.update(1 / 60);
+        expect(bakes.evicted).toBe(1);
+        expect(bakes.bytes).toBe(run + jump);
+        expect(late.tally.baked).toBeGreaterThan(0);
+    });
+
+    it('stays when the budget shrinks while an instance plays it', async () => {
+        const { model, bakes, bytes, playing } = await scene();
+        const slow = playing('walk');
+
+        slow.engine.update(1 / 60);
+        slow.engine.update(1 / 60);
+        const crowd = Array.from({ length: 100 }, () => playing('run'));
+
+        for (let frame = 0; frame < 14; frame++) for (const { engine } of crowd) engine.update(1 / 60);
+        for (const { engine } of crowd) engine.clearTracks();
+        // run aged with walk: nobody plays it. Walk is in the hand of the slow instance
+        for (let i = 0; i < 700; i++) bakes.find(-1, animationIndex(model, 'death'), null);
+        setBakeBudget({ model }, 0);
+        expect(bakes.evicted).toBe(1);
+        expect(bakes.bytes).toBe(bytes[0]);
+    });
+
+    it('does not keep the playback of an instance that is gone', async () => {
+        const { model, bakes, playing } = await scene();
+        const holders = Reflect.get(bakes, 'holders') as Set<WeakRef<object>>;
+
+        for (let i = 0; i < 40; i++) playing('walk');
+        expect(holders.size).toBe(40);
+        globalThis.gc?.();
+        // a collection may come late, so give it some turns
+        for (let turn = 0; turn < 20 && holders.size >= 40; turn++) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            globalThis.gc?.();
+            // a look at the room forgets the playbacks that were collected
+            setBakeBudget({ model }, bakes.budget);
+        }
+        expect(holders.size).toBeLessThan(40);
     });
 });
 

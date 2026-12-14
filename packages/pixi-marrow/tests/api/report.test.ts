@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildReport } from '../../src/api/report';
+import { viewOf } from '../../src/api/view-of';
 import { type MarrowAsset, MarrowSpine, type PerfEntry, type PerfFeature } from '../../src/index';
 import { touchPose } from '../../src/pose/state';
 import { inspectView } from '../../src/render/inspect';
 import { loadMeshCode } from '../../src/render/mesh-code';
-import type { SkeletonView } from '../../src/render/skeleton-view';
 import type { CoverSlot } from '../render/cover-rig';
 import { coverAsset, filesAsset } from './cover-asset';
 import { FRAME, fixtureAsset } from './helpers';
@@ -429,8 +429,10 @@ describe('the perf report of a display object', () => {
 
         it('state 32-bit indices for a layout with more than 65535 vertices', async () => {
             const spine = await fixture('4.2/coin-pro.skel');
-            const view: SkeletonView = Reflect.get(spine, 'skeletonView');
+            const view = viewOf(spine);
             const { asset, engine } = spine;
+
+            if (view === undefined) throw new Error('the display object has no view');
             const rows = buildReport({
                 model: asset.model,
                 atlas: asset.atlas,

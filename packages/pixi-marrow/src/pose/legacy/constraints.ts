@@ -1,6 +1,7 @@
 import { MarrowError } from '../../base/errors';
 import type { ConstraintData, PathConstraintData, PhysicsConstraintData } from '../../model/constraints';
 import type { SkeletonModel, SkinData } from '../../model/model';
+import { stepRuns } from '../shared/limits';
 
 /** Constraint kind code: an IK constraint. */
 export const C_IK = 0;
@@ -198,7 +199,7 @@ function boneOf(data: ConstraintData, bone: number, firstBone: Int32Array, role:
 }
 
 /** Adds the bones a weighted attachment lists: per vertex a count, then that many bone indices. */
-function addWeightBones(weights: Int16Array, boneCount: number, found: Set<number>): void {
+export function addWeightBones(weights: Int16Array, boneCount: number, found: Set<number>): void {
     for (let i = 0; i < weights.length; ) {
         const end = i + 1 + (weights[i] ?? 0);
 
@@ -280,7 +281,7 @@ function partsOf(model: SkeletonModel, data: ConstraintData, firstBone: Int32Arr
             throw nowhere(data, `has the constrained bone ${data.bone}, which does not exist`);
         }
         // the official update subtracts the step from the time that passed until less than a step is left
-        if (data.step <= 0) throw nowhere(data, `has the step ${data.step}, with which an update never ends`);
+        if (!stepRuns(data.step)) throw nowhere(data, `has the step ${data.step}, with which an update never ends`);
 
         return { bones: Int16Array.of(data.bone), target: -1, targetBone: data.bone };
     }
@@ -375,7 +376,7 @@ function physicsTables(model: SkeletonModel): Pick<ConstraintPlan, 'physics' | '
     model.constraints.forEach((data, i) => {
         if (data.type !== 'physics') return;
         physics.push(i);
-        numbers.push(...physicsNumbers(data, Number(model.bones.lengths[data.bone])));
+        numbers.push(...physicsNumbers(data, +(model.bones.lengths[data.bone] as number)));
         global.push(physicsGlobalBits(data));
     });
 

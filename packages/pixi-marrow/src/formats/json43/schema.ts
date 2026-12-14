@@ -175,11 +175,7 @@ export interface JsonSliderConstraint extends JsonConstraintBase {
 
 /** One entry of `constraints`. */
 export type JsonConstraint =
-    | JsonIkConstraint
-    | JsonTransformConstraint
-    | JsonPathConstraint
-    | JsonPhysicsConstraint
-    | JsonSliderConstraint;
+    JsonIkConstraint | JsonTransformConstraint | JsonPathConstraint | JsonPhysicsConstraint | JsonSliderConstraint;
 
 /** The `sequence` object of a region or mesh attachment. */
 export interface JsonSequence {

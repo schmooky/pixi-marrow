@@ -114,9 +114,9 @@ const NO_MARKS = new Int32Array(0);
 export function bonesMoved(state: PoseState, list: Int16Array | null, bone: number, seen: number): boolean {
     const { boneStamps } = state;
 
-    if (list === null) return isNewer(Number(boneStamps[bone]), seen);
+    if (list === null) return isNewer(+(boneStamps[bone] as number), seen);
     for (let i = 0; i < list.length; i++) {
-        if (isNewer(Number(boneStamps[Number(list[i])]), seen)) return true;
+        if (isNewer(+(boneStamps[+(list[i] as number)] as number), seen)) return true;
     }
 
     return false;
@@ -142,7 +142,7 @@ export function clipsMoved(state: PoseState, visible: VisibleList, bones: Int16A
         last = clip;
         const attachment = shown[clip];
 
-        if (isNewer(Number(state.slotStamps[clip]), seen)) return true;
+        if (isNewer(+(state.slotStamps[clip] as number), seen)) return true;
         if (attachment?.type !== 'clipping') continue;
         if (bonesMoved(state, attachment.bones === null ? null : weightBones(attachment), i16(bones, clip), seen)) {
             return true;
@@ -283,7 +283,7 @@ export function poseEntries(
         const slot = i32(slots, entry);
         const vertices = i32(counts, entry);
         const start = i32(first, entry);
-        const newer = all || isNewer(Number(slotStamps[slot]), seen);
+        const newer = all || isNewer(+(slotStamps[slot] as number), seen);
 
         // a hollow entry has no vertex to place or to color
         if (vertices === 0) continue;
@@ -299,7 +299,7 @@ export function poseEntries(
         from = Math.min(from, start);
         to = Math.max(to, start + vertices);
         cut ||= i16(clips, i) !== NO_CLIP;
-        if (element !== undefined) marks[marksAt + entry] = Number(marks[marksAt + entry]) | POSITIONS_CHANGED;
+        if (element !== undefined) marks[marksAt + entry] = +(marks[marksAt + entry] as number) | POSITIONS_CHANGED;
         if (newer) colorEntry(pass, template, state, hasDark, entry, slot, element);
     }
     if (placed > 0 && element !== undefined) element.dirty = true;

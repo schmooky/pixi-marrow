@@ -15,13 +15,13 @@ const NO_OFFSETS = new Float64Array(6);
  * there. Nothing can tell: a slider that a bone drives sets its time before every use.
  */
 function followBone(pose: Pose43, plan: SliderPlan): void {
-    const duration = Number(pose.rig.clips[plan.animation]?.duration);
+    const duration = +(pose.rig.clips[plan.animation]?.duration as number);
 
     if (plan.local) validateLocal(pose, plan.bone);
     readProperty(pose, plan.bone, NO_OFFSETS, plan.property, plan.local);
-    let time = plan.offset + (Number(V[SOURCE]) - plan.propertyOffset) * plan.scale;
+    let time = plan.offset + (+(V[SOURCE] as number) - plan.propertyOffset) * plan.scale;
 
-    if (plan.loop) time = duration + (time % duration);
+    if (plan.loop && duration !== 0) time = duration + (time % duration);
     else time = Math.max(0, time);
     pose.solve.applied[plan.at + SLIDER_TIME] = time;
 }
@@ -36,7 +36,7 @@ export function solveSlider(pose: Pose43, plan: SliderPlan): void {
     const { applied } = solve;
     const target = solve.split?.applied;
     const clip = pose.rig.clips[plan.animation];
-    const mix = Number(applied[plan.at + SLIDER_MIX]);
+    const mix = +(applied[plan.at + SLIDER_MIX] as number);
 
     if (mix === 0 || target === undefined || clip === undefined) return;
     const { duration, timelines } = clip;
@@ -46,9 +46,9 @@ export function solveSlider(pose: Pose43, plan: SliderPlan): void {
         if (pose.state.active[plan.bone] !== 1) return;
         followBone(pose, plan);
     }
-    for (let i = 0; i < bones.length; i++) modifyLocal(pose, Number(bones[i]));
+    for (let i = 0; i < bones.length; i++) modifyLocal(pose, +(bones[i] as number));
     // the official Animation.apply, with the time of the slider as the time and as the last time
-    let time = Number(applied[plan.at + SLIDER_TIME]);
+    let time = +(applied[plan.at + SLIDER_TIME] as number);
     let lastTime = time;
 
     if (plan.loop && duration !== 0) {

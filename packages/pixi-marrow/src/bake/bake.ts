@@ -13,7 +13,8 @@ import { bakesOf } from './store';
  *
  * Throws a `MarrowError` for an animation or a skin the skeleton lacks, with the valid names.
  * It throws for a skeleton whose skins turn on a physics constraint or a slider too: their pose
- * depends on more than the time of the animation.
+ * depends on more than the time of the animation. It throws for a rate that gives the clip more
+ * than 100000 frames.
  *
  * @param animation The name of the animation, or its index in the model.
  *

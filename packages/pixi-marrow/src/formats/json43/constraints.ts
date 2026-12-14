@@ -25,7 +25,11 @@ const SPACING_MODES: readonly PathConstraintData['spacingMode'][] = ['length', '
 const ROTATE_MODES: readonly PathConstraintData['rotateMode'][] = ['tangent', 'chain', 'chainScale'];
 const TRANSFORM_PROPERTIES: readonly TransformProperty[] = ['rotate', 'x', 'y', 'scaleX', 'scaleY', 'shearY'];
 
-function boneList(names: readonly string[] | undefined, user: string, ctx: ImportContext): Int16Array {
+/**
+ * The indices of a list of bone names. An object with a `length` is not a list: a copy of it
+ * would make room for names that it does not hold.
+ */
+export function boneList(names: readonly string[] | undefined, user: string, ctx: ImportContext): Int16Array {
     return Int16Array.from(requireList(names, `The bone list of ${user}`), (name) => ctx.bones.require(name, user));
 }
 
@@ -166,6 +170,12 @@ function readPhysics(
     ctx: ImportContext,
 ): PhysicsConstraintData {
     const user = `Physics constraint "${name}"`;
+    const fps = map.fps ?? 60;
+
+    // The official reader stores 1 / fps as it is. With an FPS of 0 the step has no end, and the
+    // official update makes no step. Below 0, above a million or with no number, it takes steps
+    // without an end
+    if (typeof fps !== 'number' || !(1 / fps >= 1e-6)) throw invalid(`${user} has an FPS that is not 0 to 1,000,000.`);
 
     return {
         type: 'physics',
@@ -179,7 +189,7 @@ function readPhysics(
         scaleYMode: scaleYMode(map.scaleY, user),
         shearX: map.shearX ?? 0,
         limit: map.limit ?? 5000,
-        step: 1 / (map.fps ?? 60),
+        step: 1 / fps,
         inertia: map.inertia ?? 0.5,
         strength: map.strength ?? 100,
         damping: map.damping ?? 0.85,

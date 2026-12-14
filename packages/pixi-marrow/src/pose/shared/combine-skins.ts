@@ -1,5 +1,5 @@
-import { MarrowError } from '../../base/errors';
 import type { SkeletonModel, SkinAttachment, SkinData } from '../../model/model';
+import { refuse } from './limits';
 import type { AttachmentLookup } from './lookup';
 
 /** Orders skin attachments as a model does: by slot, then by name in UTF-16 code unit order. */
@@ -131,11 +131,10 @@ export function changeSkin(lookup: AttachmentLookup, model: SkeletonModel, befor
 export function combineSkins(lookup: AttachmentLookup, model: SkeletonModel, skins: readonly number[]): number {
     const own = model.skins.length;
 
-    for (const part of skins) {
+    // a list that is none has no skin that the model has
+    for (const part of Array.isArray(skins) ? skins : [skins]) {
         if (!Number.isInteger(part) || part < 0 || part >= own) {
-            throw new MarrowError('invalid-data', `The skeleton has no skin ${part}. It has ${own} skins.`, {
-                fix: 'Combine indices into the skin list of the model.',
-            });
+            throw refuse(part, `a skin index below ${own}, in an array`);
         }
     }
     if (skins.length < 2) return skins[0] ?? -1;

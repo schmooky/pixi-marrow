@@ -9,6 +9,7 @@ import type { PoseState } from '../pose/state';
 import type { ViewInserts } from './attach-work';
 import { layoutSlots, type SlotLayout } from './batch-layout';
 import { measureEntries, ViewBox } from './bounds';
+import { loadCanvasCode } from './canvas-code';
 import { clipCode, clipCodeMissing } from './clip-code';
 import { CoverTest } from './cover';
 import { type CutChoice, CutState } from './cut-state';
@@ -16,7 +17,7 @@ import { checkPose } from './entry-pose';
 import { type DrawGate, drawsPlain, type EdgeBend } from './gate';
 import type { ViewParts } from './inspect';
 import { releaseTemplate } from './layouts';
-import { wantMeshCode } from './mesh-code';
+import { loadMeshCode } from './mesh-code';
 import type { RenderMode } from './mode';
 import { pageSources } from './pages';
 import { ViewPaints } from './paints';
@@ -40,9 +41,6 @@ export interface SkeletonViewOptions extends CutChoice {
     /** `auto` draws views of the mesh mode with `gpu` instanced where it pays, `on` where it can. See `instance-pipe.ts`. */
     instancing?: 'auto' | 'on' | 'off' | undefined;
 }
-
-/** A view looks at its page textures in one update of this many. A power of two. */
-const PAGE_POLL = 64;
 
 /**
  * Draws one skeleton instance with Pixi from its pose, in one of two modes.
@@ -117,8 +115,6 @@ export class SkeletonView implements DrawGate {
     private restyle = true;
     /** True when the layout holds polygons or regions without a vertex: cuts that every draw makes. */
     private baked = false;
-    /** Counts the updates between two looks at the page textures. */
-    private polled = 0;
     private destroyed = false;
     /** True once a renderer could not batch the skeleton. */
     private refused = false;
@@ -168,7 +164,7 @@ export class SkeletonView implements DrawGate {
         });
         this.stats.renderMode = this.paints.pick(this.choice, this.slots.plain, false) ?? 'batched';
         // a view that is made for the mesh mode asks for its code, also after a load that failed
-        if (this.paints.waits) wantMeshCode();
+        if (this.paints.waits) void loadMeshCode();
         this.baked = this.template.tightOffsets.length > 0 || this.template.hollow.includes(1);
     }
 
@@ -183,7 +179,7 @@ export class SkeletonView implements DrawGate {
     set renderMode(mode: RenderMode) {
         this.choice = mode;
         this.restyle = true;
-        if (mode === 'mesh') wantMeshCode();
+        if (mode === 'mesh') void loadMeshCode();
     }
 
     /**
@@ -200,7 +196,7 @@ export class SkeletonView implements DrawGate {
     update(state: PoseState): void {
         checkPose(this.destroyed, state.model === this.model);
         const { pass, paints, seen, stats } = this;
-        const stale = this.outdated() || state.skin !== this.template.skin;
+        const stale = this.cutState.outdated() || state.skin !== this.template.skin;
         const same = state === this.last && state.version === pass.seen && !pass.all;
 
         stats.frameBytes = 0;
@@ -276,20 +272,28 @@ export class SkeletonView implements DrawGate {
     /** Draws with meshes from now on, and nothing until their code is loaded: a renderer cannot batch the skeleton. */
     refuseBatch(): void {
         this.refused = true;
-        this.restyle = true;
-        this.seen.dirty = true;
-        wantMeshCode();
-        if (this.last !== undefined && !this.destroyed) this.update(this.last);
+        this.redo(loadMeshCode());
     }
 
     /** Draws in the canvas mode from now on, or with the GPU again, see {@link DrawGate.useCanvas}. Both cuts of overdraw are off from then on. */
     useCanvas(flat: boolean): void {
         if (flat === this.paints.flat) return;
         this.paints.flat = flat;
+        if (flat) this.cutState.forbid('canvas');
+        this.redo(flat ? loadCanvasCode() : undefined);
+    }
+
+    /**
+     * Picks the mode again and draws the last pose in it. A skeleton at rest gets no update, so
+     * it is drawn once more when the code its mode waits for arrives.
+     */
+    private redo(code?: Promise<void>): void {
         this.restyle = true;
         this.seen.dirty = true;
-        if (flat) this.cutState.forbid('canvas');
         if (this.last !== undefined && !this.destroyed) this.update(this.last);
+        void code?.then(() => {
+            if (this.paints.due) this.redo();
+        });
     }
 
     /** The state of the view as it is, for `inspectView` and the debug overlays, which load on demand. */
@@ -312,18 +316,6 @@ export class SkeletonView implements DrawGate {
         this.last = undefined;
         const none = { drawCalls: 0, maskDraws: 0, clips: 0, indices: 0, vertices: 0, bufferBytes: 0 };
         Object.assign(this.stats, none, { tightRanges: 0, coveredSlots: 0 });
-    }
-
-    /**
-     * Whether the vertex ranges must be laid out again for other outlines or other page textures.
-     * The textures are looked at in one update of {@link PAGE_POLL}. A draw that leaves something
-     * out looks at them itself, so a texture that changed never reaches the screen with a cut.
-     */
-    private outdated(): boolean {
-        if (this.cutState.changed) return true;
-        this.polled = (this.polled + 1) & (PAGE_POLL - 1);
-
-        return this.polled === 1 && this.cutState.pagesMoved();
     }
 
     /** Adds the child that calls {@link beforeDraw} in the mesh mode, once the view cuts. */

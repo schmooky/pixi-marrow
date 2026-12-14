@@ -42,13 +42,15 @@ function readEntry(line: string | undefined): Entry | null {
 
 const int = (text: string | undefined): number => Number.parseInt(text ?? '', 10);
 
+const EXPORT_FIX = 'Export the atlas again from Spine or the texture packer.';
+
 function filter(text: string | undefined): AtlasFilter {
     const name = text === 'MipMap' ? 'mipMapLinearLinear' : `${text?.charAt(0).toLowerCase()}${text?.slice(1)}`;
     const found = ATLAS_FILTERS.find((candidate) => candidate === name);
 
     if (found === undefined) {
         throw new MarrowError('invalid-data', `The atlas uses the unknown texture filter "${text}".`, {
-            fix: 'Export the atlas again from Spine or the texture packer.',
+            fix: EXPORT_FIX,
             validNames: ATLAS_FILTERS,
         });
     }
@@ -84,6 +86,11 @@ function readPage(name: string, lines: string[], at: number): { page: AtlasPage;
         } else if (entry.name === 'pma') {
             page.pma = first === 'true';
         }
+    }
+    // The official class divides the place of a region by the size of its page. Without a size
+    // above 0 it stores texture coordinates that are no numbers
+    if (!(page.width > 0 && page.height > 0)) {
+        throw new MarrowError('invalid-data', `The atlas page "${name}" has no size above 0.`, { fix: EXPORT_FIX });
     }
 
     return { page, next };
@@ -137,6 +144,7 @@ function applyRegionField(region: number[], entry: Entry): boolean {
 /**
  * Reads the text of a `.atlas` file, the way the official `TextureAtlas` reads it.
  * Throws a {@link MarrowError} when the text holds no page, names an unknown texture filter or is a web page.
+ * It also throws for a page without a size and for a region with a number that is not a 32-bit integer.
  *
  * @example
  * const atlas = importAtlas(await (await fetch('hero.atlas')).text());
@@ -185,6 +193,15 @@ export function importAtlas(text: string): AtlasModel {
             // a region without an original size is not trimmed
             if (region[ORIGINAL_WIDTH] === 0 && region[ORIGINAL_WIDTH + 1] === 0) {
                 region.splice(ORIGINAL_WIDTH, 2, region[WIDTH] ?? 0, region[WIDTH + 1] ?? 0);
+            }
+            // The official class stores a value that is missing or is no number as it is. The
+            // model holds 32-bit integers, which would turn such a value into 0 or another number
+            if (region.some((value) => value !== (value | 0))) {
+                throw new MarrowError(
+                    'invalid-data',
+                    `The atlas region "${line}" has a number that is missing or is not a 32-bit integer.`,
+                    { fix: EXPORT_FIX },
+                );
             }
             regionNames.push(line);
             regions.push(...region);

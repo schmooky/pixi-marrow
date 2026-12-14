@@ -1,5 +1,7 @@
 import { MarrowError } from '../../base/errors';
+import type { AttachmentData } from '../../model/attachments';
 import type { SkeletonModel } from '../../model/model';
+import { refuse } from './limits';
 
 /**
  * Checks a slot index for a write from outside the engine. Throws a {@link MarrowError} for one
@@ -12,9 +14,7 @@ export function checkSlot(model: SkeletonModel, slot: number): void {
     const { count } = model.slots;
 
     if (!Number.isInteger(slot) || slot < 0 || slot >= count) {
-        throw new MarrowError('invalid-option', `The skeleton has no slot ${slot}. It has ${count} slots.`, {
-            fix: 'Pass an index into the slot list of the model.',
-        });
+        throw refuse(slot, `a slot index below ${count}`);
     }
 }
 
@@ -27,19 +27,27 @@ export function checkSlot(model: SkeletonModel, slot: number): void {
  */
 export function checkDark(model: SkeletonModel, slot: number): void {
     if (model.slots.hasDark[slot] !== 1) {
-        throw new MarrowError('invalid-data', `The slot "${model.slots.names[slot]}" has no dark color.`, {
+        throw new MarrowError('invalid-option', `The slot "${model.slots.names[slot]}" has no dark color.`, {
             fix: 'Give the slot a dark color (tint black) in the Spine editor, or leave its dark color alone.',
         });
     }
 }
 
+/**
+ * Checks what a slot is to show. Throws a {@link MarrowError} unless it is an attachment or null.
+ *
+ * @example
+ * checkAttachment(attachment);
+ */
+export function checkAttachment(attachment: AttachmentData | null): void {
+    if (attachment !== null && typeof attachment?.type !== 'string') {
+        throw refuse(attachment, 'an attachment of the model or null');
+    }
+}
+
 /** A part of a color for a write: clamped to 0 and 1, as the official `Color.set` does. */
 function part(value: number): number {
-    if (!Number.isFinite(value)) {
-        throw new MarrowError('invalid-option', `${value} is not a color value.`, {
-            fix: 'Pass a number from 0 to 1.',
-        });
-    }
+    if (!Number.isFinite(value)) throw refuse(value, 'a color value from 0 to 1');
 
     return value < 0 ? 0 : value > 1 ? 1 : value;
 }

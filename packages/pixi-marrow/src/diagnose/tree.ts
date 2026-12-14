@@ -1,5 +1,6 @@
 import { type Container, VERSION } from 'pixi.js';
 import type { MarrowSpine } from '../api/spine';
+import { MarrowError } from '../base/errors';
 import { inspect } from './inspect';
 import { diagnoseTree } from './static';
 import type { RendererInfo, SkeletonInspection, TreeDump, TreeNode } from './types';
@@ -127,13 +128,17 @@ function describe(node: Container, path: string): TreeNode {
 }
 
 /**
- * Walks a tree and keeps the display object of each path next to the plain data.
+ * Walks a tree and keeps the display object of each path next to the plain data. A root that
+ * was destroyed throws a `MarrowError` with the code `destroyed`: Pixi took its transform away.
  *
  * @example
  * const { dump, skeletons } = walkTree(app.stage, { renderer: app.renderer });
  * console.log(dump.root.path, skeletons.length);
  */
 export function walkTree(root: Container, options: TreeOptions = {}): Walk {
+    if (root.destroyed) {
+        throw new MarrowError('destroyed', 'The root of the walk was destroyed.', { fix: 'Pass app.stage.' });
+    }
     const renderer = options.renderer === undefined ? null : rendererInfo(options.renderer);
     const nodes = new Map<string, Container>();
     const skeletons: Walk['skeletons'] = [];
@@ -184,6 +189,7 @@ export function walkTree(root: Container, options: TreeOptions = {}): Walk {
  * Writes a Pixi scene tree as plain data: each display object with its class, label, transform,
  * alpha, tint, blend mode, filters, mask and render group flags. A `MarrowSpine` carries what
  * `inspect` reads of it. `diagnoseTree` finds the causes of cost in the result, also offline.
+ * A root that was destroyed throws a `MarrowError`.
  *
  * @example
  * const dump = serializeTree(app.stage, { renderer: app.renderer });

@@ -42,12 +42,12 @@ function setDeform(
     to: Float32Array | null,
     values: Float64Array,
 ): void {
-    const percent = Number(values[0]);
+    const percent = +(values[0] as number);
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(from[i]);
+        const prev = +(from[i] as number);
 
-        deform[i] = to === null ? prev : prev + (Number(to[i]) - prev) * percent;
+        deform[i] = to === null ? prev : prev + (+(to[i] as number) - prev) * percent;
     }
 }
 
@@ -63,14 +63,14 @@ function addDeform(
     values: Float64Array,
     setup: Float32Array | null,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const percent = Number(values[0]);
+    const alpha = +(SHARED[ALPHA] as number);
+    const percent = +(values[0] as number);
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(from[i]);
-        const value = to === null ? prev : prev + (Number(to[i]) - prev) * percent;
+        const prev = +(from[i] as number);
+        const value = to === null ? prev : prev + (+(to[i] as number) - prev) * percent;
 
-        deform[i] = Number(deform[i]) + (setup === null ? value : value - Number(setup[i])) * alpha;
+        deform[i] = +(deform[i] as number) + (setup === null ? value : value - +(setup[i] as number)) * alpha;
     }
 }
 
@@ -83,17 +83,17 @@ function mixDeformFromSetup(
     values: Float64Array,
     setup: Float32Array | null,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const percent = Number(values[0]);
+    const alpha = +(SHARED[ALPHA] as number);
+    const percent = +(values[0] as number);
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(from[i]);
-        const value = to === null ? prev : prev + (Number(to[i]) - prev) * percent;
+        const prev = +(from[i] as number);
+        const value = to === null ? prev : prev + (+(to[i] as number) - prev) * percent;
 
         if (setup === null) {
             deform[i] = value * alpha;
         } else {
-            const start = Number(setup[i]);
+            const start = +(setup[i] as number);
 
             deform[i] = start + (value - start) * alpha;
         }
@@ -108,13 +108,13 @@ function mixDeform(
     to: Float32Array | null,
     values: Float64Array,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
-    const percent = Number(values[0]);
+    const alpha = +(SHARED[ALPHA] as number);
+    const percent = +(values[0] as number);
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(from[i]);
-        const value = to === null ? prev : prev + (Number(to[i]) - prev) * percent;
-        const current = Number(deform[i]);
+        const prev = +(from[i] as number);
+        const value = to === null ? prev : prev + (+(to[i] as number) - prev) * percent;
+        const current = +(deform[i] as number);
 
         deform[i] = current + (value - current) * alpha;
     }
@@ -122,16 +122,16 @@ function mixDeform(
 
 /** Before the first key with blend `first`: moves the deform toward the setup shape. */
 function mixDeformToSetup(deform: Float64Array, count: number, setup: Float32Array | null): void {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
     if (setup === null) {
         const rest = 1 - alpha;
 
-        for (let i = 0; i < count; i++) deform[i] = Number(deform[i]) * rest;
+        for (let i = 0; i < count; i++) deform[i] = +(deform[i] as number) * rest;
     } else {
         for (let i = 0; i < count; i++) {
-            const current = Number(deform[i]);
+            const current = +(deform[i] as number);
 
-            deform[i] = current + (Number(setup[i]) - current) * alpha;
+            deform[i] = current + (+(setup[i] as number) - current) * alpha;
         }
     }
 }
@@ -145,7 +145,7 @@ function deformBeforeFirstKey(
     blend: number,
     setup: Float32Array | null,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
     if (blend === SETUP || (blend === FIRST && alpha === 1)) {
         // a slot without a deform stays as it is
@@ -166,14 +166,14 @@ function deformFromKeys(
     setup: Float32Array | null,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
-    const alpha = Number(SHARED[ALPHA]);
+    const time = +(SHARED[TIME] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     const { frames, curves, vertices } = timeline;
     const count = first.length;
     let from = vertices[frames.length - 1] ?? first;
     let to: Float32Array | null = null;
 
-    if (!(time >= Number(frames[frames.length - 1]))) {
+    if (!(time >= +(frames[frames.length - 1] as number))) {
         // between two keys, at the percentage that goes to values[0]
         const frame = search(frames, 1);
 
@@ -199,7 +199,7 @@ export function applyDeform(
     mixBlend: number,
     values: Float64Array,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const slot = timeline.target;
     const shown = pose.attachments[slot] ?? null;
     const first = timeline.vertices[0];
@@ -213,7 +213,7 @@ export function applyDeform(
     const blend = lengths[slot] === 0 ? SETUP : mixBlend;
     const setup = facts.geometry.bones === null ? facts.geometry.vertices : null;
 
-    if (time < Number(timeline.frames[0])) {
+    if (time < +(timeline.frames[0] as number)) {
         deformBeforeFirstKey(pose, lengths, slot, first.length, blend, setup);
     } else {
         deformFromKeys(resizeDeform(pose, lengths, slot, first.length), timeline, first, blend, setup, values);

@@ -130,7 +130,7 @@ export class PerfProbe implements UpdateProbe {
         this.add(GEOMETRY, geometry);
         this.add(EVENTS, events);
         // the total of the whole update is the three totals added up, to the last bit
-        times[UPDATE] = Number(times[POSE]) + Number(times[GEOMETRY]) + Number(times[EVENTS]);
+        times[UPDATE] = +(times[POSE] as number) + +(times[GEOMETRY] as number) + +(times[EVENTS] as number);
         this.drawCalls += stats.drawCalls;
         this.clips += stats.clips;
         this.coveredSlots += stats.coveredSlots;
@@ -201,14 +201,14 @@ export class PerfProbe implements UpdateProbe {
     private add(bucket: number, milliseconds: number): void {
         const { times } = this;
 
-        times[bucket] = Number(times[bucket]) + milliseconds;
-        if (milliseconds > Number(times[bucket + 1])) times[bucket + 1] = milliseconds;
+        times[bucket] = +(times[bucket] as number) + milliseconds;
+        if (milliseconds > +(times[bucket + 1] as number)) times[bucket + 1] = milliseconds;
     }
 
     private bucket(at: number): ProbeBucket {
-        const total = Number(this.times[at]);
+        const total = +(this.times[at] as number);
 
-        return { total, mean: this.updates === 0 ? 0 : total / this.updates, worst: Number(this.times[at + 1]) };
+        return { total, mean: this.updates === 0 ? 0 : total / this.updates, worst: +(this.times[at + 1] as number) };
     }
 
     /** Remembers the counters of the view that only grow, to count what the next update adds. */

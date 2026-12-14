@@ -8,11 +8,11 @@ import { atLeast, CURVE_LENGTH, num, PATH_LENGTH, PLACE, pathScratch } from './p
 
 /** The official `addBeforePosition`: a place before the start of the path, on the line through its first handle. */
 export function addBeforePosition(temp: Float64Array, i: number, out: Float64Array, o: number): void {
-    const p = Number(num[PLACE]);
-    const x1 = Number(temp[i]);
-    const y1 = Number(temp[i + 1]);
-    const dx = Number(temp[i + 2]) - x1;
-    const dy = Number(temp[i + 3]) - y1;
+    const p = +(num[PLACE] as number);
+    const x1 = +(temp[i] as number);
+    const y1 = +(temp[i + 1] as number);
+    const dx = +(temp[i + 2] as number) - x1;
+    const dy = +(temp[i + 3] as number) - y1;
     const r = Math.atan2(dy, dx);
 
     out[o] = x1 + p * Math.cos(r);
@@ -22,11 +22,11 @@ export function addBeforePosition(temp: Float64Array, i: number, out: Float64Arr
 
 /** The official `addAfterPosition`: a place after the end of the path, on the line through its last handle. */
 export function addAfterPosition(temp: Float64Array, i: number, out: Float64Array, o: number): void {
-    const p = Number(num[PLACE]);
-    const x1 = Number(temp[i + 2]);
-    const y1 = Number(temp[i + 3]);
-    const dx = x1 - Number(temp[i]);
-    const dy = y1 - Number(temp[i + 1]);
+    const p = +(num[PLACE] as number);
+    const x1 = +(temp[i + 2] as number);
+    const y1 = +(temp[i + 3] as number);
+    const dx = x1 - +(temp[i] as number);
+    const dy = y1 - +(temp[i + 1] as number);
     const r = Math.atan2(dy, dx);
 
     out[o] = x1 + p * Math.cos(r);
@@ -40,13 +40,13 @@ export function addAfterPosition(temp: Float64Array, i: number, out: Float64Arra
  * start of the curve.
  */
 export function addCurvePosition(temp: Float64Array, i: number, out: Float64Array, o: number, tangents: boolean): void {
-    const p = Number(num[PLACE]);
-    const x1 = Number(temp[i]);
-    const y1 = Number(temp[i + 1]);
-    const cx1 = Number(temp[i + 2]);
-    const cy1 = Number(temp[i + 3]);
-    const cx2 = Number(temp[i + 4]);
-    const cy2 = Number(temp[i + 5]);
+    const p = +(num[PLACE] as number);
+    const x1 = +(temp[i] as number);
+    const y1 = +(temp[i + 1] as number);
+    const cx1 = +(temp[i + 2] as number);
+    const cy1 = +(temp[i + 3] as number);
+    const cx2 = +(temp[i + 4] as number);
+    const cy2 = +(temp[i + 5] as number);
 
     if (p === 0 || Number.isNaN(p)) {
         out[o] = x1;
@@ -64,8 +64,8 @@ export function addCurvePosition(temp: Float64Array, i: number, out: Float64Arra
     const ut3 = ut * 3;
     const uut3 = u * ut3;
     const utt3 = ut3 * p;
-    const x = x1 * uuu + cx1 * uut3 + cx2 * utt3 + Number(temp[i + 6]) * ttt;
-    const y = y1 * uuu + cy1 * uut3 + cy2 * utt3 + Number(temp[i + 7]) * ttt;
+    const x = x1 * uuu + cx1 * uut3 + cx2 * utt3 + +(temp[i + 6] as number) * ttt;
+    const y = y1 * uuu + cy1 * uut3 + cy2 * utt3 + +(temp[i + 7] as number) * ttt;
 
     out[o] = x;
     out[o + 1] = y;
@@ -79,16 +79,16 @@ export function addCurvePosition(temp: Float64Array, i: number, out: Float64Arra
  * far it is along that curve. `lengths` holds the length up to the end of each curve. Returns the curve.
  */
 export function findCurve(lengths: Float64Array, first: number): number {
-    const p = Number(num[PLACE]);
+    const p = +(num[PLACE] as number);
     let curve = first;
 
-    while (p > Number(lengths[curve])) curve++;
-    const length = Number(lengths[curve]);
+    while (p > +(lengths[curve] as number)) curve++;
+    const length = +(lengths[curve] as number);
 
     if (curve === 0) {
         num[PLACE] = p / length;
     } else {
-        const prev = Number(lengths[curve - 1]);
+        const prev = +(lengths[curve - 1] as number);
 
         num[PLACE] = (p - prev) / (length - prev);
     }
@@ -104,17 +104,17 @@ export function measureCurves(curveCount: number): void {
     const world = pathScratch.world;
     const curves = atLeast(pathScratch.curves, curveCount + 1);
     let pathLength = 0;
-    let x1 = Number(world[0]);
-    let y1 = Number(world[1]);
+    let x1 = +(world[0] as number);
+    let y1 = +(world[1] as number);
 
     pathScratch.curves = curves;
     for (let i = 0, w = 2; i < curveCount; i++, w += 6) {
-        const cx1 = Number(world[w]);
-        const cy1 = Number(world[w + 1]);
-        const cx2 = Number(world[w + 2]);
-        const cy2 = Number(world[w + 3]);
-        const x2 = Number(world[w + 4]);
-        const y2 = Number(world[w + 5]);
+        const cx1 = +(world[w] as number);
+        const cy1 = +(world[w + 1] as number);
+        const cx2 = +(world[w + 2] as number);
+        const cy2 = +(world[w + 3] as number);
+        const x2 = +(world[w + 4] as number);
+        const y2 = +(world[w + 5] as number);
         const tmpx = (x1 - cx1 * 2 + cx2) * 0.1875;
         const tmpy = (y1 - cy1 * 2 + cy2) * 0.1875;
         const dddfx = ((cx1 - cx2) * 3 - x1 + x2) * 0.09375;
@@ -151,14 +151,14 @@ export function measureCurves(curveCount: number): void {
  */
 export function measureSegments(world: Float64Array, ii: number): void {
     const segments = pathScratch.segments;
-    const x1 = Number(world[ii]);
-    const y1 = Number(world[ii + 1]);
-    const cx1 = Number(world[ii + 2]);
-    const cy1 = Number(world[ii + 3]);
-    const cx2 = Number(world[ii + 4]);
-    const cy2 = Number(world[ii + 5]);
-    const x2 = Number(world[ii + 6]);
-    const y2 = Number(world[ii + 7]);
+    const x1 = +(world[ii] as number);
+    const y1 = +(world[ii + 1] as number);
+    const cx1 = +(world[ii + 2] as number);
+    const cy1 = +(world[ii + 3] as number);
+    const cx2 = +(world[ii + 4] as number);
+    const cy2 = +(world[ii + 5] as number);
+    const x2 = +(world[ii + 6] as number);
+    const y2 = +(world[ii + 7] as number);
     const tmpx = (x1 - cx1 * 2 + cx2) * 0.03;
     const tmpy = (y1 - cy1 * 2 + cy2) * 0.03;
     const dddfx = ((cx1 - cx2) * 3 - x1 + x2) * 0.006;

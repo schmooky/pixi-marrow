@@ -9,7 +9,6 @@ import type {
     VertexData,
 } from '../../model/attachments';
 import { writeHexColor } from '../shared/color';
-import { requireAtMost } from '../shared/limits';
 import type { JsonAttachment, JsonSequence } from './schema';
 import { invalid, type NameIndex, numberAt, pick, requireList, requireName, requireNumber, resolve } from './values';
 
@@ -22,9 +21,6 @@ const ATTACHMENT_TYPES: readonly string[] = [
     'point',
     'clipping',
 ];
-
-/** The most vertices a mesh can have. The model stores triangle indices as unsigned 16-bit integers. */
-const MAX_MESH_VERTICES = 0x10000;
 
 /** A linked mesh that waits for its parent. Parents are found after every skin is read. */
 export interface PendingLink {
@@ -76,6 +72,8 @@ function readVertices(map: JsonAttachment, verticesLength: number, site: Attachm
     const what = `The "vertices" list of ${site.user}`;
     const source = requireList(map.vertices, what);
 
+    // a vertex takes one number or more. A larger count would make room that the list does not fill
+    if (verticesLength > source.length * 2) throw invalid(`${what} ends before its data does.`);
     if (verticesLength === source.length) {
         return { vertices: Float32Array.from(source), bones: null, worldVerticesLength: verticesLength };
     }
@@ -152,7 +150,6 @@ function readMesh(map: JsonAttachment, name: string, site: AttachmentSite): Mesh
     }
     const uvs = requireList(map.uvs, `The "uvs" list of ${site.user}`);
 
-    requireAtMost(uvs.length / 2, MAX_MESH_VERTICES, `The number of vertices of ${site.user}`);
     Object.assign(mesh, readVertices(map, uvs.length, site));
     mesh.regionUVs = Float32Array.from(uvs);
     mesh.triangles = Uint16Array.from(requireList(map.triangles, `The "triangles" list of ${site.user}`));
@@ -169,8 +166,9 @@ function readPath(map: JsonAttachment, name: string, site: AttachmentSite): Path
     if (!Number.isInteger(vertexCount / 3) || vertexCount < 0) {
         throw invalid(`${user} has ${vertexCount} vertices. A path has three vertices per point.`);
     }
+    const geometry = readVertices(map, vertexCount << 1, site);
     // the official parser makes one length per curve, and the list grows when the file holds more
-    const lengths = new Float64Array(Math.max(vertexCount / 3, source.length));
+    const lengths = new Float64Array(Math.max(geometry.worldVerticesLength / 6, source.length));
 
     lengths.set(source);
 
@@ -179,7 +177,7 @@ function readPath(map: JsonAttachment, name: string, site: AttachmentSite): Path
         name,
         closed: pick(map.closed, false),
         constantSpeed: pick(map.constantSpeed, true),
-        ...readVertices(map, vertexCount << 1, site),
+        ...geometry,
         lengths,
     };
 }

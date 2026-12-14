@@ -1,5 +1,5 @@
-import type { TrackFields } from '../pose/engine';
-import type { PerfOptions, PerfPreset, PerfSettings } from './presets';
+import type { TrackField } from '../pose/engine';
+import type { BakeMode, PerfOptions, PerfPreset, PerfSettings } from './presets';
 
 /**
  * The names of one skeleton as string unions. `pixi-marrow typegen` writes a type of this shape.
@@ -34,11 +34,34 @@ export interface AttachOptions {
     followColor?: boolean;
 }
 
+/** The fields of the official `TrackEntry` that are true or false. */
+type TrackFlag = 'loop' | 'reverse' | 'shortestRotation' | 'holdPrevious' | 'additive' | 'keepHold';
+
+/**
+ * Fields of the official `TrackEntry` by their official names, each with the type it takes. A
+ * flag is true or false, `mixBlend` is one of four words, and every other field is a number.
+ * `Track.configure` and the `entry` option of `play` and `queue` take them. Some fields exist in
+ * some Spine versions only.
+ *
+ * @experimental The fields follow the official runtime. The list is outside the semantic
+ * versioning promise and can change in a minor version.
+ *
+ * @example
+ * const fields: TrackFields = { trackEnd: 2, holdPrevious: true, mixBlend: 'add' };
+ */
+export type TrackFields = {
+    [K in TrackField]?: K extends TrackFlag
+        ? boolean
+        : K extends 'mixBlend'
+          ? 'setup' | 'first' | 'replace' | 'add'
+          : number;
+};
+
 /**
  * Options for creating a display object. A key that is no option throws a `MarrowError` with the
  * code `invalid-option` and the closest option.
  */
-export interface MarrowSpineOptions {
+export interface MarrowSpineOptions<N extends MarrowNames = MarrowNames> {
     /**
      * True when the object updates itself from a Pixi ticker. Default true. Pass false where
      * there are no animation frames, as in Node, and call `update` yourself.
@@ -168,7 +191,7 @@ export interface MarrowSpineOptions {
      * jitter of its ticks. While baked frames play, `bone(name)` reads the local
      * values of the last update the engine posed. Its world values are those of the frame.
      */
-    bake?: PerfSettings['bake'];
+    bake?: BakeMode<N['animations']>;
     /**
      * `auto` draws a skeleton that rests as one image until it changes. Default `off`. Each
      * image is a texture of its own, so many images take memory and can split a batch. At most 4
@@ -200,9 +223,15 @@ export interface PlayOptions {
     track?: number;
     /** True to repeat the animation until the track changes. Default false. */
     loop?: boolean;
-    /** Seconds to mix from what the track holds. Default: the mix of the two animations, else `defaultMix`. */
+    /**
+     * Seconds to mix from what the track holds. Default: the mix of the two animations, else
+     * `defaultMix`. 0 changes at once. A value below 0 throws.
+     */
     mix?: number;
-    /** Multiplies how fast this animation plays. Default 1. */
+    /**
+     * Multiplies how fast this animation plays. Default 1. 0 holds it at its first frame. A value
+     * below 0 throws: the official runtime does not play time backward. Use `reverse`.
+     */
     speed?: number;
     /** How much of the animation is applied, from 0 to 1. Default 1. */
     alpha?: number;
@@ -248,7 +277,8 @@ export interface PlayOptions {
      * It is set after the options above. Default: no field.
      *
      * A field the Spine version of the skeleton lacks throws a `MarrowError` that names the
-     * fields of that version. The animation plays then, without the fields of this option.
+     * fields of that version. So does a value of the wrong type, and a number that is NaN or
+     * infinite. The call throws before anything plays, and the track stays as it was.
      */
     entry?: TrackFields;
 }
@@ -257,18 +287,19 @@ export interface PlayOptions {
 export interface QueueOptions extends PlayOptions {
     /**
      * Above 0: seconds after the start of the animation before it. At 0 or below: the animation
-     * before it plays to its end, less the mix and plus this value. Default 0.
+     * before it plays to its end, less the mix and plus this value. So a value below 0 starts
+     * this animation that many seconds before the end of the one before it. Default 0.
      */
     delay?: number;
 }
 
 /** Options for stopping tracks. */
 export interface StopOptions {
-    /** The index of the track to stop. Default: every track. */
+    /** The index of the track to stop: a whole number from 0. Default: every track. */
     track?: number;
     /**
      * Seconds to mix out to the setup pose. At 0 the track is cleared at once and the pose keeps
-     * what the track did to it. Default 0.
+     * what the track did to it. Default 0. A value below 0 throws.
      */
     mix?: number;
 }
@@ -300,6 +331,8 @@ export interface MarrowEvent<N extends MarrowNames = MarrowNames> {
     float: number;
     /** The string of the event key: the String field of the event in the Spine editor. */
     string: string;
+    /** The path of the audio file of the event, as the Spine editor has it, or null for an event without audio. */
+    audioPath: string | null;
     /** The volume of the event's audio, from 0 to 1. */
     volume: number;
     /** The balance of the event's audio, from -1 for left to 1 for right. */

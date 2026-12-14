@@ -29,7 +29,7 @@ export async function filesAsset(files: RigFiles, parts: AssetParts = {}): Promi
 
     parts.fill?.(outlines, atlas);
 
-    return MarrowAsset.from({
+    return MarrowAsset.fromData({
         model,
         atlas,
         textures: (parts.textures ?? pageTextures)(atlas),

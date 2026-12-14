@@ -13,6 +13,9 @@ import { measureUpdates, WINDOW } from './heap';
 
 /** A fixture, the animations to play on tracks 0, 1 and so on, and what the case covers. */
 const CASES: readonly (readonly [string, readonly string[], string])[] = [
+    // First, while no other case has run the code. This skeleton is asked once in 64 updates whether
+    // its physics rest, and what runs that seldom is compiled late.
+    ['4.2/celestial-circus-pro.skel', [], 'physics that swings on without an animation'],
     ['4.1/spineboy-pro.skel', ['walk'], 'the 4.1 world transforms'],
     ['4.2/speedy-ess.skel', ['run'], 'bones without constraints'],
     ['4.2/spineboy-pro.skel', ['walk'], 'IK and transform constraints'],
@@ -26,6 +29,11 @@ const CASES: readonly (readonly [string, readonly string[], string])[] = [
     ['4.3/raptor-pro.skel', ['walk'], 'IK and bones that inherit in part'],
     ['4.3/vine-pro.skel', ['grow'], 'a path constraint'],
     ['4.3/celestial-circus-pro.skel', ['swing'], 'physics constraints'],
+    ['4.3/celestial-circus-pro.skel', [], 'physics that swings on without an animation'],
+    // Some functions here run seldom and stay in the Maglev tier of V8. There `Number(array[i])`
+    // allocated about 5 bytes per update, so the source reads elements with a unary plus.
+    ['4.2/sack-pro.skel', ['cape-follow-example'], 'physics on bones that inherit in part'],
+    ['4.3/sack-pro.skel', ['cape-follow-example'], 'physics on bones that inherit in part'],
 ];
 
 /**
@@ -60,6 +68,25 @@ describe('a playing pose engine', () => {
 
         expect(result.quiet, `${last} bytes per update in the last windows of ${WINDOW} updates`).toBe(true);
     });
+
+    it.each(['4.2/celestial-circus-pro.skel', '4.3/celestial-circus-pro.skel'])(
+        'allocates nothing per update when the game moves the skeleton before each update: %s',
+        async (id) => {
+            const engine = await playing(id, ['swing']);
+            let count = 0;
+            const moved = {
+                update(seconds: number): void {
+                    engine.physicsTranslate(count++ % 2 ? 3 : -3, 1);
+                    engine.update(seconds);
+                },
+                takeEvents: () => engine.takeEvents(),
+            };
+            const result = await measureUpdates(moved);
+            const last = result.perUpdate.map((bytes) => bytes.toFixed(1)).join(', ');
+
+            expect(result.quiet, `${last} bytes per update in the last windows of ${WINDOW} updates`).toBe(true);
+        },
+    );
 
     it.each(['4.2/spineboy-pro.skel', '4.3/spineboy-pro.skel'])(
         'keeps its events until takeEvents is called: %s',

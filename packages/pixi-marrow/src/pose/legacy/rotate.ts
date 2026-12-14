@@ -39,9 +39,9 @@ export function rotationsOf(entry: LegacyEntry, count: number, firstFrame: boole
 
 /** The total rotation of a mix in 4.1. */
 function totalRotation41(rotations: Float64Array, i: number, values: Float64Array): void {
-    const diff = Number(values[0]);
-    const lastDiff = Number(rotations[i + 1]);
-    let lastTotal = Number(rotations[i]);
+    const diff = +(values[0] as number);
+    const lastDiff = +(rotations[i + 1] as number);
+    let lastTotal = +(rotations[i] as number);
     const current = diff > 0;
     // the official signum of the last difference and of this one
     const lastSide = lastDiff > 0 ? 1 : lastDiff < 0 ? -1 : 0;
@@ -63,9 +63,9 @@ function totalRotation41(rotations: Float64Array, i: number, values: Float64Arra
 
 /** The total rotation of a mix in 4.2. */
 function totalRotation42(rotations: Float64Array, i: number, values: Float64Array): void {
-    const diff = Number(values[0]);
-    const lastDiff = Number(rotations[i + 1]);
-    const lastTotal = Number(rotations[i]);
+    const diff = +(values[0] as number);
+    const lastDiff = +(rotations[i + 1] as number);
+    const lastTotal = +(rotations[i] as number);
     const loops = lastTotal - (lastTotal % 360);
     let total = diff + loops;
     const current = diff >= 0;
@@ -96,8 +96,8 @@ function totalRotation42(rotations: Float64Array, i: number, values: Float64Arra
 function setRotation(player: LegacyPlayer, bone: number, at: number): void {
     const local = player.pose.local;
     const moved = player.solver.moved;
-    const rotation = Number(player.values[0]);
-    const current = Number(local[at]);
+    const rotation = +(player.values[0] as number);
+    const current = +(local[at] as number);
 
     if (rotation !== current || (rotation === 0 && 1 / rotation !== 1 / current)) {
         moved[bone + 1] = 1;
@@ -118,7 +118,7 @@ export function applyRotateTimeline(
     i: number,
     firstFrame: boolean,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
     if (firstFrame) rotations[i] = 0;
     if (alpha === 1) {
@@ -131,22 +131,22 @@ export function applyRotateTimeline(
 
     if (pose.active[bone] !== 1) return;
     const at = bone * LOCAL_STRIDE + LOCAL_ROTATION;
-    const setup = Number(rig.model.bones.setup[at]);
+    const setup = +(rig.model.bones.setup[at] as number);
     let r1 = 0;
     let r2 = 0;
 
-    if (Number(SHARED[TIME]) < Number(timeline.frames[0])) {
+    if (+(SHARED[TIME] as number) < +(timeline.frames[0] as number)) {
         if (blend === SETUP) {
             values[0] = setup;
             setRotation(player, bone, at);
         }
         if (blend !== FIRST) return;
-        r1 = Number(pose.local[at]);
+        r1 = +(pose.local[at] as number);
         r2 = setup;
     } else {
         curveValues(timeline.frames, timeline.curves, 2, values);
-        r1 = blend === SETUP ? setup : Number(pose.local[at]);
-        r2 = setup + Number(values[0]);
+        r1 = blend === SETUP ? setup : +(pose.local[at] as number);
+        r2 = setup + +(values[0] as number);
     }
     // mix between rotations using the direction of the shortest route on the first frame while detecting crosses
     let diff = r2 - r1;
@@ -160,6 +160,6 @@ export function applyRotateTimeline(
         else totalRotation42(rotations, i, values);
     }
     rotations[i + 1] = diff;
-    values[0] = r1 + Number(rotations[i]) * alpha;
+    values[0] = r1 + +(rotations[i] as number) * alpha;
     setRotation(player, bone, at);
 }

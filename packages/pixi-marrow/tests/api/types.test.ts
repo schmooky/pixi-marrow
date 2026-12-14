@@ -1,10 +1,14 @@
 import { Container, type FederatedPointerEvent } from 'pixi.js';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type {
+    BakeMode,
     DrawMode,
     MarrowEvent,
+    MarrowLoadOptions,
     MarrowSpine,
+    MarrowSpineOptions,
     PacingStatus,
+    PlayOptions,
     PoseEngine,
     ResolvedPerf,
     SkeletonModel,
@@ -12,6 +16,8 @@ import type {
     SpineListener,
     Track,
     TrackEnd,
+    TrackField,
+    TrackFields,
 } from '../../src/index';
 
 /*
@@ -91,6 +97,53 @@ describe('the types of public members', () => {
     it('say why a track finished', () => {
         expectTypeOf<Track['finished']>().resolves.toEqualTypeOf<TrackEnd>();
         expectTypeOf<TrackEnd>().toEqualTypeOf<'complete' | 'interrupted' | 'stopped' | 'destroyed'>();
+        expect(true).toBe(true);
+    });
+
+    it('give each field of a track entry the type it takes', () => {
+        expectTypeOf<Parameters<Track['configure']>[0]>().toEqualTypeOf<TrackFields>();
+        expectTypeOf<NonNullable<PlayOptions['entry']>>().toEqualTypeOf<TrackFields>();
+        expectTypeOf<NonNullable<TrackFields['loop']>>().toBeBoolean();
+        expectTypeOf<NonNullable<TrackFields['holdPrevious']>>().toBeBoolean();
+        expectTypeOf<NonNullable<TrackFields['keepHold']>>().toBeBoolean();
+        expectTypeOf<NonNullable<TrackFields['additive']>>().toBeBoolean();
+        expectTypeOf<NonNullable<TrackFields['trackEnd']>>().toBeNumber();
+        expectTypeOf<NonNullable<TrackFields['mixDuration']>>().toBeNumber();
+        expectTypeOf<NonNullable<TrackFields['mixBlend']>>().toEqualTypeOf<'setup' | 'first' | 'replace' | 'add'>();
+        // every official field has a type, and no other key is one
+        expectTypeOf<keyof TrackFields>().toEqualTypeOf<TrackField>();
+        // a value of another type does not compile
+        expectTypeOf<{ loop: 'yes' }>().not.toMatchTypeOf<TrackFields>();
+        expectTypeOf<{ mixBlend: 3 }>().not.toMatchTypeOf<TrackFields>();
+        expectTypeOf<{ trackTime: true }>().not.toMatchTypeOf<TrackFields>();
+        expectTypeOf<{ trackTime: 2; loop: true; mixBlend: 'add' }>().toMatchTypeOf<TrackFields>();
+        expect(true).toBe(true);
+    });
+
+    it('take the animation names of the skeleton for bake, and parsed JSON for a skeleton', () => {
+        type Options = NonNullable<ConstructorParameters<typeof MarrowSpine<HeroNames>>[1]>;
+        type Source = MarrowLoadOptions['skeleton'];
+
+        expectTypeOf<NonNullable<Options['bake']>>().toEqualTypeOf<'off' | 'auto' | readonly ('idle' | 'run')[]>();
+        expectTypeOf<NonNullable<MarrowSpineOptions['bake']>>().toEqualTypeOf<BakeMode>();
+        expectTypeOf<BakeMode>().toEqualTypeOf<'off' | 'auto' | readonly string[]>();
+        expectTypeOf<{ skeleton: { spine: string }; bones: object[] }>().toMatchTypeOf<Source>();
+        expectTypeOf<Uint8Array>().toMatchTypeOf<Source>();
+        // what JSON.parse gives, with the type a game gave it
+        expectTypeOf<object>().toMatchTypeOf<Source>();
+        expectTypeOf<Record<string, unknown>>().toMatchTypeOf<Source>();
+        // what is no skeleton does not compile: a promise that nobody awaited, a response, a file, a list
+        expectTypeOf<Promise<unknown>>().not.toMatchTypeOf<Source>();
+        expectTypeOf<Response>().not.toMatchTypeOf<Source>();
+        expectTypeOf<Blob>().not.toMatchTypeOf<Source>();
+        expectTypeOf<Date>().not.toMatchTypeOf<Source>();
+        expectTypeOf<number[]>().not.toMatchTypeOf<Source>();
+        expectTypeOf<() => void>().not.toMatchTypeOf<Source>();
+        expect(true).toBe(true);
+    });
+
+    it('carry the audio of an event', () => {
+        expectTypeOf<MarrowEvent['audioPath']>().toEqualTypeOf<string | null>();
         expect(true).toBe(true);
     });
 

@@ -88,7 +88,8 @@ export class ViewPaints {
      *
      * A view that should draw with meshes before their code is loaded gets the batched mode, and
      * the code is asked for when nobody did so before. After a load that failed, a command asks
-     * again and an update does not. The code of the canvas mode is asked for until it is there.
+     * again and an update does not. The code of the canvas mode is asked for once: a load that
+     * failed is tried again after a pause, see `canvas-code.ts`.
      */
     pick(choice: RenderMode, vertices: number, refused: boolean): DrawMode | undefined {
         const reason = modeReason(choice, vertices, refused, this.flat);

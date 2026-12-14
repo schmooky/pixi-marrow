@@ -162,6 +162,23 @@ describe('describeSkeleton', () => {
         expect(info.counts).toMatchObject({ attachments: 3, meshes: 3, meshVertices: 2 + 4 + 2, maxBonesPerVertex: 3 });
     });
 
+    it('ends on a model with a count of bones below 0, which no reader makes', () => {
+        const skin = (bones: Int16Array): SkeletonModel['skins'] => [
+            {
+                name: 'default',
+                bones: new Int16Array(0),
+                constraints: new Int16Array(0),
+                attachments: [{ slot: 0, name: 'cape', attachment: mesh('cape', { bones }) }],
+            },
+        ];
+
+        // a count of -1 kept the walk in place, and a count of -3 moved it back
+        expect(describeSkeleton(model({ skins: skin(Int16Array.of(-1)) })).counts.maxBonesPerVertex).toBe(0);
+        expect(
+            describeSkeleton(model({ skins: skin(Int16Array.of(2, 0, 1, -3, 1, 0)) })).counts.maxBonesPerVertex,
+        ).toBe(2);
+    });
+
     it('does not follow a linked mesh whose parent is missing or loops', () => {
         const orphan = mesh('orphan', { parent: { skin: 0, slot: 2, name: 'nowhere' }, worldVerticesLength: 0 });
         const loop = mesh('loop', { parent: { skin: 0, slot: 1, name: 'loop' }, worldVerticesLength: 6 });

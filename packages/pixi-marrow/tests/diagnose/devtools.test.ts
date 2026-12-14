@@ -111,6 +111,76 @@ describe('installDevtools', () => {
         expect(listeners.size).toBe(0);
     });
 
+    it('refuses a number of ticks that is not a whole number from 1, and installs nothing then', async () => {
+        const listeners = new Set<() => void>();
+        const ticker = { add: (fn: () => void) => listeners.add(fn), remove: (fn: () => void) => listeners.delete(fn) };
+        const root = stageOf(await spine(OWL));
+
+        for (const every of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+            let thrown: unknown;
+
+            try {
+                install({ root, warn: true, ticker, every });
+            } catch (error) {
+                thrown = error;
+            }
+            expect(thrown, String(every)).toBeInstanceOf(MarrowError);
+            expect(thrown).toMatchObject({ code: 'invalid-option' });
+            expect(String(thrown)).toContain(`every got ${every}. Pass a whole number from 1.`);
+            expect(hookOf()).toBeUndefined();
+            expect(listeners.size).toBe(0);
+        }
+        // the number is checked also when no ticker reads it
+        expect(() => install({ root, every: 0 })).toThrow(MarrowError);
+        expect(install({ root, warn: true, ticker, every: 1 })).toBe(hookOf());
+    });
+
+    it('waits in its ticker for a root, says so once, and reports when the app is there', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const listeners = new Set<() => void>();
+        const ticker = { add: (fn: () => void) => listeners.add(fn), remove: (fn: () => void) => listeners.delete(fn) };
+        const tick = (): void => {
+            for (const fn of listeners) fn();
+        };
+        const hero = await spine(OWL);
+
+        install({ warn: true, ticker, every: 2 });
+        for (let i = 0; i < 5; i++) expect(tick).not.toThrow();
+        expect(warn.mock.calls.map(([line]) => String(line))).toEqual([
+            '[pixi-marrow:invalid-option] The devtools hook has no root to walk. Pass a container, or call installDevtools({ root: app.stage }).',
+        ]);
+        warn.mockClear();
+        hero.visible = false;
+        Reflect.set(globalThis, '__PIXI_APP__', { stage: stageOf(hero) });
+        tick();
+        hero.update(1 / 60);
+        tick();
+        expect(warn.mock.calls.map(([line]) => String(line).slice(0, 24))).toEqual(['[pixi-marrow:MARROW015] ']);
+    });
+
+    it('stops to watch in its ticker when the root was destroyed, without an error in a tick', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const listeners = new Set<() => void>();
+        const ticker = { add: (fn: () => void) => listeners.add(fn), remove: (fn: () => void) => listeners.delete(fn) };
+        const hero = await spine('4.3/spineboy-pro.skel');
+        const root = stageOf(hero);
+        const before = hero.listenerCount('start');
+        const hook = install({ root, warn: true, ticker, every: 1 });
+        const tick = (): void => {
+            for (const fn of listeners) fn();
+        };
+
+        tick();
+        expect(hero.listenerCount('start')).toBe(before + 1);
+        root.removeChild(hero);
+        root.destroy();
+        for (let i = 0; i < 3; i++) expect(tick).not.toThrow();
+        // the watch of the ticker let go of the skeleton
+        expect(hero.listenerCount('start')).toBe(before);
+        expect(warn.mock.calls.filter(([line]) => String(line).includes('no root to walk'))).toHaveLength(1);
+        hook.uninstall();
+    });
+
     it('wraps a watch so that its report warns too', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const root = new Container({ label: 'stage' });

@@ -48,7 +48,7 @@ function readDrawOrder(state: ImportState): Int16Array {
 
 /** Reads the draw order timeline, when the animation has one. */
 function readDrawOrderTimeline(state: ImportState, list: TimelineList): void {
-    const frameCount = readCount(state, 'draw order keys');
+    const frameCount = readCount(state, 'draw order keys', 4);
 
     if (frameCount === 0) return;
     const frames = new Float32Array(frameCount);
@@ -100,7 +100,7 @@ function readEventKey(state: ImportState): EventKey {
 
 /** Reads the event timeline, when the animation has one. */
 function readEventTimeline(state: ImportState, list: TimelineList): void {
-    const frameCount = readCount(state, 'event keys');
+    const frameCount = readCount(state, 'event keys', 4);
 
     if (frameCount === 0) return;
     const frames = new Float32Array(frameCount);

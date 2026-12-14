@@ -23,13 +23,13 @@ export function applyAttachment(
     blend: number,
     direction: number,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const slot = timeline.target;
     const setupName = rig.model.slots.attachments[slot] ?? null;
 
     if (direction === MIX_OUT) {
         if (blend === SETUP) setSlotAttachment(rig, pose, slot, findAttachment(rig, pose, slot, setupName));
-    } else if (time < Number(timeline.frames[0])) {
+    } else if (time < +(timeline.frames[0] as number)) {
         if (blend === SETUP || blend === FIRST) {
             setSlotAttachment(rig, pose, slot, findAttachment(rig, pose, slot, setupName));
         }
@@ -42,20 +42,20 @@ export function applyAttachment(
 
 /** The official `DrawOrderTimeline.apply`. The draw order is stamped when a position gets another slot. */
 export function applyDrawOrder(pose: PoseState, timeline: LegacyTimeline, blend: number, direction: number): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const drawOrder = pose.drawOrder;
     let order: Int16Array | null = null;
     let changed = false;
 
     if (direction === MIX_OUT) {
         if (blend !== SETUP) return;
-    } else if (time < Number(timeline.frames[0])) {
+    } else if (time < +(timeline.frames[0] as number)) {
         if (blend !== SETUP && blend !== FIRST) return;
     } else {
         order = timeline.drawOrders[search(timeline.frames, 1)] ?? null;
     }
     for (let i = 0, n = order === null ? drawOrder.length : order.length; i < n; i++) {
-        const slot = order === null ? i : Number(order[i]);
+        const slot = order === null ? i : +(order[i] as number);
 
         if (drawOrder[i] !== slot) changed = true;
         drawOrder[i] = slot;
@@ -116,7 +116,7 @@ export function applySequence(
     blend: number,
     direction: number,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const slot = timeline.target;
     const { frames, attachment } = timeline;
     const shown = pose.attachments[slot] ?? null;
@@ -128,15 +128,15 @@ export function applySequence(
 
         return;
     }
-    if (time < Number(frames[0])) {
+    if (time < +(frames[0] as number)) {
         if (blend === SETUP || blend === FIRST) setSequenceIndex(pose, slot, -1);
 
         return;
     }
     const i = search(frames, SEQUENCE_ENTRIES);
-    const before = Number(frames[i]);
-    const modeAndIndex = Number(frames[i + 1]);
-    const delay = Number(frames[i + 2]);
+    const before = +(frames[i] as number);
+    const modeAndIndex = +(frames[i + 1] as number);
+    const delay = +(frames[i + 2] as number);
 
     if (timeline.sequenceCount < 0) return;
     const mode = modeAndIndex & 0xf;
@@ -158,23 +158,23 @@ export function applySequence(
 function collectEvents(timeline: LegacyTimeline, fired: Fired, checkEnd: boolean): void {
     const { frames, events } = timeline;
     const frameCount = frames.length;
-    const last = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const last = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
 
-    if (checkEnd && last >= Number(frames[frameCount - 1])) return;
-    if (time < Number(frames[0])) return;
+    if (checkEnd && last >= +(frames[frameCount - 1] as number)) return;
+    if (time < +(frames[0] as number)) return;
     let i = 0;
 
-    if (!(last < Number(frames[0]))) {
+    if (!(last < +(frames[0] as number))) {
         // the official search for the last time, plus one: the first key after it
         i = 1;
-        while (i < frameCount && !(Number(frames[i]) > last)) i++;
-        const frameTime = Number(frames[i]);
+        while (i < frameCount && !(+(frames[i] as number) > last)) i++;
+        const frameTime = +(frames[i] as number);
 
         // events with the same time fire together
-        while (i > 0 && Number(frames[i - 1]) === frameTime) i--;
+        while (i > 0 && +(frames[i - 1] as number) === frameTime) i--;
     }
-    for (; i < frameCount && time >= Number(frames[i]); i++) {
+    for (; i < frameCount && time >= +(frames[i] as number); i++) {
         const event = events[i];
 
         if (event !== undefined) fired.keys[fired.count++] = event;
@@ -186,8 +186,8 @@ function collectEvents(timeline: LegacyTimeline, fired: Fired, checkEnd: boolean
  * `fired`. Both times are read from `SHARED`. A last time after the time means the animation looped.
  */
 export function applyEvents(timeline: LegacyTimeline, fired: Fired): void {
-    const last = Number(SHARED[LAST_TIME]);
-    const time = Number(SHARED[TIME]);
+    const last = +(SHARED[LAST_TIME] as number);
+    const time = +(SHARED[TIME] as number);
 
     if (!(last > time)) {
         collectEvents(timeline, fired, true);

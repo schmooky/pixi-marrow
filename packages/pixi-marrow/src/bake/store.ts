@@ -1,10 +1,10 @@
-import { MarrowError } from '../base/errors';
 import type { AttachmentData } from '../model/attachments';
 import type { SkeletonModel } from '../model/model';
 import { onSkinFreed } from '../pose/shared/combine-skins';
 import { createAttachmentLookup } from '../pose/shared/lookup';
-import { type BakedClip, bakedBytes, frameCount } from './clip';
-import { animationIndex, bakeBlocker, skinIndices } from './eligible';
+import { checkFits } from './check';
+import { type BakedClip, bakedBytes } from './clip';
+import { bakeBlocker } from './eligible';
 
 /**
  * The most bytes the clips hold that a game baked while it played, per model: 4 MB. That is 220
@@ -14,17 +14,21 @@ import { animationIndex, bakeBlocker, skinIndices } from './eligible';
 export const BAKE_BUDGET: number = 4 * 1024 * 1024;
 
 /**
- * How far the duration of a clip may be from the duration of its animation, in seconds. A JSON
- * export rounds a time to four digits and a binary export holds it at 32 bits, so the two
- * exports of one skeleton differ by up to half of this.
- */
-const DURATION_SLACK = 1e-4;
-
-/**
- * A clip counts as in use while fewer updates than this used the clips of its model since it
+ * A clip counts as in use while an instance holds it for its next update, see {@link ClipHolder}.
+ * After that it still counts while fewer updates than this used the clips of its model since it
  * played. At 60 updates a second that is 10 seconds for one instance, and 6 frames for 100.
  */
 const RECENT = 600;
+
+/**
+ * What plays the clips of a model for one instance: its baked playback. The store asks it which
+ * clip it holds when clips must go, so that a clip never goes while an instance plays it,
+ * however seldom that instance updates.
+ */
+export interface ClipHolder {
+    /** The clip that the next update of the instance plays if nothing changes, or null. */
+    readonly held: PreparedClip | null;
+}
 
 /** A clip made ready for one skin of its model: its attachments found, and what playback checks. */
 export interface PreparedClip {
@@ -75,7 +79,7 @@ function needsOf(model: SkeletonModel, clip: BakedClip, skin: number): Uint8Arra
     const needs = new Uint8Array(model.bones.count);
 
     for (const bone of clip.bones) {
-        for (let at = bone; at >= 0 && needs[at] === 0; at = Number(model.bones.parents[at])) needs[at] = 1;
+        for (let at = bone; at >= 0 && needs[at] === 0; at = +(model.bones.parents[at] as number)) needs[at] = 1;
     }
 
     return needs;
@@ -84,20 +88,19 @@ function needsOf(model: SkeletonModel, clip: BakedClip, skin: number): Uint8Arra
 /** Finds the attachments of a clip in a skin. Returns undefined when a name that a frame shows finds none. */
 function attachmentsOf(model: SkeletonModel, clip: BakedClip, skin: number): (AttachmentData | null)[] | undefined {
     const lookup = createAttachmentLookup(model);
-    const { attachmentSlots, attachmentNames, attachments, frames } = clip;
+    const { attachmentSlots, attachmentNames, attachments } = clip;
     const found: (AttachmentData | null)[] = [];
 
     for (const slot of attachmentSlots) {
         // a name of another slot finds nothing here, and no frame of this slot shows it
         for (const name of attachmentNames) found.push((name === null ? null : lookup.find(skin, slot, name)) ?? null);
     }
-    for (let frame = 0; frame < frames; frame++) {
-        for (let j = 0; j < attachmentSlots.length; j++) {
-            const name = Number(attachments[frame * attachmentSlots.length + j]);
+    // per frame, then per slot. The walk is as long as the array, whatever frame count the clip states
+    for (let i = 0; i < attachments.length; i++) {
+        const name = +(attachments[i] as number);
 
-            if (attachmentNames[name] == null) continue;
-            if (found[j * attachmentNames.length + name] === null) return undefined;
-        }
+        if (attachmentNames[name] == null) continue;
+        if (found[(i % attachmentSlots.length) * attachmentNames.length + name] === null) return undefined;
     }
 
     return found;
@@ -124,6 +127,10 @@ export class ModelBakes {
     private readonly full = new Map<number, { bytes: number; at: number }>();
     /** How many updates looked for a clip of the model or played one. The order of use of the clips. */
     private uses = 0;
+    /** The playbacks of the instances of the model. Weak, so that an instance that is gone holds nothing. */
+    private readonly holders = new Set<WeakRef<ClipHolder>>();
+    /** The count of {@link holders} at which the ones that are gone are looked for next. */
+    private sweepAt = 16;
     /** The most bytes of the clips that were baked while the game played. */
     private limit = BAKE_BUDGET;
     /** How many clips the budget let go of so far. */
@@ -197,6 +204,32 @@ export class ModelBakes {
     /** Notes that an update played a clip, for the order in which the budget lets clips go. */
     touch(prepared: PreparedClip): void {
         prepared.used = ++this.uses;
+    }
+
+    /**
+     * Notes the playback of an instance. A clip that it holds never goes for the budget. The
+     * store does not keep the playback alive, and forgets it once it was collected.
+     */
+    hold(holder: ClipHolder): void {
+        if (this.holders.size >= this.sweepAt) {
+            this.inHand();
+            this.sweepAt = this.holders.size * 2 + 16;
+        }
+        this.holders.add(new WeakRef(holder));
+    }
+
+    /** The clips that the playbacks hold now. Forgets the playbacks that were collected. */
+    private inHand(): Set<PreparedClip> {
+        const held = new Set<PreparedClip>();
+
+        for (const ref of this.holders) {
+            const clip = ref.deref()?.held;
+
+            if (clip === undefined) this.holders.delete(ref);
+            else if (clip !== null) held.add(clip);
+        }
+
+        return held;
     }
 
     /**
@@ -309,10 +342,11 @@ export class ModelBakes {
         if (mark === undefined) return false;
         if (this.uses - mark.at < RECENT) return true;
         mark.at = this.uses;
+        const inHand = this.inHand();
         let held = 0;
 
         this.each((prepared) => {
-            if (this.uses - prepared.used < RECENT) held += prepared.bytes;
+            if (inHand.has(prepared) || this.uses - prepared.used < RECENT) held += prepared.bytes;
         });
         if (this.limit - held < mark.bytes) return true;
         this.full.delete(key);
@@ -335,11 +369,12 @@ export class ModelBakes {
      */
     private makeRoom(bytes: number): boolean {
         const idle: { prepared: PreparedClip; row: (PreparedClip | null | undefined)[]; at: number }[] = [];
+        const inHand = this.inHand();
         let total = bytes;
 
         this.each((prepared, row, at) => {
             total += prepared.bytes;
-            if (this.uses - prepared.used >= RECENT) idle.push({ prepared, row, at });
+            if (!inHand.has(prepared) && this.uses - prepared.used >= RECENT) idle.push({ prepared, row, at });
         });
         idle.sort((a, b) => b.prepared.used - a.prepared.used);
         while (total > this.limit) {
@@ -375,105 +410,6 @@ export class ModelBakes {
             needs: needsOf(this.model, clip, skin),
         };
     }
-}
-
-/**
- * Throws a `MarrowError` when a clip was not baked from this skeleton, or its arrays do not fit
- * its counts. A JSON export can lack the editor hash, so the duration of the animation is
- * compared too: a clip of an animation that was edited since lasts another time, most often.
- * The two may differ by {@link DURATION_SLACK}, so that a clip moves between the two exports.
- */
-function checkFits(model: SkeletonModel, clip: BakedClip): void {
-    const duration = model.animations[animationIndex(model, clip.animation)]?.duration ?? 0;
-
-    skinIndices(model, clip.skins);
-    const fail = (why: string): never => {
-        throw new MarrowError('invalid-data', `The baked clip "${clip.animation}" ${why}.`, {
-            fix: 'Bake the clips again from the skeleton file the asset loads.',
-        });
-    };
-
-    if (clip.boneCount !== model.bones.count || clip.slotCount !== model.slots.count) {
-        fail(
-            `is of a skeleton with ${clip.boneCount} bones and ${clip.slotCount} slots, not ${model.bones.count} and ${model.slots.count}`,
-        );
-    }
-    if (clip.hash !== null && model.hash !== null && clip.hash !== model.hash)
-        fail('is of another export of the skeleton');
-    if (Math.abs(clip.duration - duration) > DURATION_SLACK) {
-        fail(`lasts ${clip.duration} seconds, and the animation of the skeleton ${duration}`);
-    }
-    if (clip.frames !== frameCount(clip.duration, clip.fps)) fail('has the wrong number of frames for its duration');
-    const frames = clip.frames;
-    const sizes: [ArrayLike<number>, number][] = [
-        [clip.world, clip.bones.length * 6],
-        [clip.colors, clip.colorSlots.length * 4],
-        [clip.darkColors, clip.darkSlots.length * 3],
-        [clip.attachments, clip.attachmentSlots.length],
-        [clip.sequences, clip.sequenceSlots.length],
-        [clip.deformStarts, clip.deformSlots.length],
-        [clip.deformLengths, clip.deformSlots.length],
-    ];
-
-    if (sizes.some(([array, perFrame]) => array.length !== frames * perFrame)) fail('has arrays of the wrong length');
-    if (clip.drawOrderFrames.length !== 0 && clip.drawOrderFrames.length !== frames)
-        fail('has a draw order per frame of the wrong length');
-    const reason = misfit(clip);
-
-    if (reason !== null) fail(reason);
-}
-
-/** True when every value is a whole number from `low` to below `high`. */
-const within = (values: ArrayLike<number>, low: number, high: number): boolean =>
-    Array.prototype.every.call(values, (value: number) => Number.isInteger(value) && value >= low && value < high);
-
-/** True when every draw order of `slots` slot indices holds each slot once. The indices are in range. */
-function eachSlotOnce(orders: Int16Array, slots: number): boolean {
-    // a skeleton without slots has empty draw orders, and a step of 0 would never end
-    if (slots === 0) return true;
-    const seen = new Uint8Array(slots);
-
-    for (let at = 0; at + slots <= orders.length; at += slots) {
-        seen.fill(0);
-        for (let i = at; i < at + slots; i++) {
-            const slot = Number(orders[i]);
-
-            if (seen[slot] === 1) return false;
-            seen[slot] = 1;
-        }
-    }
-
-    return true;
-}
-
-/** Why the arrays of a clip do not fit together, or null when they do. */
-function misfit(clip: BakedClip): string | null {
-    const { boneCount, slotCount, deformStarts, deformLengths, deforms, drawOrders } = clip;
-    const slotLists = [clip.colorSlots, clip.darkSlots, clip.attachmentSlots, clip.sequenceSlots, clip.deformSlots];
-
-    if (clip.placement.length !== 4) return 'has no placement of 4 numbers';
-    if (!within(clip.bones, 0, boneCount) || !slotLists.every((slots) => within(slots, 0, slotCount))) {
-        return 'names a bone or a slot the skeleton lacks';
-    }
-    if (clip.colorMasks.length !== clip.colorSlots.length || clip.darkMasks.length !== clip.darkSlots.length) {
-        return 'has masks of the wrong length';
-    }
-    if (!within(clip.attachments, 0, clip.attachmentNames.length)) return 'shows an attachment it does not name';
-    if (!within(clip.sequences, -1, 2 ** 31 - 1)) return 'has a sequence index below -1';
-    for (let i = 0; i < deformStarts.length; i++) {
-        const start = Number(deformStarts[i]);
-        const length = Number(deformLengths[i]);
-
-        if (start < 0 || length < 0 || start + length > deforms.length) return 'has a deform past its numbers';
-    }
-    if (slotCount > 0 && drawOrders.length % slotCount !== 0) return 'has draw orders of the wrong length';
-    if (!within(drawOrders, 0, slotCount)) return 'has a draw order with a slot the skeleton lacks';
-    if (!eachSlotOnce(drawOrders, slotCount)) return 'has a draw order that does not hold each slot once';
-    if (!within(clip.drawOrderFrames, 0, slotCount > 0 ? drawOrders.length / slotCount : 0)) {
-        return 'shows a draw order it does not hold';
-    }
-
-    return null;
 }
 
 /** The baked clips of each model that has some. */

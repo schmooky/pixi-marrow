@@ -10,7 +10,7 @@ import type { Pose43 } from './types';
  *
  * A position on its way to a point is kept in the first number of the point. The numbers a loop
  * carries from point to point stay in the variables of one function. Typed arrays are read in
- * place, as `Number(array[i])`. solve.ts gives the reasons.
+ * place, as `+(array[i] as number)`. solve.ts gives the reasons.
  */
 
 /** No curve is loaded or measured yet. */
@@ -60,11 +60,11 @@ function pathVertices(
  * tangent. `out[o]` holds how far the point is from the start, which is a negative number.
  */
 function addBeforePosition(temp: Float64Array, i: number, out: Float64Array, o: number): void {
-    const p = Number(out[o]);
-    const x1 = Number(temp[i]);
-    const y1 = Number(temp[i + 1]);
-    const dx = Number(temp[i + 2]) - x1;
-    const dy = Number(temp[i + 3]) - y1;
+    const p = +(out[o] as number);
+    const x1 = +(temp[i] as number);
+    const y1 = +(temp[i + 1] as number);
+    const dx = +(temp[i + 2] as number) - x1;
+    const dy = +(temp[i + 3] as number) - y1;
     const r = Math.atan2(dy, dx);
 
     out[o] = x1 + p * Math.cos(r);
@@ -77,11 +77,11 @@ function addBeforePosition(temp: Float64Array, i: number, out: Float64Array, o: 
  * `out[o]` holds how far the point is past the end.
  */
 function addAfterPosition(temp: Float64Array, i: number, out: Float64Array, o: number): void {
-    const p = Number(out[o]);
-    const x1 = Number(temp[i + 2]);
-    const y1 = Number(temp[i + 3]);
-    const dx = x1 - Number(temp[i]);
-    const dy = y1 - Number(temp[i + 1]);
+    const p = +(out[o] as number);
+    const x1 = +(temp[i + 2] as number);
+    const y1 = +(temp[i + 3] as number);
+    const dx = x1 - +(temp[i] as number);
+    const dy = y1 - +(temp[i + 1] as number);
     const r = Math.atan2(dy, dx);
 
     out[o] = x1 + p * Math.cos(r);
@@ -95,11 +95,11 @@ function addAfterPosition(temp: Float64Array, i: number, out: Float64Array, o: n
  * when `tangents` is true.
  */
 function addCurvePosition(world: Float64Array, w: number, out: Float64Array, o: number, tangents: boolean): void {
-    const p = Number(out[o]);
-    const x1 = Number(world[w]);
-    const y1 = Number(world[w + 1]);
-    const cx1 = Number(world[w + 2]);
-    const cy1 = Number(world[w + 3]);
+    const p = +(out[o] as number);
+    const x1 = +(world[w] as number);
+    const y1 = +(world[w + 1] as number);
+    const cx1 = +(world[w + 2] as number);
+    const cy1 = +(world[w + 3] as number);
 
     if (p === 0 || Number.isNaN(p)) {
         out[o] = x1;
@@ -108,10 +108,10 @@ function addCurvePosition(world: Float64Array, w: number, out: Float64Array, o: 
 
         return;
     }
-    const cx2 = Number(world[w + 4]);
-    const cy2 = Number(world[w + 5]);
-    const x2 = Number(world[w + 6]);
-    const y2 = Number(world[w + 7]);
+    const cx2 = +(world[w + 4] as number);
+    const cy2 = +(world[w + 5] as number);
+    const x2 = +(world[w + 6] as number);
+    const y2 = +(world[w + 7] as number);
     const tt = p * p;
     const ttt = tt * p;
     const u = 1 - p;
@@ -155,8 +155,8 @@ function positionsByStoredLengths(
     const { spaces, positions: out, world } = pose.rig.solver.scratch;
     const { lengths, closed } = path;
     const last = path.worldVerticesLength / 6 - (closed ? 1 : 2);
-    const pathLength = Number(lengths[last]);
-    let position = Number(pose.solve.applied[plan.at + PATH_POSITION]);
+    const pathLength = +(lengths[last] as number);
+    let position = +(pose.solve.applied[plan.at + PATH_POSITION] as number);
     let multiplier = 1;
     // the curve the last point was on, and what is loaded: a curve, `NONE`, `BEFORE` or `AFTER`
     let curve = 0;
@@ -166,7 +166,7 @@ function positionsByStoredLengths(
     if (plan.spacingMode === SPACING_PERCENT) multiplier = pathLength;
     else if (plan.spacingMode === SPACING_PROPORTIONAL) multiplier = pathLength / spacesCount;
     for (let i = 0, o = 0; i < spacesCount; i++, o += 3) {
-        const space = Number(spaces[i]) * multiplier;
+        const space = +(spaces[i] as number) * multiplier;
         const angle = tangents || (i > 0 && space === 0);
 
         position += space;
@@ -190,10 +190,10 @@ function positionsByStoredLengths(
             continue;
         }
         // the curve the position is on. Past the end of the lengths the comparison is false, as in the official loop.
-        while (p > Number(lengths[curve])) curve++;
-        const prev = curve === 0 ? 0 : Number(lengths[curve - 1]);
+        while (p > +(lengths[curve] as number)) curve++;
+        const prev = curve === 0 ? 0 : +(lengths[curve - 1] as number);
 
-        out[o] = curve === 0 ? p / Number(lengths[curve]) : (p - prev) / (Number(lengths[curve]) - prev);
+        out[o] = curve === 0 ? p / +(lengths[curve] as number) : (p - prev) / (+(lengths[curve] as number) - prev);
         if (curve !== loaded) loadCurve(pose, plan, path, curve, last);
         loaded = curve;
         addCurvePosition(world, 0, out, o, angle);
@@ -209,8 +209,8 @@ function loadPath(pose: Pose43, plan: PathPlan, path: PathAttachmentData): numbe
         verticesLength += 2;
         pathVertices(pose, plan, path, 2, verticesLength - 4, 0);
         pathVertices(pose, plan, path, 0, 2, verticesLength - 4);
-        world[verticesLength - 2] = Number(world[0]);
-        world[verticesLength - 1] = Number(world[1]);
+        world[verticesLength - 2] = +(world[0] as number);
+        world[verticesLength - 1] = +(world[1] as number);
     } else {
         verticesLength -= 4;
         pathVertices(pose, plan, path, 2, verticesLength, 0);
@@ -225,16 +225,16 @@ function loadPath(pose: Pose43, plan: PathPlan, path: PathAttachmentData): numbe
  */
 function measureCurves(world: Float64Array, curveCount: number, curves: Float64Array): void {
     let pathLength = 0;
-    let x1 = Number(world[0]);
-    let y1 = Number(world[1]);
+    let x1 = +(world[0] as number);
+    let y1 = +(world[1] as number);
 
     for (let i = 0, w = 2; i < curveCount; i++, w += 6) {
-        const cx1 = Number(world[w]);
-        const cy1 = Number(world[w + 1]);
-        const cx2 = Number(world[w + 2]);
-        const cy2 = Number(world[w + 3]);
-        const x2 = Number(world[w + 4]);
-        const y2 = Number(world[w + 5]);
+        const cx1 = +(world[w] as number);
+        const cy1 = +(world[w + 1] as number);
+        const cx2 = +(world[w + 2] as number);
+        const cy2 = +(world[w + 3] as number);
+        const x2 = +(world[w + 4] as number);
+        const y2 = +(world[w + 5] as number);
         const tmpx = (x1 - cx1 * 2 + cx2) * 0.1875;
         const tmpy = (y1 - cy1 * 2 + cy2) * 0.1875;
         const dddfx = ((cx1 - cx2) * 3 - x1 + x2) * 0.09375;
@@ -267,14 +267,14 @@ function measureCurves(world: Float64Array, curveCount: number, curves: Float64A
  * is the length up to the end of one segment, so the last one is the length of the curve.
  */
 function measureSegments(world: Float64Array, w: number, segments: Float64Array): void {
-    const x1 = Number(world[w]);
-    const y1 = Number(world[w + 1]);
-    const cx1 = Number(world[w + 2]);
-    const cy1 = Number(world[w + 3]);
-    const cx2 = Number(world[w + 4]);
-    const cy2 = Number(world[w + 5]);
-    const x2 = Number(world[w + 6]);
-    const y2 = Number(world[w + 7]);
+    const x1 = +(world[w] as number);
+    const y1 = +(world[w + 1] as number);
+    const cx1 = +(world[w + 2] as number);
+    const cy1 = +(world[w + 3] as number);
+    const cx2 = +(world[w + 4] as number);
+    const cy2 = +(world[w + 5] as number);
+    const x2 = +(world[w + 6] as number);
+    const y2 = +(world[w + 7] as number);
     const tmpx = (x1 - cx1 * 2 + cx2) * 0.03;
     const tmpy = (y1 - cy1 * 2 + cy2) * 0.03;
     const dddfx = ((cx1 - cx2) * 3 - x1 + x2) * 0.006;
@@ -323,8 +323,8 @@ function positionsByMeasuredLengths(
 
     measureCurves(world, curveCount, curves);
     // the path has a curve, so the last entry is the length of the path
-    const pathLength = Number(curves[curveCount - 1]);
-    let position = Number(pose.solve.applied[plan.at + PATH_POSITION]);
+    const pathLength = +(curves[curveCount - 1] as number);
+    let position = +(pose.solve.applied[plan.at + PATH_POSITION] as number);
     let multiplier = 1;
     // the curve and the segment the last point was on, the curve whose segments are measured, and its length
     let curve = 0;
@@ -345,7 +345,7 @@ function positionsByMeasuredLengths(
     if (plan.spacingMode === SPACING_PERCENT) multiplier = pathLength;
     else if (plan.spacingMode === SPACING_PROPORTIONAL) multiplier = pathLength / spacesCount;
     for (let i = 0, o = 0; i < spacesCount; i++, o += 3) {
-        const space = Number(spaces[i]) * multiplier;
+        const space = +(spaces[i] as number) * multiplier;
 
         position += space;
         let p = position;
@@ -365,37 +365,37 @@ function positionsByMeasuredLengths(
             continue;
         }
         // the curve the position is on. Past the end of the lengths the comparison is false, as in the official loop.
-        while (p > Number(curves[curve])) curve++;
-        if (curve === 0) p /= Number(curves[curve]);
+        while (p > +(curves[curve] as number)) curve++;
+        if (curve === 0) p /= +(curves[curve] as number);
         else {
-            const prev = Number(curves[curve - 1]);
+            const prev = +(curves[curve - 1] as number);
 
-            p = (p - prev) / (Number(curves[curve]) - prev);
+            p = (p - prev) / (+(curves[curve] as number) - prev);
         }
         if (curve !== measured) {
             const w = curve * 6;
 
             measured = curve;
             measureSegments(world, w, segments);
-            curveLength = Number(segments[9]);
+            curveLength = +(segments[9] as number);
             segment = 0;
-            x1 = Number(world[w]);
-            y1 = Number(world[w + 1]);
-            cx1 = Number(world[w + 2]);
-            cy1 = Number(world[w + 3]);
-            cx2 = Number(world[w + 4]);
-            cy2 = Number(world[w + 5]);
-            x2 = Number(world[w + 6]);
-            y2 = Number(world[w + 7]);
+            x1 = +(world[w] as number);
+            y1 = +(world[w + 1] as number);
+            cx1 = +(world[w + 2] as number);
+            cy1 = +(world[w + 3] as number);
+            cx2 = +(world[w + 4] as number);
+            cy2 = +(world[w + 5] as number);
+            x2 = +(world[w + 6] as number);
+            y2 = +(world[w + 7] as number);
         }
         // weight by segment length, then find the segment the position is on
         p *= curveLength;
-        while (p > Number(segments[segment])) segment++;
-        if (segment === 0) p /= Number(segments[segment]);
+        while (p > +(segments[segment] as number)) segment++;
+        if (segment === 0) p /= +(segments[segment] as number);
         else {
-            const prev = Number(segments[segment - 1]);
+            const prev = +(segments[segment - 1] as number);
 
-            p = segment + (p - prev) / (Number(segments[segment]) - prev);
+            p = segment + (p - prev) / (+(segments[segment] as number) - prev);
         }
         // the position on the curve in tenths: the segment, plus how far the position is into it
         p *= 0.1;

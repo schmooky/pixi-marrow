@@ -82,6 +82,50 @@ describe('pixi-marrow diagnose', () => {
         expect(host.errors.join('\n')).toContain('__PIXI_MARROW__.tree()');
     });
 
+    it.each([
+        ['a child that is no display object', '{"children":[{}]}', 'root/children/0 has no list of children'],
+        [
+            'a child that is a number',
+            '{"children":[{"children":[7]}]}',
+            'root/children/0/children/0 is no display object',
+        ],
+        ['a skeleton that is a text', '{"children":[],"marrow":"hero"}', 'root/marrow is no skeleton'],
+        [
+            'a skeleton without its fields',
+            '{"children":[],"visible":true,"renderable":true,"marrow":{}}',
+            'lacks a field',
+        ],
+        [
+            'a skeleton with a part of its fields',
+            '{"children":[],"visible":true,"renderable":true,"marrow":{"render":{"mode":"mesh"},"asset":{}}}',
+            'lacks a field',
+        ],
+    ])('fails with one line and a fix for a tree dump with %s', async (_, root, message) => {
+        const host = textHost(`{"kind":"pixi-marrow/tree","version":1,"pixi":"8.23.0","root":${root}}`);
+
+        expect(await runCli(['diagnose', 'tree.json'], host)).toBe(1);
+        expect(host.errors).toHaveLength(1);
+        expect(host.errors[0]).toContain('[pixi-marrow:invalid-data] tree.json is no tree dump of pixi-marrow: ');
+        expect(host.errors[0]).toContain(message);
+        expect(host.errors[0]).toContain('__PIXI_MARROW__.tree()');
+        expect(host.errors[0]).not.toContain('\n');
+        expect(host.out).toEqual([]);
+    });
+
+    it('refuses a flag it does not have, and a second file', async () => {
+        for (const args of [
+            ['diagnose', 'tree.json', '--jsno'],
+            ['diagnose', 'tree.json', 'more.json'],
+            ['rules', '--out', 'rules.json'],
+        ]) {
+            const host = textHost(await dump());
+
+            expect(await runCli(args, host)).toBe(2);
+            expect(host.errors).toHaveLength(1);
+            expect(host.out).toEqual([]);
+        }
+    });
+
     it('prints the usage without a file, with both commands in it', async () => {
         const host = textHost('');
 

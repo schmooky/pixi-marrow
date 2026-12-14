@@ -67,10 +67,10 @@ function loadCorner(
     const p = positionAt + vertex * positionStride;
     const t = uvAt + vertex * uvStride;
 
-    triangle[corner << 1] = Number(positions[p]);
-    triangle[(corner << 1) + 1] = Number(positions[p + 1]);
-    triangle[6 + (corner << 1)] = Number(uvs[t]);
-    triangle[7 + (corner << 1)] = Number(uvs[t + 1]);
+    triangle[corner << 1] = +(positions[p] as number);
+    triangle[(corner << 1) + 1] = +(positions[p + 1] as number);
+    triangle[6 + (corner << 1)] = +(uvs[t] as number);
+    triangle[7 + (corner << 1)] = +(uvs[t + 1] as number);
 }
 
 /**
@@ -85,8 +85,8 @@ function storeTriangle(out: ClippedTriangles, room: number, base: number): boole
     const index = vertexCount - base;
 
     for (let i = 0, w = vertexCount << 1; i < 6; i++, w++) {
-        positions[w] = Number(triangle[i]);
-        uvs[w] = Number(triangle[i + 6]);
+        positions[w] = +(triangle[i] as number);
+        uvs[w] = +(triangle[i + 6] as number);
     }
     indices[indexCount] = index;
     indices[indexCount + 1] = index + 1;
@@ -120,18 +120,18 @@ function storePolygon(
 
     if (vertexCount + count > room || indexEnd > indices.length) return false;
     const { triangle } = cutScratch;
-    const x1 = Number(triangle[0]);
-    const y1 = Number(triangle[1]);
-    const x2 = Number(triangle[2]);
-    const y2 = Number(triangle[3]);
-    const x3 = Number(triangle[4]);
-    const y3 = Number(triangle[5]);
-    const u1 = Number(triangle[6]);
-    const v1 = Number(triangle[7]);
-    const u2 = Number(triangle[8]);
-    const v2 = Number(triangle[9]);
-    const u3 = Number(triangle[10]);
-    const v3 = Number(triangle[11]);
+    const x1 = +(triangle[0] as number);
+    const y1 = +(triangle[1] as number);
+    const x2 = +(triangle[2] as number);
+    const y2 = +(triangle[3] as number);
+    const x3 = +(triangle[4] as number);
+    const y3 = +(triangle[5] as number);
+    const u1 = +(triangle[6] as number);
+    const v1 = +(triangle[7] as number);
+    const u2 = +(triangle[8] as number);
+    const v2 = +(triangle[9] as number);
+    const u3 = +(triangle[10] as number);
+    const v3 = +(triangle[11] as number);
     const d0 = y2 - y3;
     const d1 = x3 - x2;
     const d2 = x1 - x3;
@@ -139,8 +139,8 @@ function storePolygon(
     const d = 1 / (uv43 ? d0 * d2 - d1 * d4 : d0 * d2 + d1 * (y1 - y3));
 
     for (let i = at, end = at + (count << 1), w = vertexCount << 1; i < end; i += 2, w += 2) {
-        const x = Number(source[i]);
-        const y = Number(source[i + 1]);
+        const x = +(source[i] as number);
+        const y = +(source[i + 1] as number);
         const c0 = x - x3;
         const c1 = y - y3;
         const a = (d0 * c0 + d1 * c1) * d;
@@ -180,7 +180,7 @@ function clipInside(
     const { vertices, starts, count } = parts;
 
     for (let part = 0; part < count; part++) {
-        const left = cutInside(vertices, Number(starts[part]), Number(starts[part + 1]) - 4, legacy);
+        const left = cutInside(vertices, +(starts[part] as number), +(starts[part + 1] as number) - 4, legacy);
 
         if (left < 0) return storeTriangle(out, room, base);
         if (left > 0 && !storePolygon(cutScratch.polygon, 0, left, out, room, base, uv43)) return false;
@@ -194,11 +194,11 @@ function clipInside(
  * `clipTriangles` does for an `inverse` clip. Returns false when `out` is full.
  */
 function clipOutside(parts: ClipParts, out: ClippedTriangles, room: number, base: number): boolean {
-    const used = cutOutside(parts.vertices, 0, Number(parts.starts[1]) - 4);
+    const used = cutOutside(parts.vertices, 0, +(parts.starts[1] as number) - 4);
     const { fragments } = cutScratch;
 
     for (let at = 0; at < used; ) {
-        const size = Number(fragments[at]);
+        const size = +(fragments[at] as number);
 
         if (!storePolygon(fragments, at + 1, size >> 1, out, room, base, false)) return false;
         at += size + 1;
@@ -241,9 +241,9 @@ export function clipTriangles(
         const vertexMark = out.vertexCount;
         const indexMark = out.indexCount;
 
-        loadCorner(0, Number(indices[at]), positions, positionAt, positionStride, uvs, uvAt, uvStride);
-        loadCorner(1, Number(indices[at + 1]), positions, positionAt, positionStride, uvs, uvAt, uvStride);
-        loadCorner(2, Number(indices[at + 2]), positions, positionAt, positionStride, uvs, uvAt, uvStride);
+        loadCorner(0, +(indices[at] as number), positions, positionAt, positionStride, uvs, uvAt, uvStride);
+        loadCorner(1, +(indices[at + 1] as number), positions, positionAt, positionStride, uvs, uvAt, uvStride);
+        loadCorner(2, +(indices[at + 2] as number), positions, positionAt, positionStride, uvs, uvAt, uvStride);
         const fits = parts.inverse
             ? clipOutside(parts, out, room, base)
             : clipInside(parts, legacy, uv43, out, room, base);

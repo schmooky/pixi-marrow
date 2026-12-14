@@ -454,7 +454,7 @@ const FAULTS: [message: string, part: string | number, write: Write][] = [
     ['slot timeline type 6', 0, (w) => w.int(1).int(0).int(1).byte(6).int(1)],
     ['has no keys', 0, (w) => w.int(1).int(0).int(1).byte(0).int(0)],
     ['curve type 3', 0, (w) => w.int(1, 0, 1).byte(5).int(2, 0).float(0).byte(0).float(1).byte(0, 3)],
-    ['more Bezier curves', 0, (w) => w.int(1, 0, 1).byte(5).int(2, 0).float(0).byte(0).float(1).byte(0, 2)],
+    ['too many curves', 0, (w) => w.int(1, 0, 1).byte(5).int(2, 0).float(0).byte(0).float(1).byte(0, 2)],
     ['bone timeline type 11', 1, (w) => w.int(1).int(0).int(1).byte(11).int(1)],
     ['inherit mode 5', 1, (w) => w.int(1).int(0).int(1).byte(10).int(1).float(0).byte(5)],
     ['constraint 99', 2, (w) => w.int(1).int(99)],
@@ -480,8 +480,10 @@ const FAULTS: [message: string, part: string | number, write: Write][] = [
 describe('importBinary43 with damaged data', () => {
     it.each(FAULTS)('throws "%s"', (message, part, write) => {
         const faults = typeof part === 'string' ? { [part]: write } : { animations: animation(part, write) };
+        // the zeros stand for the rest of the file: a list with more entries than bytes that are left fails first
+        const bytes = Uint8Array.from([...skeleton(false, faults), ...new Array<number>(16).fill(0)]);
 
-        expect(messageOf(skeleton(false, faults))).toContain(message);
+        expect(messageOf(bytes)).toContain(message);
     });
 
     it('rejects a file without a version string', () => {

@@ -14,7 +14,7 @@ function updateMixingFrom(player: LegacyPlayer, to: LegacyEntry): boolean {
 
     if (from === null) return true;
     const finished = updateMixingFrom(player, from);
-    const delta = Number(SHARED[DELTA]);
+    const delta = +(SHARED[DELTA] as number);
 
     from.animationLast = from.nextAnimationLast;
     from.trackLast = from.nextTrackLast;
@@ -43,7 +43,7 @@ function updateMixingFrom(player: LegacyPlayer, to: LegacyEntry): boolean {
  */
 function advanceToNext(player: LegacyPlayer, index: number, current: LegacyEntry): boolean {
     const next = current.next;
-    const delta = Number(SHARED[DELTA]);
+    const delta = +(SHARED[DELTA] as number);
 
     if (next === null) return false;
     // when the next entry's delay is passed, change to the next entry, preserving leftover time
@@ -61,7 +61,7 @@ function advanceToNext(player: LegacyPlayer, index: number, current: LegacyEntry
 function updateTrack(player: LegacyPlayer, index: number, current: LegacyEntry): void {
     current.animationLast = current.nextAnimationLast;
     current.trackLast = current.nextTrackLast;
-    let currentDelta = Number(SHARED[DELTA]) * current.timeScale;
+    let currentDelta = +(SHARED[DELTA] as number) * current.timeScale;
 
     if (current.delay > 0) {
         current.delay -= currentDelta;

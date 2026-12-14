@@ -14,6 +14,9 @@
  * - Size. No source or test file is longer than 500 lines.
  * - Casts. No `as any`, no `as never`, no double cast through unknown, also when the cast runs
  *   over a line break. No TypeScript suppression comments, `@ts-expect-error` included.
+ * - Element reads. No `Number(name[index])`: V8's Maglev tier calls the builtin with the double
+ *   boxed, so a warm function allocates a number on the heap for each read. Read the element as
+ *   `+(name[index] as number)`. The value is the same.
  * - Imports the rules can read. An `import()` names its module in a string literal, and the source
  *   has no CommonJS `require()`: the layer rules cannot see a module that a variable names.
  * - It finds source files. A run that finds none fails: it would pass an empty or a moved tree.
@@ -40,6 +43,8 @@ const CASTS = [
     [/\bas\s+unknown\s+as\b/, 'a double cast through unknown'],
     [/@ts-(ignore|nocheck|expect-error)/, 'a TypeScript suppression comment'],
 ];
+/** `Number(name[index])` with a plain name: see the rule of element reads in the head of this file. */
+const NUMBER_READ = /(?<![\w.$])Number\(\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\[[^\]\n]+\]\s*\)/g;
 /** An `import(` that is not followed by one string literal and the closing parenthesis. */
 const OPAQUE_IMPORT = /\bimport\s*\((?!\s*(?:'[^'\n]+'|"[^"\n]+")\s*\))/g;
 /** A call of `require`, not of a method of that name: `names.require(key)` is not CommonJS. */
@@ -137,6 +142,9 @@ for (const file of walk(srcDir)) {
         const match = pattern.exec(text);
 
         if (match) fail(file, `line ${lineOf(text, match.index)} contains ${what}`);
+    }
+    for (const match of text.matchAll(NUMBER_READ)) {
+        fail(file, `line ${lineOf(text, match.index)}: Number() of an element. Read it as +(array[i] as number)`);
     }
     for (const match of text.matchAll(OPAQUE_IMPORT)) {
         fail(file, `line ${lineOf(text, match.index)}: import() of a module that is not one string literal`);

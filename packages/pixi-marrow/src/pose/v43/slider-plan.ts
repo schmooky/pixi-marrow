@@ -66,8 +66,39 @@ function targets(animation: AnimationData, kinds: readonly TimelineKind[]): Set<
     return found;
 }
 
+/** The official `timelineSlots` of the attachment a deform or sequence timeline animates. */
+function timelineSlots(lookup: AttachmentLookup, timeline: TimelineData): readonly number[] | Int16Array {
+    if ((timeline.kind !== 'deform' && timeline.kind !== 'sequence') || timeline.attachment === undefined) return [];
+    const attachment = lookup.resolve(timeline.attachment);
+
+    return attachment?.type === 'mesh' ? (attachment.timelineSlots ?? []) : [];
+}
+
+/**
+ * The slots the official `Slider.sort` gives a pose of their own, each once, in its order. That
+ * is the slot of every slot timeline. After the slot of a deform or sequence timeline come the
+ * other slots that follow the attachment of the timeline. 4.3.14 added those.
+ */
+function posedSlots(animation: AnimationData, lookup: AttachmentLookup): Set<number> {
+    const found = new Set<number>();
+
+    for (const timeline of animation.timelines) {
+        if (!SLOT_TIMELINES.includes(timeline.kind)) continue;
+        found.add(timeline.target);
+        for (const slot of timelineSlots(lookup, timeline)) found.add(slot);
+    }
+
+    return found;
+}
+
 /** The official `Slider` of the model. `at` is where its pose starts among the constraint poses. */
-export function planSlider(model: SkeletonModel, data: SliderConstraintData, index: number, at: number): SliderPlan {
+export function planSlider(
+    model: SkeletonModel,
+    lookup: AttachmentLookup,
+    data: SliderConstraintData,
+    index: number,
+    at: number,
+): SliderPlan {
     const animation = model.animations[data.animation];
 
     if (animation === undefined) {
@@ -78,7 +109,7 @@ export function planSlider(model: SkeletonModel, data: SliderConstraintData, ind
         );
     }
     const bones = targets(animation, BONE_TIMELINES);
-    const slots = targets(animation, SLOT_TIMELINES);
+    const slots = posedSlots(animation, lookup);
 
     if (data.bone !== -1) {
         checkIndices(data, [data.bone], model.bones.count, 'bone');
@@ -109,28 +140,15 @@ export function planSlider(model: SkeletonModel, data: SliderConstraintData, ind
     };
 }
 
-/** The official `timelineSlots` of the attachment a deform or sequence timeline animates. */
-function timelineSlots(lookup: AttachmentLookup, timeline: TimelineData): Iterable<number> {
-    if ((timeline.kind !== 'deform' && timeline.kind !== 'sequence') || timeline.attachment === undefined) return [];
-    const attachment = lookup.resolve(timeline.attachment);
-
-    return attachment?.type === 'mesh' ? (attachment.timelineSlots ?? []) : [];
-}
-
 /**
  * What the sliders of a model need: which slots and which other parts of the pose their
  * animations animate. Null for a model without sliders.
  */
-export function planSliders(
-    model: SkeletonModel,
-    lookup: AttachmentLookup,
-    plans: readonly Plan43[],
-): SliderRig43 | null {
+export function planSliders(model: SkeletonModel, plans: readonly Plan43[]): SliderRig43 | null {
     const sliders = plans.filter((plan) => plan.type === 'slider');
 
     if (sliders.length === 0) return null;
     const slots = new Set<number>();
-    const leaks = new Set<number>();
     let inherit = false;
     let constraints = false;
 
@@ -139,9 +157,6 @@ export function planSliders(
         for (const timeline of model.animations[slider.animation]?.timelines ?? []) {
             if (timeline.kind === 'inherit') inherit = true;
             if (CONSTRAINT_TIMELINES.includes(timeline.kind)) constraints = true;
-            for (const slot of timelineSlots(lookup, timeline)) {
-                if (slot >= 0 && slot < model.slots.count) leaks.add(slot);
-            }
         }
     }
     const ordinals = new Int16Array(slots.size > 0 ? model.slots.count : 0).fill(-1);
@@ -153,7 +168,6 @@ export function planSliders(
     return {
         slots: Int16Array.from(slots),
         ordinals,
-        leaks: Int16Array.from(leaks),
         drawOrder: sliders.some((slider) => slider.drawOrder),
         inherit,
         constraints,

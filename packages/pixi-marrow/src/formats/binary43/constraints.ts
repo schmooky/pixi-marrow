@@ -203,6 +203,7 @@ function readPhysics(input: BinaryInput, name: string, boneCount: number): Physi
     if ((flags & 16) !== 0) readPhysicsScale(input, data);
     if ((flags & 32) !== 0) data.shearX = input.readFloat();
     data.limit = (flags & 64) !== 0 ? input.readFloat() : 5000;
+    // 0 steps per second: a step without an end, with which the official update makes no step
     data.step = 1 / input.readUnsignedByte();
     data.inertia = input.readFloat();
     data.strength = input.readFloat();

@@ -253,7 +253,7 @@ export class ViewInserts {
         const { container, slot } = item;
         const { colors } = state;
         const at = slot * 4;
-        const alpha = Number(colors[at + 3]);
+        const alpha = +(colors[at + 3] as number);
         const empty = item.followAttachment && (state.attachments[slot] ?? null) === null;
         const shown = this.containers.includes(container) && state.active[item.bone] === 1 && alpha > 0 && !empty;
 
@@ -263,9 +263,9 @@ export class ViewInserts {
         container.alpha = alpha;
         if (item.followColor) {
             container.tint =
-                ((255 * Number(colors[at])) << 16) |
-                ((255 * Number(colors[at + 1])) << 8) |
-                (255 * Number(colors[at + 2]));
+                ((255 * +(colors[at] as number)) << 16) |
+                ((255 * +(colors[at + 1] as number)) << 8) |
+                (255 * +(colors[at + 2] as number));
         }
     }
 

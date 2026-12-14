@@ -109,12 +109,15 @@ export interface ClipCount {
 
 /**
  * Checks that the batch draws for a rig what the official clipper leaves: every triangle, in
- * order, with the positions under the transform of the display object, the texture coordinates
- * and the color of its slot, to the bit. Returns what it counted.
+ * order, with the positions under the transform of the display object, the texture coordinates,
+ * the color of its slot and the tint of the display object, to the bit. Returns what it counted.
  */
 export function expectClippedBatch(rig: Rig): ClipCount {
     const { view } = rig;
-    const { a, b, c, d, tx, ty } = bodyOf(view)?.groupTransform ?? { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+    const body = bodyOf(view);
+    const { a, b, c, d, tx, ty } = body?.groupTransform ?? { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+    // every vertex carries the tint and the alpha of the display object, as Pixi computed them last
+    const tint = (body?.groupColorAlpha ?? 0xffffffff) >>> 0;
     const { corners, cut, whole } = officialCorners(rig);
     const drawn = readRuns(view).flat();
     const problems: string[] = [];
@@ -137,6 +140,7 @@ export function expectClippedBatch(rig: Rig): ClipCount {
             problems.push(`corner ${i} of ${want.slot} samples ${held.u}, ${held.v} and not ${want.u}, ${want.v}`);
         }
         if (held.light !== want.light) problems.push(`corner ${i} of ${want.slot} has the color ${held.light}`);
+        if (held.tint !== tint) problems.push(`corner ${i} of ${want.slot} has the tint ${held.tint} and not ${tint}`);
     }
     expect(problems).toEqual([]);
 

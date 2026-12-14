@@ -86,26 +86,26 @@ export function unseen(owner: Shown, rendered: boolean): boolean {
 export class Pacer {
     /** True when a render must report where the skeleton is. */
     readonly watching: boolean;
-    private readonly settings: ResolvedPerf;
+    readonly #settings: ResolvedPerf;
     /** Seconds that passed and were not posed yet. */
-    private carried = 0;
+    #carried = 0;
     /** Seconds since the update rate last asked for a pose, less the steps that were posed. */
-    private phase = 0;
-    private updates = 0;
-    private seenAt = 0;
+    #phase = 0;
+    #updates = 0;
+    #seenAt = 0;
     /** Seconds of the updates since a render reached the skeleton. */
-    private since = 0;
-    private onScreen = true;
-    private size = Number.POSITIVE_INFINITY;
-    private shrunk = false;
+    #since = 0;
+    #onScreen = true;
+    #size = Number.POSITIVE_INFINITY;
+    #shrunk = false;
     /** False until an update drew a pose. Before that the box shows the setup pose, not the game's. */
-    private drawn = false;
+    #drawn = false;
     /** True when the next render reads the exact box: the first one after the first drawn update. */
-    private exact = false;
-    private readonly box = new Bounds();
+    #exact = false;
+    readonly #box = new Bounds();
 
     constructor(settings: ResolvedPerf) {
-        this.settings = settings;
+        this.#settings = settings;
         this.watching = settings.offscreen !== 'update' || settings.lod === 'auto';
     }
 
@@ -125,25 +125,25 @@ export class Pacer {
      * @param small True when the skeleton draws in the batched mode: a rate the `fast` preset set applies to such only.
      */
     take(seconds: number, small: boolean): number {
-        const { settings } = this;
+        const settings = this.#settings;
 
         if (seconds === 0) return this.drain();
-        this.updates++;
-        this.since += seconds;
-        const hidden = this.hidden;
+        this.#updates++;
+        this.#since += seconds;
+        const hidden = this.#hidden;
         const rate = settings.updateRate;
         const applies = typeof rate === 'number' && (small || settings.given.has('updateRate'));
         let step = applies ? 1 / rate : 0;
 
         if (hidden && settings.offscreen === 'throttle') step = Math.max(step, THROTTLE);
         else if (hidden && settings.offscreen === 'pause') step = 0;
-        this.carried += seconds;
-        this.phase += seconds;
-        if (this.phase + seconds / 2 < step) return -1;
-        this.phase = step > 0 ? Math.min(this.phase - step, step / 2) : 0;
-        const due = this.carried;
+        this.#carried += seconds;
+        this.#phase += seconds;
+        if (this.#phase + seconds / 2 < step) return -1;
+        this.#phase = step > 0 ? Math.min(this.#phase - step, step / 2) : 0;
+        const due = this.#carried;
 
-        this.carried = 0;
+        this.#carried = 0;
 
         return due;
     }
@@ -154,7 +154,7 @@ export class Pacer {
      * alone on track 0 is not posed. A mix, and animations on more tracks, still pose the bones.
      */
     get paused(): boolean {
-        return this.settings.offscreen === 'pause' && this.hidden;
+        return this.#settings.offscreen === 'pause' && this.#hidden;
     }
 
     /**
@@ -169,10 +169,10 @@ export class Pacer {
      */
     seen(owner: Seen, renderer: Renderer): void {
         if (!this.watching) return;
-        this.seenAt = this.updates;
-        this.since = 0;
+        this.#seenAt = this.#updates;
+        this.#since = 0;
         if (unseen(owner, true)) {
-            this.onScreen = false;
+            this.#onScreen = false;
 
             return;
         }
@@ -180,23 +180,23 @@ export class Pacer {
 
         // the exact box would place every vertex of a skeleton with GPU skinning on the CPU. The
         // first render after the first drawn update reads it all the same: an older box shows the setup pose
-        if (view !== undefined) view.coarse = !this.exact;
-        const box = owner.getBounds(false, this.box.clear());
+        if (view !== undefined) view.coarse = !this.#exact;
+        const box = owner.getBounds(false, this.#box.clear());
 
         if (view !== undefined) view.coarse = false;
-        if (this.drawn) this.exact = false;
+        if (this.#drawn) this.#exact = false;
         const { screen } = renderer;
 
         if (box.width <= 0 && box.height <= 0) {
-            this.onScreen = true;
+            this.#onScreen = true;
 
             return;
         }
-        this.size = Math.max(box.width, box.height);
-        this.shrunk = this.settings.lod === 'auto' && this.size < (this.shrunk ? LOD_BACK : LOD_SIZE);
+        this.#size = Math.max(box.width, box.height);
+        this.#shrunk = this.#settings.lod === 'auto' && this.#size < (this.#shrunk ? LOD_BACK : LOD_SIZE);
         // a paused skeleton is not drawn, so a box of the setup pose would hold it paused for good
-        this.onScreen =
-            !this.drawn ||
+        this.#onScreen =
+            !this.#drawn ||
             (box.x < screen.x + screen.width &&
                 box.y < screen.y + screen.height &&
                 box.x + box.width > screen.x &&
@@ -210,15 +210,15 @@ export class Pacer {
      * @param small True when the skeleton draws in the batched mode.
      */
     status(small: boolean): PacingStatus {
-        const { settings } = this;
+        const settings = this.#settings;
         const rate = settings.updateRate;
         const applies = typeof rate === 'number' && (small || settings.given.has('updateRate'));
 
         return {
             rate: applies ? rate : 'display',
             offscreen: settings.offscreen,
-            hidden: this.hidden,
-            size: this.size,
+            hidden: this.#hidden,
+            size: this.#size,
             reduced: this.small,
         };
     }
@@ -228,7 +228,7 @@ export class Pacer {
      * It stays true until the skeleton is drawn at 120 pixels or more.
      */
     get small(): boolean {
-        return this.shrunk;
+        return this.#shrunk;
     }
 
     /**
@@ -236,9 +236,9 @@ export class Pacer {
      * tracks calls it first, so that the time before the command plays what was on the tracks.
      */
     drain(): number {
-        const due = this.carried;
+        const due = this.#carried;
 
-        this.carried = 0;
+        this.#carried = 0;
 
         return due;
     }
@@ -250,15 +250,15 @@ export class Pacer {
      * as off the screen.
      */
     drew(): void {
-        if (this.drawn) return;
-        this.drawn = true;
-        this.exact = true;
+        if (this.#drawn) return;
+        this.#drawn = true;
+        this.#exact = true;
     }
 
     /** True when the last renders found the skeleton off the screen or hidden, or no render reached it for a while. */
-    private get hidden(): boolean {
-        const unseen = this.updates - this.seenAt > UNSEEN && this.since > UNSEEN_SECONDS;
+    get #hidden(): boolean {
+        const unseen = this.#updates - this.#seenAt > UNSEEN && this.#since > UNSEEN_SECONDS;
 
-        return this.watching && (!this.onScreen || unseen);
+        return this.watching && (!this.#onScreen || unseen);
     }
 }

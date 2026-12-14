@@ -172,7 +172,7 @@ describe('TimelineWriter', () => {
         const writer = new TimelineWriter(2, 1, null);
 
         expect(writer.curves).toBeNull();
-        expect(() => writer.setStepped(0)).toThrow('timeline that has none');
+        expect(() => writer.setStepped(0)).toThrow('too many curves');
     });
 });
 

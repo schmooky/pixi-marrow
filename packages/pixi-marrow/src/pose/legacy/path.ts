@@ -43,14 +43,14 @@ function percentSpaces(solver: Solver, constraint: LegacyConstraint, spacesCount
     const { spaces, lengths } = pathScratch;
     const world = solver.pose.world;
     const boneLengths = solver.rig.model.bones.lengths;
-    const spacing = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + PATH_SPACING]);
+    const spacing = +(solver.values[constraint.index * CONSTRAINT_STRIDE + PATH_SPACING] as number);
 
     if (scale) {
         for (let i = 0, n = spacesCount - 1; i < n; i++) {
             const bone = constraint.bones[i] ?? -1;
-            const setupLength = Number(boneLengths[bone]);
-            const x = setupLength * Number(world[bone * WORLD_STRIDE]);
-            const y = setupLength * Number(world[bone * WORLD_STRIDE + 2]);
+            const setupLength = +(boneLengths[bone] as number);
+            const x = setupLength * +(world[bone * WORLD_STRIDE] as number);
+            const y = setupLength * +(world[bone * WORLD_STRIDE + 2] as number);
 
             lengths[i] = solver.rig.v41 && setupLength < EPSILON ? 0 : Math.sqrt(x * x + y * y);
         }
@@ -67,20 +67,20 @@ function lengthSpaces(solver: Solver, constraint: LegacyConstraint, spacesCount:
     const world = solver.pose.world;
     const boneLengths = solver.rig.model.bones.lengths;
     const mode = constraint.spacingMode;
-    const spacing = Number(solver.values[constraint.index * CONSTRAINT_STRIDE + PATH_SPACING]);
+    const spacing = +(solver.values[constraint.index * CONSTRAINT_STRIDE + PATH_SPACING] as number);
     let sum = 0;
 
     for (let i = 0, n = spacesCount - 1; i < n; i++) {
         const bone = constraint.bones[i] ?? -1;
-        const setupLength = Number(boneLengths[bone]);
+        const setupLength = +(boneLengths[bone] as number);
 
         if (setupLength < EPSILON) {
             if (scale) lengths[i] = 0;
             spaces[i + 1] = spacing;
             continue;
         }
-        const x = setupLength * Number(world[bone * WORLD_STRIDE]);
-        const y = setupLength * Number(world[bone * WORLD_STRIDE + 2]);
+        const x = setupLength * +(world[bone * WORLD_STRIDE] as number);
+        const y = setupLength * +(world[bone * WORLD_STRIDE + 2] as number);
         const length = Math.sqrt(x * x + y * y);
 
         if (scale) lengths[i] = length;
@@ -93,7 +93,7 @@ function lengthSpaces(solver: Solver, constraint: LegacyConstraint, spacesCount:
     }
     if (mode === SPACING_PROPORTIONAL && sum > 0) {
         sum = (spacesCount / sum) * spacing;
-        for (let i = 1; i < spacesCount; i++) spaces[i] = Number(spaces[i]) * sum;
+        for (let i = 1; i < spacesCount; i++) spaces[i] = +(spaces[i] as number) * sum;
     }
 }
 
@@ -102,7 +102,9 @@ function slotBoneUpright(solver: Solver, constraint: LegacyConstraint): boolean 
     const world = solver.pose.world;
     const w = constraint.targetBone * WORLD_STRIDE;
 
-    return Number(world[w]) * Number(world[w + 3]) - Number(world[w + 1]) * Number(world[w + 2]) > 0;
+    return (
+        +(world[w] as number) * +(world[w + 3] as number) - +(world[w + 1] as number) * +(world[w + 2] as number) > 0
+    );
 }
 
 /**
@@ -120,54 +122,54 @@ function placeBones(solver: Solver, constraint: LegacyConstraint): void {
     const boneLengths = rig.model.bones.lengths;
     const { bones, rotateMode } = constraint;
     const v = constraint.index * CONSTRAINT_STRIDE + PATH_MIX;
-    const mixRotate = Number(values[v]);
-    const mixX = Number(values[v + 1]);
-    const mixY = Number(values[v + 2]);
+    const mixRotate = +(values[v] as number);
+    const mixX = +(values[v + 1] as number);
+    const mixY = +(values[v + 2] as number);
     const tip = constraint.offsetRotation === 0 && rotateMode === ROTATE_CHAIN;
     let offsetRotation = constraint.offsetRotation;
     // the official boneX and boneY: the point where the next bone starts
-    let boneX = Number(positions[0]);
-    let boneY = Number(positions[1]);
+    let boneX = +(positions[0] as number);
+    let boneY = +(positions[1] as number);
 
     // the bone of the slot is read here and not in the loop, which moves the bones
     if (offsetRotation !== 0) offsetRotation *= slotBoneUpright(solver, constraint) ? DEG_RAD : -DEG_RAD;
     for (let i = 0, p = 3; i < bones.length; i++, p += 3) {
         const bone = bones[i] ?? -1;
         const w = bone * WORLD_STRIDE;
-        const worldX = Number(world[w + 4]);
-        const worldY = Number(world[w + 5]);
-        const x = Number(positions[p]);
-        const y = Number(positions[p + 1]);
+        const worldX = +(world[w + 4] as number);
+        const worldY = +(world[w + 5] as number);
+        const x = +(positions[p] as number);
+        const y = +(positions[p + 1] as number);
         // the way from the start of the bone to the start of the next
         const dx = x - boneX;
         const dy = y - boneY;
 
         world[w + 4] = worldX + (boneX - worldX) * mixX;
         world[w + 5] = worldY + (boneY - worldY) * mixY;
-        if (rotateMode === ROTATE_CHAIN_SCALE && Number(lengths[i]) !== 0) {
-            const s = (Math.sqrt(dx * dx + dy * dy) / Number(lengths[i]) - 1) * mixRotate + 1;
+        if (rotateMode === ROTATE_CHAIN_SCALE && +(lengths[i] as number) !== 0) {
+            const s = (Math.sqrt(dx * dx + dy * dy) / +(lengths[i] as number) - 1) * mixRotate + 1;
 
-            world[w] = Number(world[w]) * s;
-            world[w + 2] = Number(world[w + 2]) * s;
+            world[w] = +(world[w] as number) * s;
+            world[w + 2] = +(world[w + 2] as number) * s;
         }
         boneX = x;
         boneY = y;
         if (mixRotate > 0) {
-            const a = Number(world[w]);
-            const b = Number(world[w + 1]);
-            const c = Number(world[w + 2]);
-            const d = Number(world[w + 3]);
+            const a = +(world[w] as number);
+            const b = +(world[w + 1] as number);
+            const c = +(world[w + 2] as number);
+            const d = +(world[w + 3] as number);
             let r = 0;
             let cos = 0;
             let sin = 0;
 
-            if (rotateMode === ROTATE_TANGENT) r = Number(positions[p - 1]);
-            else if (Number(spaces[i + 1]) === 0) r = Number(positions[p + 2]);
+            if (rotateMode === ROTATE_TANGENT) r = +(positions[p - 1] as number);
+            else if (+(spaces[i + 1] as number) === 0) r = +(positions[p + 2] as number);
             else r = Math.atan2(dy, dx);
             r -= Math.atan2(c, a);
             if (tip) {
                 // the next bone starts at the tip of this one
-                const length = Number(boneLengths[bone]);
+                const length = +(boneLengths[bone] as number);
 
                 cos = Math.cos(r);
                 sin = Math.sin(r);
@@ -203,7 +205,7 @@ export function solvePath(solver: Solver, constraint: LegacyConstraint): void {
     const v = constraint.index * CONSTRAINT_STRIDE + PATH_MIX;
 
     if (attachment === null || attachment.type !== 'path') return;
-    if (Number(values[v]) === 0 && Number(values[v + 1]) === 0 && Number(values[v + 2]) === 0) return;
+    if (+(values[v] as number) === 0 && +(values[v + 1] as number) === 0 && +(values[v + 2] as number) === 0) return;
     const tangents = constraint.rotateMode === ROTATE_TANGENT;
     const scale = constraint.rotateMode === ROTATE_CHAIN_SCALE;
     const boneCount = constraint.bones.length;

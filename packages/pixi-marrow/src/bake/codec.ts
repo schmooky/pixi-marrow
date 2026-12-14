@@ -1,4 +1,5 @@
 import { MarrowError } from '../base/errors';
+import { headFlaw } from './check';
 import type { BakedClip } from './clip';
 
 /*
@@ -6,6 +7,10 @@ import type { BakedClip } from './clip';
  * bytes `MRWB`, the format number and the length of a JSON head as two 32-bit numbers in little
  * endian, the head, then every array, each at an offset that is a multiple of 8. The head holds
  * the plain fields of each clip and, per array, its offset and its length.
+ *
+ * The arrays follow each other in the order of the head, and no two share a byte. A file can
+ * come from a server, so the reader refuses one that breaks this: the clips of a file never
+ * hold more bytes than the file has.
  */
 
 const MAGIC = 'MRWB';
@@ -145,8 +150,9 @@ function readHeads(bytes: Uint8Array): { heads: ClipHead[]; start: number } {
 
 /**
  * Reads the baked clips that `encodeBakedClips` wrote. Throws a `MarrowError` for bytes that
- * are not such clips. Hand the clips to an asset with `addBakedClips`, which checks them
- * against the skeleton.
+ * are not such clips. That is a rate, a duration or a frame count that no bake writes. It is
+ * also arrays that do not fit the frame count, share bytes or run past the end. Hand the clips
+ * to an asset with `addBakedClips`, which checks them against the skeleton.
  *
  * @example
  * const clips = decodeBakedClips(new Uint8Array(await (await fetch('hero.bake')).arrayBuffer()));
@@ -155,17 +161,26 @@ function readHeads(bytes: Uint8Array): { heads: ClipHead[]; start: number } {
 export function decodeBakedClips(bytes: Uint8Array): BakedClip[] {
     checkByteOrder();
     const { heads, start } = readHeads(bytes);
+    // where the arrays read so far end, after the head: the next array starts there or later
+    const floor = { at: 0 };
 
     try {
-        return heads.map((head) => clipOf(bytes, start, head));
+        return heads.map((head) => {
+            const clip = clipOf(bytes, start, head, floor);
+            const flaw = headFlaw(clip);
+
+            if (flaw !== null) throw broken(`the clip "${clip.animation}" ${flaw}`);
+
+            return clip;
+        });
     } catch (error) {
         if (error instanceof MarrowError) throw error;
         throw broken('a clip in the head lacks a field');
     }
 }
 
-/** One clip of the bytes, from its head. */
-function clipOf(bytes: Uint8Array, start: number, head: ClipHead): BakedClip {
+/** One clip of the bytes, from its head. `floor` is where the arrays of the clips before it end. */
+function clipOf(bytes: Uint8Array, start: number, head: ClipHead, floor: { at: number }): BakedClip {
     // a copy, so that every array starts at a multiple of its size
     const take = (name: string, size: number): ArrayBufferLike => {
         const place = head.arrays[name];
@@ -177,10 +192,14 @@ function clipOf(bytes: Uint8Array, start: number, head: ClipHead): BakedClip {
         if (!(whole && at >= 0 && length >= 0 && start + at + length * size <= bytes.length)) {
             throw broken(`the array ${name} is missing or runs past the end`);
         }
+        // an array that starts before the end of the one before it would share its bytes
+        if (at < floor.at) throw broken(`the array ${name} shares bytes with the array before it`);
+        floor.at = at + length * size;
 
         return bytes.buffer.slice(from, from + length * size);
     };
 
+    // the arrays are read in the order of `arraysOf`, as they are written: the check above needs that
     return {
         animation: String(head.animation),
         skins: head.skins.map(String),

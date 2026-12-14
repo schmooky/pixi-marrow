@@ -1,3 +1,4 @@
+import { Container } from 'pixi.js';
 import { SilkGraphics } from 'pixi-silk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { viewOf } from '../../src/api/view-of';
@@ -17,6 +18,12 @@ function layersOf(debug: MarrowDebug): SilkGraphics[] {
 }
 
 const primitives = (debug: MarrowDebug): number[] => layersOf(debug).map((g) => g.primitiveCount);
+
+/** What Pixi calls for the overlay in each render of its render group, whether Pixi draws it or not. */
+function render(debug: MarrowDebug): void {
+    if (debug.onRender === null) throw new Error('the overlay has no render hook');
+    Reflect.apply(debug.onRender, debug, []);
+}
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -103,6 +110,95 @@ describe('a debug overlay', () => {
         now += 1500;
         debug.refresh();
         expect(labels?.children.length).toBe(0);
+        spine.destroy();
+    });
+
+    it('draws nothing while it is hidden or its skeleton is, and draws the pose of the moment when it shows again', async () => {
+        const spine = new MarrowSpine(await fixtureAsset('4.2/spineboy-pro.skel'), { autoUpdate: false });
+        const stage = new Container();
+        const debug = new MarrowDebug(spine);
+        const clears = vi.spyOn(SilkGraphics.prototype, 'clear');
+        const frames = (count: number): void => {
+            for (let i = 0; i < count; i++) {
+                spine.update(FRAME);
+                render(debug);
+            }
+        };
+
+        stage.addChild(spine);
+        spine.play('walk', { loop: true });
+        frames(1);
+        const once = clears.mock.calls.length;
+
+        expect(once).toBeGreaterThan(0);
+        for (const hide of [debug, spine, stage]) {
+            hide.visible = false;
+            frames(10);
+            expect(clears.mock.calls.length).toBe(once);
+            hide.visible = true;
+            hide.renderable = false;
+            frames(10);
+            expect(clears.mock.calls.length).toBe(once);
+            hide.renderable = true;
+        }
+        // the pose moved on while nobody looked
+        render(debug);
+        expect(clears.mock.calls.length).toBe(once * 2);
+        render(debug);
+        expect(clears.mock.calls.length).toBe(once * 2);
+        spine.destroy();
+    });
+
+    it('leaves the bounds of its skeleton as they are', async () => {
+        const spine = new MarrowSpine(await fixtureAsset('4.2/spineboy-pro.skel'), { autoUpdate: false });
+        const stage = new Container();
+        const boxOf = (): number[] => {
+            const local = spine.getLocalBounds();
+            const global = spine.getBounds();
+
+            return [local.minX, local.minY, local.maxX, local.maxY, global.minX, global.minY, global.maxX, global.maxY];
+        };
+
+        stage.addChild(spine);
+        spine.position.set(40, 30);
+        spine.update(FRAME);
+        const alone = boxOf();
+        const debug = new MarrowDebug(spine, { layers: { meshTriangles: true, overdraw: true } });
+
+        debug.refresh();
+        // the overlay has something to measure: the bones of spineboy reach past its images
+        expect(debug.getLocalBounds().width).toBeGreaterThan(0);
+        expect(boxOf()).toEqual(alone);
+        expect(alone[2]).toBeGreaterThan(alone[0] ?? 0);
+        spine.destroy();
+    });
+
+    it('holds 16 event labels at most without a render, and none while it is hidden', async () => {
+        const spine = new MarrowSpine(await fixtureAsset('4.2/spineboy-pro.skel'), { autoUpdate: false });
+        const debug = new MarrowDebug(spine, { layers: { events: true } });
+        const labels = debug.children.at(-1);
+        let now = 1000;
+        let fired = 0;
+
+        vi.spyOn(performance, 'now').mockImplementation(() => now);
+        spine.on('event', () => fired++);
+        spine.play('walk', { loop: true });
+        // a game in a tab that the browser does not draw: updates, no render
+        for (let i = 0; i < 1200; i++) spine.update(1 / 30);
+        expect(fired).toBeGreaterThan(40);
+        expect(labels?.children.length).toBe(16);
+        // a label of more than a second goes when the next one comes, also without a render
+        now += 1500;
+        const before = fired;
+
+        while (fired === before) spine.update(1 / 30);
+        const fresh = fired - before;
+
+        expect(labels?.children.length).toBe(fresh);
+        debug.visible = false;
+        for (let i = 0; i < 1200; i++) spine.update(1 / 30);
+        expect(fired - before).toBeGreaterThan(40);
+        expect(labels?.children.length).toBe(fresh);
         spine.destroy();
     });
 

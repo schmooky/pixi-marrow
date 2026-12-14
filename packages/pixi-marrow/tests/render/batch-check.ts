@@ -110,7 +110,8 @@ function colorOf(rig: Rig, slot: number, tint: ArrayLike<number>): number {
  * Checks what the batch holds for a rig against the geometry kernel. Every visible slot must be
  * drawn once, in draw order, with its own triangles. Its vertices must have the positions of
  * the kernel under the transform of the display object, the texture coordinates of the kernel,
- * the texture of its page and the color of its slot. Returns how many slots were checked.
+ * the texture of its page, the color of its slot and the tint of the display object. Returns how
+ * many slots were checked.
  */
 export function expectBatch(rig: Rig): number {
     const { view } = rig;
@@ -119,6 +120,8 @@ export function expectBatch(rig: Rig): number {
     const body = bodyOf(view);
     const indices = readRuns(view).flat();
     const { a, b, c, d, tx, ty } = body?.groupTransform ?? { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+    // every vertex carries the tint and the alpha of the display object, as Pixi computed them last
+    const tint = (body?.groupColorAlpha ?? 0xffffffff) >>> 0;
     let at = 0;
     let checked = 0;
 
@@ -151,6 +154,7 @@ export function expectBatch(rig: Rig): number {
                 uvs[vertex * 2 + 1],
             ]);
             expect(held.light, `color of slot ${name}`).toBe(colorOf(rig, slot, attachment.color));
+            expect(held.tint, `tint of slot ${name}`).toBe(tint);
             expect(batch?.textures.textures[held.texture], `page of slot ${name}`).toBe(source);
         }
         checked++;

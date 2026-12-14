@@ -63,7 +63,9 @@ describe('scans of one atlas page by many assets', () => {
 
         // 17 symbols: each asset parsed the atlas file itself, and all draw from the same page textures
         for (let i = 0; i < 17; i++) {
-            assets.push(await MarrowAsset.from({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' }));
+            assets.push(
+                await MarrowAsset.fromData({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' }),
+            );
         }
         expect(assets.every((asset) => asset.outlinesState === 'scanning')).toBe(true);
         await Promise.all(assets.map((asset) => asset.optimized));
@@ -79,7 +81,7 @@ describe('scans of one atlas page by many assets', () => {
         }
 
         // an asset that comes later takes what was read: the page is not read again
-        const late = await MarrowAsset.from({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' });
+        const late = await MarrowAsset.fromData({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' });
 
         await late.optimized;
         expect(late.outlines).toEqual(built);
@@ -90,8 +92,13 @@ describe('scans of one atlas page by many assets', () => {
     it('still read the page for the others when one asset ends during the scan', async () => {
         const { model } = await importRig('4.2/spineboy-pro.skel');
         const { atlas, pages, textures } = await pixelPages('4.2/spineboy.atlas');
-        const first = await MarrowAsset.from({ model, atlas, textures, outlines: 'auto' });
-        const second = await MarrowAsset.from({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' });
+        const first = await MarrowAsset.fromData({ model, atlas, textures, outlines: 'auto' });
+        const second = await MarrowAsset.fromData({
+            model,
+            atlas: importAtlas(ATLAS_TEXT),
+            textures,
+            outlines: 'auto',
+        });
 
         first.destroy();
         await Promise.all([first.optimized, second.optimized]);
@@ -105,7 +112,7 @@ describe('scans of one atlas page by many assets', () => {
     it('do not read a page that nobody waits for any more, and read it for the next asset', async () => {
         const { model } = await importRig('4.2/spineboy-pro.skel');
         const { atlas, textures } = await pixelPages('4.2/spineboy.atlas');
-        const only = await MarrowAsset.from({ model, atlas, textures, outlines: 'auto' });
+        const only = await MarrowAsset.fromData({ model, atlas, textures, outlines: 'auto' });
 
         only.destroy();
         await only.optimized;
@@ -114,7 +121,7 @@ describe('scans of one atlas page by many assets', () => {
         expect(readers.reads).toEqual([]);
         expect(readers.live).toBe(0);
 
-        const next = await MarrowAsset.from({ model, atlas, textures, outlines: 'auto' });
+        const next = await MarrowAsset.fromData({ model, atlas, textures, outlines: 'auto' });
 
         await next.optimized;
         expect(next.outlinesState).toBe('scanned');
@@ -125,8 +132,8 @@ describe('scans of one atlas page by many assets', () => {
     it('read a page again after its texture got other pixels', async () => {
         const { model } = await importRig('4.2/spineboy-pro.skel');
         const { atlas, textures } = await pixelPages('4.2/spineboy.atlas');
-        const asset = await MarrowAsset.from({ model, atlas, textures, outlines: 'auto' });
-        const twin = await MarrowAsset.from({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' });
+        const asset = await MarrowAsset.fromData({ model, atlas, textures, outlines: 'auto' });
+        const twin = await MarrowAsset.fromData({ model, atlas: importAtlas(ATLAS_TEXT), textures, outlines: 'auto' });
 
         await Promise.all([asset.optimized, twin.optimized]);
         expect(readers.reads).toHaveLength(textures.length);
@@ -148,8 +155,8 @@ describe('scans of one atlas page by many assets', () => {
         const { atlas, textures } = await pixelPages('4.2/spineboy.atlas');
         // the same page with every region moved by a pixel
         const moved = importAtlas(ATLAS_TEXT.replace(/bounds: ?(\d+)/g, (_, x: string) => `bounds: ${Number(x) + 1}`));
-        const asset = await MarrowAsset.from({ model, atlas, textures, outlines: 'auto' });
-        const other = await MarrowAsset.from({ model, atlas: moved, textures, outlines: 'auto' });
+        const asset = await MarrowAsset.fromData({ model, atlas, textures, outlines: 'auto' });
+        const other = await MarrowAsset.fromData({ model, atlas: moved, textures, outlines: 'auto' });
 
         await Promise.all([asset.optimized, other.optimized]);
         expect(readers.reads).toHaveLength(textures.length * 2);

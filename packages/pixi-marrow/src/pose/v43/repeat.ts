@@ -29,7 +29,7 @@ function floatCount(player: Player43): number {
     const { pose, tracks } = player;
     let count = pose.local.length + pose.colors.length + pose.darkColors.length + pose.values.length;
 
-    for (let slot = 0; slot < pose.deformLengths.length; slot++) count += Number(pose.deformLengths[slot]);
+    for (let slot = 0; slot < pose.deformLengths.length; slot++) count += +(pose.deformLengths[slot] as number);
     for (const current of tracks) count += current?.rotationCount ?? 0;
 
     return count;
@@ -49,7 +49,7 @@ function walk(player: Player43, check: boolean): boolean {
     if (!walkInts(pose.deformLengths, slots, check)) return false;
     for (let slot = 0; slot < slots; slot++) {
         if (!walkAttachment(pose.attachments[slot] ?? null, slot, check)) return false;
-        if (!walkFloats(pose.deform[slot], Number(pose.deformLengths[slot]), check)) return false;
+        if (!walkFloats(pose.deform[slot], +(pose.deformLengths[slot] as number), check)) return false;
     }
 
     return (

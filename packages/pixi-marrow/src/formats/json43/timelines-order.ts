@@ -1,8 +1,7 @@
 import type { EventKey } from '../../model/timelines';
-import { TimelineWriter } from '../shared/timeline-writer';
 import { type ImportContext, invalid } from './context';
 import type { JsonAnimation, JsonDrawOrderKey } from './schema';
-import { addTimeline, type TimelineSink } from './timelines-curve';
+import { addTimeline, keyWriter, type TimelineSink } from './timelines-curve';
 
 /**
  * Turns the offsets of a draw order key into an order, like the official `readDrawOrder`.
@@ -58,7 +57,7 @@ function readDrawOrder(
 /** Reads the `drawOrder` timeline of an animation. */
 export function readDrawOrderTimeline(sink: TimelineSink, keys: JsonAnimation['drawOrder'], ctx: ImportContext): void {
     if (!keys) return;
-    const writer = new TimelineWriter(keys.length, 1, null);
+    const writer = keyWriter(sink, keys, 1);
     const drawOrders = keys.map((key, frame) => {
         writer.frames[frame] = key.time ?? 0;
 
@@ -75,9 +74,12 @@ export function readDrawOrderFolderTimelines(
     ctx: ImportContext,
 ): void {
     for (const folder of folders ?? []) {
-        const folderSlots = Int16Array.from(folder.slots ?? [], (name) => ctx.slots.require(name, sink.user));
+        // The names go through `map`, which only a list has. A typed array would copy any object
+        // with a `length`, and would first make room for names that the object does not hold
+        const slots = (folder.slots ?? []).map((name) => ctx.slots.require(name, sink.user));
+        const folderSlots = Int16Array.from(slots);
         const keys = folder.keys ?? [];
-        const writer = new TimelineWriter(keys.length, 1, null);
+        const writer = keyWriter(sink, keys, 1);
         const drawOrders = keys.map((key, frame) => {
             writer.frames[frame] = key.time ?? 0;
 
@@ -95,7 +97,7 @@ export function readDrawOrderFolderTimelines(
  */
 export function readEventTimeline(sink: TimelineSink, keys: JsonAnimation['events'], ctx: ImportContext): void {
     if (!keys) return;
-    const writer = new TimelineWriter(keys.length, 1, null);
+    const writer = keyWriter(sink, keys, 1);
     const events = keys.map((key, frame): EventKey => {
         const { index, data } = ctx.events.require(key.name, sink.user);
         const time = Math.fround(key.time ?? 0);

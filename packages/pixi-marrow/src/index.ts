@@ -16,6 +16,7 @@ export type {
     QueueOptions,
     SpineTicker,
     StopOptions,
+    TrackFields,
     UpdateProbe,
 } from './api/options';
 export type { PacingStatus } from './api/pacing';
@@ -42,5 +43,5 @@ export type { AtlasModel } from './model/atlas';
 export type { SkeletonInfo } from './model/info';
 export type { SkeletonModel } from './model/model';
 export type { AtlasOutlines, PageRect, RegionOutline } from './model/outlines';
-export type { PhysicsMode, PoseEngine, PoseEngineFactory, TrackField, TrackFields } from './pose/engine';
+export type { PhysicsMode, PoseEngine, PoseEngineFactory, TrackField } from './pose/engine';
 export type { DrawMode, ViewStats } from './render/stats';

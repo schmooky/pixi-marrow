@@ -124,7 +124,7 @@ export function readIkTimelines(state: ImportState, list: TimelineList): void {
 
     for (let i = 0, n = readCount(state, 'IK timelines'); i < n; i++) {
         const index = readIndex(state, state.ikCount, 'IK constraint');
-        const writer = curveWriter(state, readCount(state, 'timeline keys'), IK_ENTRIES);
+        const writer = curveWriter(state, readCount(state, 'timeline keys', 4), IK_ENTRIES);
 
         if (version === '4.2') readIkKeys42(input, writer);
         else readIkKeys41(input, writer);
@@ -136,7 +136,7 @@ export function readIkTimelines(state: ImportState, list: TimelineList): void {
 export function readTransformTimelines(state: ImportState, list: TimelineList): void {
     for (let i = 0, n = readCount(state, 'transform timelines'); i < n; i++) {
         const index = readIndex(state, state.transformCount, 'transform constraint');
-        const frameCount = readCount(state, 'timeline keys');
+        const frameCount = readCount(state, 'timeline keys', 4);
 
         readKeyedTimeline(state, list, TRANSFORM_ROW, state.ikCount + index, frameCount, false);
     }
@@ -154,7 +154,7 @@ export function readPathTimelines(state: ImportState, list: TimelineList): void 
             const row = PATH_KINDS[type];
 
             if (row === undefined) throw invalid(`A path constraint timeline has the unknown type ${type}.`);
-            readKeyedTimeline(state, list, row, start + index, readCount(state, 'timeline keys'), false);
+            readKeyedTimeline(state, list, row, start + index, readCount(state, 'timeline keys', 4), false);
         }
     }
 }
@@ -162,7 +162,7 @@ export function readPathTimelines(state: ImportState, list: TimelineList): void 
 function readPhysicsTimeline(state: ImportState, list: TimelineList, target: number): void {
     const { input } = state;
     const type = input.readByte();
-    const frameCount = readCount(state, 'timeline keys');
+    const frameCount = readCount(state, 'timeline keys', 4);
 
     if (type === PHYSICS_RESET) {
         const frames = new Float32Array(frameCount);

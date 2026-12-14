@@ -31,39 +31,39 @@ function readWorld(pose: Pose43, bone: number, offsets: Float64Array, kind: numb
     const { state } = pose;
     const { world } = state;
     const o = bone * WORLD_STRIDE;
-    const a = Number(world[o]);
-    const b = Number(world[o + 1]);
-    const c = Number(world[o + 2]);
-    const d = Number(world[o + 3]);
+    const a = +(world[o] as number);
+    const b = +(world[o + 1] as number);
+    const c = +(world[o + 2] as number);
+    const d = +(world[o + 3] as number);
     const sx = state.scaleX;
     const sy = state.scaleY;
 
     switch (kind) {
         case ROTATION: {
-            const offset = Number(offsets[ROTATION]);
+            const offset = +(offsets[ROTATION] as number);
             const value = Math.atan2(c / sy, a / sx) * RAD_DEG + ((a * d - b * c) * sx * sy > 0 ? offset : -offset);
 
             V[SOURCE] = value < 0 ? value + 360 : value;
             break;
         }
         case X:
-            V[SOURCE] = (Number(offsets[X]) * a + Number(offsets[Y]) * b + Number(world[o + 4])) / sx;
+            V[SOURCE] = (+(offsets[X] as number) * a + +(offsets[Y] as number) * b + +(world[o + 4] as number)) / sx;
             break;
         case Y:
-            V[SOURCE] = (Number(offsets[X]) * c + Number(offsets[Y]) * d + Number(world[o + 5])) / sy;
+            V[SOURCE] = (+(offsets[X] as number) * c + +(offsets[Y] as number) * d + +(world[o + 5] as number)) / sy;
             break;
         case SCALE_X: {
             const ax = a / sx;
             const cy = c / sy;
 
-            V[SOURCE] = Math.sqrt(ax * ax + cy * cy) + Number(offsets[SCALE_X]);
+            V[SOURCE] = Math.sqrt(ax * ax + cy * cy) + +(offsets[SCALE_X] as number);
             break;
         }
         case SCALE_Y: {
             const bx = b / sx;
             const dy = d / sy;
 
-            V[SOURCE] = Math.sqrt(bx * bx + dy * dy) + Number(offsets[SCALE_Y]);
+            V[SOURCE] = Math.sqrt(bx * bx + dy * dy) + +(offsets[SCALE_Y] as number);
             break;
         }
         default: {
@@ -71,7 +71,9 @@ function readWorld(pose: Pose43, bone: number, offsets: Float64Array, kind: numb
             const iy = 1 / sy;
 
             V[SOURCE] =
-                (Math.atan2(d * iy, b * ix) - Math.atan2(c * iy, a * ix)) * RAD_DEG - 90 + Number(offsets[SHEAR_Y]);
+                (Math.atan2(d * iy, b * ix) - Math.atan2(c * iy, a * ix)) * RAD_DEG -
+                90 +
+                +(offsets[SHEAR_Y] as number);
         }
     }
 }
@@ -87,7 +89,7 @@ export function readProperty(pose: Pose43, bone: number, offsets: Float64Array, 
     if (local) {
         const i = bone * LOCAL_STRIDE + (LOCAL_OFFSETS[kind] ?? 0);
 
-        V[SOURCE] = Number(pose.solve.local[i]) + Number(offsets[kind]);
+        V[SOURCE] = +(pose.solve.local[i] as number) + +(offsets[kind] as number);
     } else readWorld(pose, bone, offsets, kind);
 }
 
@@ -97,17 +99,17 @@ export function readProperty(pose: Pose43, bone: number, offsets: Float64Array, 
  */
 function readSource(pose: Pose43, plan: TransformPlan, from: number): void {
     readProperty(pose, plan.source, plan.offsets, plan.fromKinds[from] ?? 0, plan.localSource);
-    V[SOURCE] = Number(V[SOURCE]) - Number(plan.fromOffsets[from]);
+    V[SOURCE] = +(V[SOURCE] as number) - +(plan.fromOffsets[from] as number);
 }
 
 /** The official `ToProperty.apply` for local coordinates: mixes the target value into one local number of a bone. */
 function applyLocal(pose: Pose43, plan: TransformPlan, bone: number, kind: number): void {
     const { local, applied } = pose.solve;
     const { additive } = plan;
-    const mix = Number(applied[plan.at + kind]);
+    const mix = +(applied[plan.at + kind] as number);
     const i = bone * LOCAL_STRIDE + (LOCAL_OFFSETS[kind] ?? 0);
-    const current = Number(local[i]);
-    let value = Number(V[TARGET]);
+    const current = +(local[i] as number);
+    let value = +(V[TARGET] as number);
 
     if (kind === SCALE_X || kind === SCALE_Y) {
         if (additive) local[i] = current * (1 + (value - 1) * mix);
@@ -128,16 +130,16 @@ function rotateWorld(pose: Pose43, plan: TransformPlan, o: number): void {
     const sy = state.scaleY;
     const ix = 1 / sx;
     const iy = 1 / sy;
-    const a = Number(world[o]) * ix;
-    const b = Number(world[o + 1]) * ix;
-    const c = Number(world[o + 2]) * iy;
-    const d = Number(world[o + 3]) * iy;
-    let value = Number(V[TARGET]) * DEG_RAD;
+    const a = +(world[o] as number) * ix;
+    const b = +(world[o + 1] as number) * ix;
+    const c = +(world[o + 2] as number) * iy;
+    const d = +(world[o + 3] as number) * iy;
+    let value = +(V[TARGET] as number) * DEG_RAD;
 
     if (!plan.additive) value -= Math.atan2(c, a);
     if (value > PI) value -= PI2;
     else if (value < -PI) value += PI2;
-    value *= Number(pose.solve.applied[plan.at + ROTATION]);
+    value *= +(pose.solve.applied[plan.at + ROTATION] as number);
     const cos = Math.cos(value);
     const sin = Math.sin(value);
 
@@ -154,21 +156,21 @@ function rotateWorld(pose: Pose43, plan: TransformPlan, o: number): void {
 function scaleWorld(pose: Pose43, plan: TransformPlan, o: number, kind: number): void {
     const { state } = pose;
     const { world } = state;
-    const value = Number(V[TARGET]);
-    const mix = Number(pose.solve.applied[plan.at + kind]);
+    const value = +(V[TARGET] as number);
+    const mix = +(pose.solve.applied[plan.at + kind] as number);
     let s = 0;
 
     if (plan.additive) s = 1 + (value - 1) * mix;
     else {
-        const x = Number(world[o]) / state.scaleX;
-        const y = Number(world[o + 2]) / state.scaleY;
+        const x = +(world[o] as number) / state.scaleX;
+        const y = +(world[o + 2] as number) / state.scaleY;
 
         s = Math.sqrt(x * x + y * y);
         if (s === 0) return;
         s = 1 + ((value - s) * mix) / s;
     }
-    world[o] = Number(world[o]) * s;
-    world[o + 2] = Number(world[o + 2]) * s;
+    world[o] = +(world[o] as number) * s;
+    world[o + 2] = +(world[o + 2] as number) * s;
 }
 
 /** The official `ToShearY.apply` in world coordinates: turns the y axis of a bone. */
@@ -177,18 +179,18 @@ function shearWorld(pose: Pose43, plan: TransformPlan, o: number): void {
     const { world } = state;
     const sx = state.scaleX;
     const sy = state.scaleY;
-    const b = Number(world[o + 1]) / sx;
-    const d = Number(world[o + 3]) / sy;
+    const b = +(world[o + 1] as number) / sx;
+    const d = +(world[o + 3] as number) / sy;
     const by = Math.atan2(d, b);
-    let value = (Number(V[TARGET]) + 90) * DEG_RAD;
+    let value = (+(V[TARGET] as number) + 90) * DEG_RAD;
 
     if (plan.additive) value -= PI / 2;
     else {
-        value -= by - Math.atan2(Number(world[o + 2]) / sy, Number(world[o]) / sx);
+        value -= by - Math.atan2(+(world[o + 2] as number) / sy, +(world[o] as number) / sx);
         if (value > PI) value -= PI2;
         else if (value < -PI) value += PI2;
     }
-    value = by + value * Number(pose.solve.applied[plan.at + SHEAR_Y]);
+    value = by + value * +(pose.solve.applied[plan.at + SHEAR_Y] as number);
     const s = Math.sqrt(b * b + d * d);
 
     world[o + 1] = Math.cos(value) * s * sx;
@@ -204,10 +206,10 @@ function moveWorld(pose: Pose43, plan: TransformPlan, bone: number, kind: number
     const { world } = state;
     const i = bone * WORLD_STRIDE + (kind === X ? 4 : 5);
     const scale = kind === X ? state.scaleX : state.scaleY;
-    let value = Number(V[TARGET]);
+    let value = +(V[TARGET] as number);
 
-    if (!plan.additive) value -= Number(world[i]) / scale;
-    world[i] = Number(world[i]) + value * Number(pose.solve.applied[plan.at + kind]) * scale;
+    if (!plan.additive) value -= +(world[i] as number) / scale;
+    world[i] = +(world[i] as number) + value * +(pose.solve.applied[plan.at + kind] as number) * scale;
 }
 
 /** The official `ToProperty.apply` for world coordinates: mixes the target value into the world transform of a bone. */
@@ -235,14 +237,14 @@ function applyWorld(pose: Pose43, plan: TransformPlan, bone: number, kind: numbe
 
 /** Keeps the target value between the offset and the maximum of a target property, whichever is lower. */
 function clampTarget(plan: TransformPlan, to: number): void {
-    const offset = Number(plan.toOffsets[to]);
-    const max = Number(plan.toMax[to]);
+    const offset = +(plan.toOffsets[to] as number);
+    const max = +(plan.toMax[to] as number);
     const low = offset < max ? offset : max;
     const high = offset < max ? max : offset;
 
     // the official MathUtils.clamp
-    if (Number(V[TARGET]) < low) V[TARGET] = low;
-    else if (Number(V[TARGET]) > high) V[TARGET] = high;
+    if (+(V[TARGET] as number) < low) V[TARGET] = low;
+    else if (+(V[TARGET] as number) > high) V[TARGET] = high;
 }
 
 /** Applies every target property of one source property to one bone. Reads the source value from `V`. */
@@ -256,7 +258,7 @@ function applyTargets(pose: Pose43, plan: TransformPlan, from: number, bone: num
         const kind = toKinds[t] ?? 0;
 
         if (values[v + kind] === 0) continue;
-        V[TARGET] = Number(toOffsets[t]) + Number(V[SOURCE]) * Number(toScales[t]);
+        V[TARGET] = +(toOffsets[t] as number) + +(V[SOURCE] as number) * +(toScales[t] as number);
         if (plan.clamp) clampTarget(plan, t);
         if (plan.localTarget) applyLocal(pose, plan, bone, kind);
         else applyWorld(pose, plan, bone, kind);

@@ -9,7 +9,7 @@ const BEZIER_SIZE = 18;
 /*
  * How the code that applies timelines handles numbers.
  *
- * A typed array is read in place, as `Number(array[i])`. A read past the end gives NaN, which is
+ * A typed array is read in place, as `+(array[i] as number)`. A read past the end gives NaN, which is
  * what the `undefined` of the official runtime turns into in arithmetic and in comparisons. The
  * read is not put into a helper function: a call that returns a number with a fraction allocates
  * unless V8 inlines it, and V8 does not inline a call on a path that is rarely taken.
@@ -59,12 +59,12 @@ export function setClock(lastTime: number, time: number, alpha: number): void {
  * @param step Floats per key.
  */
 export function search(frames: Float32Array, step: number): number {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
 
     if (n > LONG_KEYS * step) return searchLong(frames, step, SHARED, TIME);
     for (let i = step; i < n; i += step) {
-        if (Number(frames[i]) > time) return i - step;
+        if (+(frames[i] as number) > time) return i - step;
     }
 
     return n - step;
@@ -86,37 +86,38 @@ function bezierValue(
     valueOffset: number,
     i: number,
 ): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const out = valueOffset - 1;
-    const first = Number(curves[i]);
+    const first = +(curves[i] as number);
 
     if (first > time) {
-        const x = Number(frames[frameIndex]);
-        const y = Number(frames[frameIndex + valueOffset]);
+        const x = +(frames[frameIndex] as number);
+        const y = +(frames[frameIndex + valueOffset] as number);
 
-        SHARED[out] = y + ((time - x) / (first - x)) * (Number(curves[i + 1]) - y);
+        SHARED[out] = y + ((time - x) / (first - x)) * (+(curves[i + 1] as number) - y);
 
         return;
     }
     const n = i + BEZIER_SIZE;
 
     for (i += 2; i < n; i += 2) {
-        const end = Number(curves[i]);
+        const end = +(curves[i] as number);
 
         if (end >= time) {
-            const x = Number(curves[i - 2]);
-            const y = Number(curves[i - 1]);
+            const x = +(curves[i - 2] as number);
+            const y = +(curves[i - 1] as number);
 
-            SHARED[out] = y + ((time - x) / (end - x)) * (Number(curves[i + 1]) - y);
+            SHARED[out] = y + ((time - x) / (end - x)) * (+(curves[i + 1] as number) - y);
 
             return;
         }
     }
     frameIndex += entries;
-    const x = Number(curves[n - 2]);
-    const y = Number(curves[n - 1]);
+    const x = +(curves[n - 2] as number);
+    const y = +(curves[n - 1] as number);
 
-    SHARED[out] = y + ((time - x) / (Number(frames[frameIndex]) - x)) * (Number(frames[frameIndex + valueOffset]) - y);
+    SHARED[out] =
+        y + ((time - x) / (+(frames[frameIndex] as number) - x)) * (+(frames[frameIndex + valueOffset] as number) - y);
 }
 
 /**
@@ -124,26 +125,27 @@ function bezierValue(
  * the time in `SHARED`. Writes it to `SHARED` at `VALUES`.
  */
 export function curveValue(frames: Float32Array, curves: Float32Array): void {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     let i = frames.length - 2;
 
     if (i >= LONG_KEYS * 2) i = searchLong(frames, 2, SHARED, TIME);
     else {
         for (let ii = 2; ii <= i; ii += 2) {
-            if (Number(frames[ii]) > time) {
+            if (+(frames[ii] as number) > time) {
                 i = ii - 2;
                 break;
             }
         }
     }
-    const curveType = Number(curves[i >> 1]);
+    const curveType = +(curves[i >> 1] as number);
 
     if (curveType === LINEAR) {
-        const before = Number(frames[i]);
-        const value = Number(frames[i + 1]);
+        const before = +(frames[i] as number);
+        const value = +(frames[i + 1] as number);
 
-        SHARED[VALUES] = value + ((time - before) / (Number(frames[i + 2]) - before)) * (Number(frames[i + 3]) - value);
-    } else if (curveType === STEPPED) SHARED[VALUES] = Number(frames[i + 1]);
+        SHARED[VALUES] =
+            value + ((time - before) / (+(frames[i + 2] as number) - before)) * (+(frames[i + 3] as number) - value);
+    } else if (curveType === STEPPED) SHARED[VALUES] = +(frames[i + 1] as number);
     else bezierValue(frames, curves, 2, i, 1, curveType - BEZIER);
 }
 
@@ -154,32 +156,32 @@ export function curveValue(frames: Float32Array, curves: Float32Array): void {
  */
 export function sampleValues(timeline: Timeline43, count: number): number {
     const { frames, curves, entries } = timeline;
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const n = frames.length;
     let i = n - entries;
 
     if (n > LONG_KEYS * entries) i = searchLong(frames, entries, SHARED, TIME);
     else {
         for (let ii = entries; ii < n; ii += entries) {
-            if (Number(frames[ii]) > time) {
+            if (+(frames[ii] as number) > time) {
                 i = ii - entries;
                 break;
             }
         }
     }
-    const curveType = Number(curves[i / entries]);
+    const curveType = +(curves[i / entries] as number);
 
     if (curveType === LINEAR) {
-        const before = Number(frames[i]);
-        const t = (time - before) / (Number(frames[i + entries]) - before);
+        const before = +(frames[i] as number);
+        const t = (time - before) / (+(frames[i + entries] as number) - before);
 
         for (let k = 1; k <= count; k++) {
-            const value = Number(frames[i + k]);
+            const value = +(frames[i + k] as number);
 
-            SHARED[k - 1] = value + (Number(frames[i + entries + k]) - value) * t;
+            SHARED[k - 1] = value + (+(frames[i + entries + k] as number) - value) * t;
         }
     } else if (curveType === STEPPED) {
-        for (let k = 1; k <= count; k++) SHARED[k - 1] = Number(frames[i + k]);
+        for (let k = 1; k <= count; k++) SHARED[k - 1] = +(frames[i + k] as number);
     } else {
         for (let k = 1; k <= count; k++) {
             bezierValue(frames, curves, entries, i, k, curveType + BEZIER_SIZE * (k - 1) - BEZIER);
@@ -205,18 +207,18 @@ export function towardSetup(
 
     if (from === SETUP) {
         for (let i = index; i < index + count; i++) {
-            const value = Number(setup[i]);
+            const value = +(setup[i] as number);
 
-            if (Object.is(value, Number(values[i]))) continue;
+            if (Object.is(value, +(values[i] as number))) continue;
             values[i] = value;
             changed = true;
         }
     } else if (from === FIRST) {
-        const alpha = Number(SHARED[ALPHA]);
+        const alpha = +(SHARED[ALPHA] as number);
 
         for (let i = index; i < index + count; i++) {
-            const value = Number(values[i]);
-            const mixed = value + (Number(setup[i]) - value) * alpha;
+            const value = +(values[i] as number);
+            const mixed = value + (+(setup[i] as number) - value) * alpha;
 
             if (Object.is(mixed, value)) continue;
             values[i] = mixed;

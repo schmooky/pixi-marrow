@@ -1,6 +1,14 @@
 import { Bounds, Container, Matrix } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
-import { createPlacement, imageToSpace, pixelBox, placeOf, spaceToImage, wholeMove } from '../../src/api/idle-place';
+import {
+    createPlacement,
+    imageToSpace,
+    invertible,
+    pixelBox,
+    placeOf,
+    spaceToImage,
+    wholeMove,
+} from '../../src/api/idle-place';
 
 /*
  * Where the idle cache puts an image: the placement of a display object on the pixels of its
@@ -138,5 +146,11 @@ describe('the pixel grid of an image', () => {
             expect(back.y).toBeCloseTo(point.y, 9);
         }
         expect(() => imageToSpace(new Float64Array(6), 0, 0)).toThrow(/scale 0/);
+        // a placement has an inverse unless its scale is 0, or so small that the inverse is no finite number
+        expect(invertible(place)).toBe(true);
+        expect(invertible(new Float64Array(6))).toBe(false);
+        expect(invertible(Float64Array.from([0, 0, 0, 1, 5, 5]))).toBe(false);
+        expect(invertible(Float64Array.from([1e-310, 0, 0, 1e10, 0, 0]))).toBe(false);
+        expect(invertible(Float64Array.from([Number.NaN, 0, 0, 1, 0, 0]))).toBe(false);
     });
 });

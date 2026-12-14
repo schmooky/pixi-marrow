@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { PoseEngine, TrackEntry, TrackFields } from '../../src/core';
-import { type MarrowAsset, MarrowError, MarrowSpine } from '../../src/index';
+import type { TrackFields as EngineFields, PoseEngine, TrackEntry } from '../../src/core';
+import { type MarrowAsset, MarrowError, MarrowSpine, type TrackFields } from '../../src/index';
 import { animationIndex, bareEngine, FRAME, fixtureAsset, poseOf, VERSIONS } from './helpers';
 
 /** The entry the nth call of an engine method returned. */
@@ -44,8 +44,8 @@ describe.each(VERSIONS)('the track options of a Spine %s skeleton', (version) =>
     }
 
     /** The fields every configure call of an engine got, in order. */
-    function configured(engine: PoseEngine): TrackFields[] {
-        const calls: TrackFields[] = [];
+    function configured(engine: PoseEngine): EngineFields[] {
+        const calls: EngineFields[] = [];
         const configure = engine.configure.bind(engine);
 
         vi.spyOn(engine, 'configure').mockImplementation((entry, fields) => {
@@ -237,7 +237,7 @@ describe.each(VERSIONS)('the track options of a Spine %s skeleton', (version) =>
             expect(() => spine.play('walk', { entry: { [field]: true } })).not.toThrow();
         });
 
-        it('throws for a field the Spine version lacks, and the animation plays', () => {
+        it('throws for a field the Spine version lacks, before anything plays', () => {
             const spine = create();
             const started = vi.fn();
             const field = version === '4.3' ? 'holdPrevious' : 'keepHold';
@@ -250,8 +250,59 @@ describe.each(VERSIONS)('the track options of a Spine %s skeleton', (version) =>
             expect(error.code).toBe('unsupported-feature');
             expect(error.message).toContain(`no field "${field}"`);
             expect(error.validNames).toContain('trackEnd');
-            expect(started).toHaveBeenCalledOnce();
-            expect(started.mock.calls[0]?.[0]).toMatchObject({ animation: 'walk', speed: 2 });
+            expect(started).not.toHaveBeenCalled();
+        });
+
+        it.each(['play', 'queue'] as const)('leaves the track as it was when %s refuses a field', async (method) => {
+            const wrong: Record<string, unknown>[] = [
+                { trackEnd: 'never' },
+                { bogus: 1 },
+                { [version === '4.3' ? 'holdPrevious' : 'keepHold']: true },
+                { timeScale: Number.NaN },
+                { alpha: Number.POSITIVE_INFINITY },
+                { loop: 1 },
+            ];
+
+            for (const entry of wrong) {
+                const spine = create();
+                const heard = vi.fn();
+                const walk = spine.play('walk', { loop: true });
+
+                spine.update(FRAME);
+                const setAnimation = vi.spyOn(spine.engine, 'setAnimation');
+                const addAnimation = vi.spyOn(spine.engine, 'addAnimation');
+                const configure = vi.spyOn(spine.engine, 'configure');
+
+                for (const name of ['start', 'interrupt', 'end', 'dispose'] as const) spine.on(name, heard);
+                const error = thrownBy(() => Reflect.apply(spine[method], spine, ['run', { speed: 2, entry }]));
+
+                expect(['invalid-option', 'unknown-name', 'unsupported-feature'], JSON.stringify(entry)).toContain(
+                    error.code,
+                );
+                // no call reached the engine of the display object
+                expect(setAnimation).not.toHaveBeenCalled();
+                expect(addAnimation).not.toHaveBeenCalled();
+                expect(configure).not.toHaveBeenCalled();
+                for (let i = 0; i < 90; i++) spine.update(FRAME);
+                // walk still loops alone: nothing started, nothing was queued behind it
+                expect(heard).not.toHaveBeenCalled();
+                expect(walk.time).toBeCloseTo(91 * FRAME, 5);
+                expect(spine.engine.state.world.some(Number.isNaN)).toBe(false);
+                walk.stop();
+                expect(await walk.finished).toBe('stopped');
+            }
+        });
+
+        it('throws the error that configure throws for the same fields', () => {
+            const spine = create();
+            const track = spine.play('walk');
+
+            for (const fields of [{ trackEnd: 'never' }, { bogus: 1 }, { alpha: Number.NaN }]) {
+                const early = thrownBy(() => Reflect.apply(spine.play, spine, ['run', { entry: fields }]));
+                const late = thrownBy(() => Reflect.apply(track.configure, track, [fields]));
+
+                expect([early.code, early.message, early.fix]).toEqual([late.code, late.message, late.fix]);
+            }
         });
 
         it('throws for the add blend of the other versions, with the field to set', () => {
@@ -280,11 +331,61 @@ describe.each(VERSIONS)('the track options of a Spine %s skeleton', (version) =>
         it('throws for a value of the wrong type and leaves what the handle remembers', () => {
             const spine = create();
             const track = spine.play('aim', { track: 1, additive: true });
-            const error = thrownBy(() => track.configure({ animationEnd: 'late' }));
+            const error = thrownBy(() => Reflect.apply(track.configure, track, [{ animationEnd: 'late' }]));
 
             expect(error.code).toBe('invalid-option');
             expect(error.message).toContain('"animationEnd"');
             expect(track.additive).toBe(true);
+        });
+
+        it('throws for a number that is NaN or infinite, from configure and from the setters, and sets nothing', () => {
+            const spine = create();
+            const track = spine.play('walk', { speed: 2, alpha: 0.5 });
+            const configure = vi.spyOn(spine.engine, 'configure');
+            const writes: (() => void)[] = [
+                () => track.configure({ trackEnd: 3, timeScale: Number.NaN }),
+                () => track.configure({ trackTime: Number.POSITIVE_INFINITY }),
+                () => {
+                    track.speed = Number.NaN;
+                },
+                () => {
+                    track.speed = Number.NEGATIVE_INFINITY;
+                },
+                () => {
+                    track.alpha = Number.NaN;
+                },
+            ];
+
+            for (const write of writes) {
+                const error = thrownBy(write);
+
+                expect(error.code).toBe('invalid-option');
+                expect(error.fix).toMatch(/^Pass a (finite number|number from 0)\.$/);
+            }
+            expect(configure).not.toHaveBeenCalled();
+            expect([track.speed, track.alpha]).toEqual([2, 0.5]);
+            for (let i = 0; i < 5; i++) spine.update(FRAME);
+            expect(track.time).toBeCloseTo(10 * FRAME, 5);
+            expect(spine.engine.state.world.some(Number.isNaN)).toBe(false);
+        });
+
+        it('takes a speed of 0 and throws for a speed below 0', () => {
+            const spine = create();
+            const track = spine.play('walk', { speed: 0 });
+
+            spine.update(FRAME);
+            expect(track.time).toBe(0);
+            track.speed = 1;
+            expect(thrownBy(() => (track.speed = -1)).message).toContain('speed got -1.');
+            expect(thrownBy(() => spine.play('walk', { speed: -1 })).fix).toBe('Pass a number from 0.');
+            expect(thrownBy(() => spine.play('walk', { mix: -0.1 })).message).toContain('mix got -0.1.');
+            expect(thrownBy(() => spine.queue('walk', { mix: -0.1 })).code).toBe('invalid-option');
+            expect(thrownBy(() => spine.setMix('walk', 'run', -1)).message).toContain('setMix seconds got -1.');
+            expect(thrownBy(() => (spine.timeScale = -1)).code).toBe('invalid-option');
+            expect(thrownBy(() => (spine.defaultMix = -1)).code).toBe('invalid-option');
+            // a delay below 0 starts the animation before the end of the one before it
+            expect(() => spine.queue('run', { delay: -0.1 })).not.toThrow();
+            expect(track.speed).toBe(1);
         });
 
         it('does nothing once the animation was disposed', () => {

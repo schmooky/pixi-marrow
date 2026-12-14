@@ -27,7 +27,7 @@ function changedParts(recording: Recording, values: Float32Array, count: number,
             for (let part = 0; part < parts; part++) {
                 const at = item * parts + part;
 
-                if (values[frame * stride + at] !== values[at]) masks[item] = Number(masks[item]) | (1 << part);
+                if (values[frame * stride + at] !== values[at]) masks[item] = +(masks[item] as number) | (1 << part);
             }
         }
     }
@@ -210,7 +210,7 @@ export function packClip(recording: Recording, head: ClipHead): BakedClip {
     let at = 0;
 
     for (const frame of framesOf(recording)) {
-        for (const slot of sequenceSlots) sequences[at++] = Number(recording.sequences[frame * slots + slot]);
+        for (const slot of sequenceSlots) sequences[at++] = +(recording.sequences[frame * slots + slot] as number);
     }
     const deforms = packDeforms(recording, deformSlots);
 
@@ -223,10 +223,10 @@ export function packClip(recording: Recording, head: ClipHead): BakedClip {
         bones: Int16Array.from(keptBones),
         world: framesOfItems(recording, recording.world, keptBones, bones, WORLD_STRIDE),
         colorSlots: Int16Array.from(colorSlots),
-        colorMasks: Uint8Array.from(colorSlots, (slot) => Number(colorMasks[slot])),
+        colorMasks: Uint8Array.from(colorSlots, (slot) => +(colorMasks[slot] as number)),
         colors: framesOfItems(recording, recording.colors, colorSlots, slots, 4),
         darkSlots: Int16Array.from(darkSlots),
-        darkMasks: Uint8Array.from(darkSlots, (slot) => Number(darkMasks[slot])),
+        darkMasks: Uint8Array.from(darkSlots, (slot) => +(darkMasks[slot] as number)),
         darkColors: framesOfItems(recording, recording.darkColors, darkSlots, slots, 3),
         attachmentSlots: Int16Array.from(attachmentSlots),
         ...packAttachments(recording, attachmentSlots),

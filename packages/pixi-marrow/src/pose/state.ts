@@ -109,7 +109,7 @@ export const nextVersion = (version: number): number => (version + 1) >>> 0;
  * less than two billion changes behind.
  *
  * @example
- * if (isNewer(Number(state.boneStamps[bone]), seen)) placeVerticesOf(bone);
+ * if (isNewer(+(state.boneStamps[bone] as number), seen)) placeVerticesOf(bone);
  */
 export const isNewer = (stamp: number, seen: number): boolean => ((stamp - seen) | 0) > 0;
 

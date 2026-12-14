@@ -65,8 +65,11 @@ export const PHYSICS_UPDATE = 2;
 /** The official `Physics.pose`. */
 export const PHYSICS_POSE = 3;
 
-/** Numbers per physics constraint in {@link Solve43.physics}: what the official `PhysicsConstraint` keeps between updates. */
-export const PHYSICS_STATE = 21;
+/**
+ * Numbers per physics constraint in {@link Solve43.physics}: what the official `PhysicsConstraint`
+ * keeps between updates, then the mix it last ran with.
+ */
+export const PHYSICS_STATE = 22;
 
 /** A bone no constraint touches: its world transform follows from its animated pose and its parent alone. */
 export const ROLE_FREE = 0;
@@ -318,6 +321,11 @@ export interface Solve43 {
     readonly fresh: Uint8Array;
     /** True when the next solved update poses every bone: the order, the placement or the pose changed as a whole. */
     force: boolean;
+    /**
+     * The numbers of `PoseState.world` as 16-bit parts, four for each number: a view of the same
+     * memory. Code that runs seldom compares world transforms with it, see `solve-tight.ts`.
+     */
+    readonly worldBits: Uint16Array;
     /** The world transform each bone of `multiList` had at the end of the last update, six numbers each. */
     shown: Float64Array;
     /** True when `shown` is out of date: updates ran that did not look at it. */

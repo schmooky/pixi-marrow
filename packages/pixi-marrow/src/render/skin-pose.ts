@@ -102,7 +102,7 @@ export class SkinPose {
             const entry = i32(list, i);
             const slot = i32(template.slots, entry);
             const start = i32(template.first, entry);
-            const newer = all || isNewer(Number(slotStamps[slot]), seen);
+            const newer = all || isNewer(+(slotStamps[slot] as number), seen);
             const gpu = u8(layout.placeable, entry) === 1 && i32(deformLengths, slot) === 0;
 
             // a hollow entry has no vertex to place or to color
@@ -168,7 +168,7 @@ export class SkinPose {
         let moved = 0;
 
         for (let bone = 0; bone < count; bone++) {
-            if (!all && !isNewer(Number(boneStamps[bone]), seen)) continue;
+            if (!all && !isNewer(+(boneStamps[bone] as number), seen)) continue;
             const at = bone * WORLD_STRIDE;
 
             for (let k = at; k < at + WORLD_STRIDE; k++) data[k] = f64(world, k);

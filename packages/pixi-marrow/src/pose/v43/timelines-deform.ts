@@ -20,13 +20,13 @@ const BEZIER_SIZE = 18;
  */
 function curvePercent(timeline: Timeline43, frame: number): void {
     const { frames, curves } = timeline;
-    const time = Number(SHARED[TIME]);
-    const type = Number(curves[frame]);
+    const time = +(SHARED[TIME] as number);
+    const type = +(curves[frame] as number);
 
     if (type === LINEAR) {
-        const x = Number(frames[frame]);
+        const x = +(frames[frame] as number);
 
-        SHARED[PERCENT] = (time - x) / (Number(frames[frame + 1]) - x);
+        SHARED[PERCENT] = (time - x) / (+(frames[frame + 1] as number) - x);
 
         return;
     }
@@ -36,33 +36,33 @@ function curvePercent(timeline: Timeline43, frame: number): void {
         return;
     }
     let i = type - BEZIER;
-    const first = Number(curves[i]);
+    const first = +(curves[i] as number);
 
     if (first > time) {
-        const x = Number(frames[frame]);
+        const x = +(frames[frame] as number);
 
-        SHARED[PERCENT] = (Number(curves[i + 1]) * (time - x)) / (first - x);
+        SHARED[PERCENT] = (+(curves[i + 1] as number) * (time - x)) / (first - x);
 
         return;
     }
     const n = i + BEZIER_SIZE;
 
     for (i += 2; i < n; i += 2) {
-        const end = Number(curves[i]);
+        const end = +(curves[i] as number);
 
         if (end >= time) {
-            const x = Number(curves[i - 2]);
-            const y = Number(curves[i - 1]);
+            const x = +(curves[i - 2] as number);
+            const y = +(curves[i - 1] as number);
 
-            SHARED[PERCENT] = y + ((time - x) / (end - x)) * (Number(curves[i + 1]) - y);
+            SHARED[PERCENT] = y + ((time - x) / (end - x)) * (+(curves[i + 1] as number) - y);
 
             return;
         }
     }
-    const x = Number(curves[n - 2]);
-    const y = Number(curves[n - 1]);
+    const x = +(curves[n - 2] as number);
+    const y = +(curves[n - 1] as number);
 
-    SHARED[PERCENT] = y + ((1 - y) * (time - x)) / (Number(frames[frame + 1]) - x);
+    SHARED[PERCENT] = y + ((1 - y) * (time - x)) / (+(frames[frame + 1] as number) - x);
 }
 
 /**
@@ -106,15 +106,15 @@ function addKeyed(
     setup: Float32Array | null,
     count: number,
 ): boolean {
-    const percent = Number(SHARED[PERCENT]);
-    const alpha = Number(SHARED[ALPHA]);
+    const percent = +(SHARED[PERCENT] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     let changed = false;
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(v1[i]);
-        const keyed = v2 === null ? prev : prev + (Number(v2[i]) - prev) * percent;
-        const current = Number(deform[i]);
-        const value = current + (setup === null ? keyed : keyed - Number(setup[i])) * alpha;
+        const prev = +(v1[i] as number);
+        const keyed = v2 === null ? prev : prev + (+(v2[i] as number) - prev) * percent;
+        const current = +(deform[i] as number);
+        const value = current + (setup === null ? keyed : keyed - +(setup[i] as number)) * alpha;
 
         if (!changed && !Object.is(value, current)) changed = true;
         deform[i] = value;
@@ -125,26 +125,26 @@ function addKeyed(
 
 /** Replaces the deform with the keyed values, at full alpha. */
 function setKeyed(deform: Float64Array, v1: Float32Array, v2: Float32Array | null, count: number): boolean {
-    const percent = Number(SHARED[PERCENT]);
+    const percent = +(SHARED[PERCENT] as number);
     let i = 0;
 
     if (v2 === null || percent === 0) {
-        while (i < count && Object.is(Number(v1[i]), Number(deform[i]))) i++;
+        while (i < count && Object.is(+(v1[i] as number), +(deform[i] as number))) i++;
         if (i === count) return false;
-        for (; i < count; i++) deform[i] = Number(v1[i]);
+        for (; i < count; i++) deform[i] = +(v1[i] as number);
 
         return true;
     }
     for (; i < count; i++) {
-        const prev = Number(v1[i]);
+        const prev = +(v1[i] as number);
 
-        if (!Object.is(prev + (Number(v2[i]) - prev) * percent, Number(deform[i]))) break;
+        if (!Object.is(prev + (+(v2[i] as number) - prev) * percent, +(deform[i] as number))) break;
     }
     if (i === count) return false;
     for (; i < count; i++) {
-        const prev = Number(v1[i]);
+        const prev = +(v1[i] as number);
 
-        deform[i] = prev + (Number(v2[i]) - prev) * percent;
+        deform[i] = prev + (+(v2[i] as number) - prev) * percent;
     }
 
     return true;
@@ -158,17 +158,17 @@ function mixKeyedFromSetup(
     setup: Float32Array | null,
     count: number,
 ): boolean {
-    const percent = Number(SHARED[PERCENT]);
-    const alpha = Number(SHARED[ALPHA]);
+    const percent = +(SHARED[PERCENT] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     let changed = false;
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(v1[i]);
-        const keyed = v2 === null ? prev : prev + (Number(v2[i]) - prev) * percent;
-        const base = setup === null ? 0 : Number(setup[i]);
+        const prev = +(v1[i] as number);
+        const keyed = v2 === null ? prev : prev + (+(v2[i] as number) - prev) * percent;
+        const base = setup === null ? 0 : +(setup[i] as number);
         const value = setup === null ? keyed * alpha : base + (keyed - base) * alpha;
 
-        if (!changed && !Object.is(value, Number(deform[i]))) changed = true;
+        if (!changed && !Object.is(value, +(deform[i] as number))) changed = true;
         deform[i] = value;
     }
 
@@ -177,14 +177,14 @@ function mixKeyedFromSetup(
 
 /** Mixes the keyed values in from the current deform. */
 function mixKeyed(deform: Float64Array, v1: Float32Array, v2: Float32Array | null, count: number): boolean {
-    const percent = Number(SHARED[PERCENT]);
-    const alpha = Number(SHARED[ALPHA]);
+    const percent = +(SHARED[PERCENT] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     let changed = false;
 
     for (let i = 0; i < count; i++) {
-        const prev = Number(v1[i]);
-        const keyed = v2 === null ? prev : prev + (Number(v2[i]) - prev) * percent;
-        const current = Number(deform[i]);
+        const prev = +(v1[i] as number);
+        const keyed = v2 === null ? prev : prev + (+(v2[i] as number) - prev) * percent;
+        const current = +(deform[i] as number);
         const value = current + (keyed - current) * alpha;
 
         if (!changed && !Object.is(value, current)) changed = true;
@@ -240,7 +240,7 @@ function applyBeforeFirst(pose: Pose43, lengths: Int32Array, timeline: Timeline4
     const info = followerInfo(pose, slot, timeline);
 
     if (info === null) return;
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
     holdKey(pose, slot, null);
     // an empty deform counts as the setup pose
@@ -260,12 +260,12 @@ function applyBeforeFirst(pose: Pose43, lengths: Int32Array, timeline: Timeline4
     if (setup === null) {
         const keep = 1 - alpha;
 
-        for (let i = 0; i < count; i++) deform[i] = Number(deform[i]) * keep;
+        for (let i = 0; i < count; i++) deform[i] = +(deform[i] as number) * keep;
     } else {
         for (let i = 0; i < count; i++) {
-            const current = Number(deform[i]);
+            const current = +(deform[i] as number);
 
-            deform[i] = current + (Number(setup[i]) - current) * alpha;
+            deform[i] = current + (+(setup[i] as number) - current) * alpha;
         }
     }
 }
@@ -288,9 +288,9 @@ function applyToSlot(
     const fromSetup = from === SETUP || lengths[slot] === 0;
     const count = timeline.vertices[0]?.length ?? 0;
     const setup = setupVertices(pose, slot, info);
-    const replaces = !(add && !fromSetup) && Number(SHARED[ALPHA]) === 1;
+    const replaces = !(add && !fromSetup) && +(SHARED[ALPHA] as number) === 1;
     // the deform becomes the vertices of one key, as they are
-    const key = replaces && (v2 === null || Number(SHARED[PERCENT]) === 0) ? v1 : null;
+    const key = replaces && (v2 === null || +(SHARED[PERCENT] as number) === 0) ? v1 : null;
 
     if (key !== null && heldKey(pose, slot) === key && lengths[slot] === count) return;
     // a deform of another length is another deform, whatever its numbers are
@@ -313,7 +313,7 @@ export function applyDeform(pose: Pose43, lengths: Int32Array, timeline: Timelin
     const { frames, target, slots, vertices } = timeline;
 
     if (!timelineActive(pose, target, timeline, slots)) return;
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         applyBeforeFirst(pose, lengths, timeline, target, from);
         for (let i = 0; i < slots.length; i++) applyBeforeFirst(pose, lengths, timeline, slots[i] ?? -1, from);
 
@@ -323,7 +323,7 @@ export function applyDeform(pose: Pose43, lengths: Int32Array, timeline: Timelin
     let v2: Float32Array | null = null;
 
     SHARED[PERCENT] = 0;
-    if (!(Number(SHARED[TIME]) >= Number(frames[frame]))) {
+    if (!(+(SHARED[TIME] as number) >= +(frames[frame] as number))) {
         frame = search(frames, 1);
         curvePercent(timeline, frame);
         v2 = vertices[frame + 1] ?? null;

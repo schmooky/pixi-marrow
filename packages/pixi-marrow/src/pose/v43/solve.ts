@@ -4,17 +4,18 @@ import { DEG_RAD, NORMAL, QUARTER, START, START_COS, START_SIN } from './math';
 import { nextStamp, solveConstraint } from './solve-step';
 import { poseChanged } from './solve-tight';
 import type { Solve43 } from './solver-types';
-import { keepLeaks, resetApplied } from './split';
+import { resetApplied } from './split';
 import type { Pose43 } from './types';
 import { updateBoneWorld } from './world';
 
 /*
  * How the code that an update runs handles numbers.
  *
- * A typed array is read in place, as `Number(array[i])`. A read past the end gives NaN, as
- * `undefined` does in the official arithmetic. Once V8 has optimized a function, `Number` on a
- * number costs nothing. A helper function for the read is not always inlined, and a call that
- * takes or returns a number that is not whole allocates. An update must not allocate.
+ * A typed array is read in place, as `+(array[i] as number)`. A read past the end gives NaN, as
+ * `undefined` does in the official arithmetic. The unary plus costs nothing in every tier of V8.
+ * A call of `Number` does: the Maglev tier calls the builtin with the double on the heap. A
+ * helper function for the read is not always inlined, and a call that takes or returns a number
+ * that is not whole allocates. An update must not allocate.
  *
  * For the same reason the numbers of one solution stay in the variables of one function where
  * that is possible. Where functions have to share them, they go through a small array of the
@@ -73,7 +74,7 @@ function poseAll(pose: Pose43, stamp: number): void {
     const local = plain ? state.local : solve.local;
 
     for (let i = 0; i < cacheLength; i++) {
-        const item = Number(cache[i]);
+        const item = +(cache[i] as number);
 
         if (!plain) {
             if (item < 0) {
@@ -86,8 +87,8 @@ function poseAll(pose: Pose43, stamp: number): void {
             if (localStamps[item] === stamp) updateLocalTransform(pose, item);
             else worldStamps[item] = stamp;
         }
-        const parent = Number(parents[item]);
-        const mode = Number(inherit[item]);
+        const parent = +(parents[item] as number);
+        const mode = +(inherit[item] as number);
 
         if (parent < 0 || mode !== NORMAL) {
             updateBoneWorld(state, local, item, parent, mode);
@@ -96,22 +97,22 @@ function poseAll(pose: Pose43, stamp: number): void {
         const p = parent * WORLD_STRIDE;
         const l = item * LOCAL_STRIDE;
         const o = item * WORLD_STRIDE;
-        const pa = Number(world[p]);
-        const pb = Number(world[p + 1]);
-        const pc = Number(world[p + 2]);
-        const pd = Number(world[p + 3]);
-        const x = Number(local[l]);
-        const y = Number(local[l + 1]);
-        const rotation = Number(local[l + 2]);
-        const scaleX = Number(local[l + 3]);
-        const scaleY = Number(local[l + 4]);
-        const rx = (rotation + Number(local[l + 5])) * DEG_RAD;
-        const ry = (rotation + 90 + Number(local[l + 6])) * DEG_RAD;
+        const pa = +(world[p] as number);
+        const pb = +(world[p + 1] as number);
+        const pc = +(world[p + 2] as number);
+        const pd = +(world[p + 3] as number);
+        const x = +(local[l] as number);
+        const y = +(local[l + 1] as number);
+        const rotation = +(local[l + 2] as number);
+        const scaleX = +(local[l + 3] as number);
+        const scaleY = +(local[l + 4] as number);
+        const rx = (rotation + +(local[l + 5] as number)) * DEG_RAD;
+        const ry = (rotation + 90 + +(local[l + 6] as number)) * DEG_RAD;
         // a bone that is not turned needs no cosine and no sine: see world.ts
         let cosX = 1;
         let sinX = rx;
-        let cosY = Number(START[START_COS]);
-        let sinY = Number(START[START_SIN]);
+        let cosY = +(START[START_COS] as number);
+        let sinY = +(START[START_SIN] as number);
 
         if (rx !== 0) {
             cosX = Math.cos(rx);
@@ -126,8 +127,8 @@ function poseAll(pose: Pose43, stamp: number): void {
         const lc = sinX * scaleX;
         const ld = sinY * scaleY;
 
-        world[o + 4] = pa * x + pb * y + Number(world[p + 4]);
-        world[o + 5] = pc * x + pd * y + Number(world[p + 5]);
+        world[o + 4] = pa * x + pb * y + +(world[p + 4] as number);
+        world[o + 5] = pc * x + pd * y + +(world[p + 5] as number);
         world[o] = pa * la + pb * lc;
         world[o + 1] = pa * lb + pb * ld;
         world[o + 2] = pc * la + pd * lc;
@@ -189,8 +190,6 @@ export function updateWorld(pose: Pose43): boolean {
         } else if (blind === 0) solve.streak = 0;
         moved = changed > 0;
     }
-    // a slider that wrote the animated pose leaves the next update something to do
-    if (solve.split !== null && keepLeaks(pose)) solve.dirty = true;
     if (moved) state.version = pending;
 
     return moved;

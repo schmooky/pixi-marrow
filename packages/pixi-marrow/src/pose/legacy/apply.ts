@@ -78,7 +78,7 @@ function applyAttachmentTimeline(
     const slot = timeline.target;
 
     if (!slotIsActive(player, slot)) return;
-    if (Number(SHARED[TIME]) < Number(timeline.frames[0])) {
+    if (+(SHARED[TIME] as number) < +(timeline.frames[0] as number)) {
         if (blend === SETUP || blend === FIRST) {
             setAttachment(player, slot, player.rig.model.slots.attachments[slot] ?? null, attachments);
         }
@@ -90,7 +90,7 @@ function applyAttachmentTimeline(
         if (attachments) player.attachmentState[slot] = player.unkeyedState + STATE_CURRENT;
     }
     // if an attachment was not set, set the setup attachment later
-    if (Number(player.attachmentState[slot]) <= player.unkeyedState) {
+    if (+(player.attachmentState[slot] as number) <= player.unkeyedState) {
         player.attachmentState[slot] = player.unkeyedState + STATE_SETUP;
     }
 }
@@ -132,7 +132,7 @@ export function queueEvents(player: LegacyPlayer, entry: LegacyEntry): void {
     // complete, if the entry completed a loop iteration or the animation
     const complete = entry.loop
         ? loopCompleted(entry, player.rig.v41)
-        : Number(SHARED[ANIMATION_TIME]) >= animationEnd && entry.animationLast < animationEnd;
+        : +(SHARED[ANIMATION_TIME] as number) >= animationEnd && entry.animationLast < animationEnd;
 
     if (complete) queueComplete(player, entry);
     // events after complete
@@ -150,12 +150,12 @@ export function queueEvents(player: LegacyPlayer, entry: LegacyEntry): void {
  */
 function mixOutAlpha(from: LegacyEntry, i: number, mode: number): void {
     if (mode === SUBSEQUENT || mode === FIRST_TIMELINE) {
-        SHARED[ALPHA] = Number(SHARED[ALPHA_MIX]);
+        SHARED[ALPHA] = +(SHARED[ALPHA_MIX] as number);
 
         return;
     }
     if (mode === HOLD_SUBSEQUENT || mode === HOLD_FIRST) {
-        SHARED[ALPHA] = Number(SHARED[ALPHA_HOLD]);
+        SHARED[ALPHA] = +(SHARED[ALPHA_HOLD] as number);
 
         return;
     }
@@ -167,7 +167,7 @@ function mixOutAlpha(from: LegacyEntry, i: number, mode: number): void {
             fix: 'Set mixBlend on a new entry only, before the first update.',
         });
     }
-    SHARED[ALPHA] = Number(SHARED[ALPHA_HOLD]) * Math.max(0, 1 - holdMix.mixTime / holdMix.mixDuration);
+    SHARED[ALPHA] = +(SHARED[ALPHA_HOLD] as number) * Math.max(0, 1 - holdMix.mixTime / holdMix.mixDuration);
 }
 
 /** One timeline of an entry that is mixing out, unless it is a rotate timeline that keeps its direction. */
@@ -182,7 +182,7 @@ function mixOutTimeline(
 ): void {
     if (timeline.kind === K_ATTACHMENT) {
         // 4.1 has no alphaAttachmentThreshold
-        const shown = attachments && (player.rig.v41 || Number(SHARED[ALPHA]) >= from.alphaAttachmentThreshold);
+        const shown = attachments && (player.rig.v41 || +(SHARED[ALPHA] as number) >= from.alphaAttachmentThreshold);
 
         applyAttachmentTimeline(player, timeline, blend, shown);
     } else {
@@ -199,13 +199,13 @@ function mixOutTimeline(
 function mixOutTimelines(player: LegacyPlayer, from: LegacyEntry, blend: number, fired: Fired | null): void {
     const timelines = from.clip.timelines;
     const count = timelines.length;
-    const mix = Number(SHARED[MIX]);
+    const mix = +(SHARED[MIX] as number);
     const attachments = mix < from.mixAttachmentThreshold;
     const drawOrder = mix < from.mixDrawOrderThreshold;
     const firstFrame = !from.shortestRotation && from.rotationLength !== count << 1;
     const rotations = rotationsOf(from, count, firstFrame);
 
-    SHARED[ALPHA_MIX] = Number(SHARED[ALPHA_HOLD]) * (1 - mix);
+    SHARED[ALPHA_MIX] = +(SHARED[ALPHA_HOLD] as number) * (1 - mix);
     from.totalAlpha = 0;
     for (let i = 0; i < count; i++) {
         const timeline = timelines[i];
@@ -216,7 +216,7 @@ function mixOutTimelines(player: LegacyPlayer, from: LegacyEntry, blend: number,
         const timelineBlend = mode === SUBSEQUENT || mode === HOLD_SUBSEQUENT ? blend : SETUP;
 
         mixOutAlpha(from, i, mode);
-        from.totalAlpha += Number(SHARED[ALPHA]);
+        from.totalAlpha += +(SHARED[ALPHA] as number);
         if (rotations !== null && timeline.kind === K_ROTATE) {
             applyRotateTimeline(player, timeline, timelineBlend, rotations, i << 1, firstFrame);
         } else {
@@ -290,7 +290,7 @@ function applyMixingFrom(player: LegacyPlayer, to: LegacyEntry, from: LegacyEntr
     player.mixingOut = false;
     if (to.mixDuration > 0) queueEvents(player, from);
     else player.fired.count = 0;
-    from.nextAnimationLast = Number(SHARED[ANIMATION_TIME]);
+    from.nextAnimationLast = +(SHARED[ANIMATION_TIME] as number);
     from.nextTrackLast = from.trackTime;
 }
 
@@ -349,7 +349,7 @@ function applyTrack(player: LegacyPlayer, index: number, current: LegacyEntry): 
 
     if (current.mixingFrom !== null) {
         applyMixingFrom(player, current, current.mixingFrom, blend);
-        alpha *= Number(SHARED[MIX]);
+        alpha *= +(SHARED[MIX] as number);
     } else if (current.trackTime >= current.trackEnd && current.next === null) alpha = 0;
     // 4.1 has no alphaAttachmentThreshold: the current entry always sets attachments
     let attachments = player.rig.v41 || alpha >= current.alphaAttachmentThreshold;
@@ -365,7 +365,7 @@ function applyTrack(player: LegacyPlayer, index: number, current: LegacyEntry): 
         mixInTimelines(player, current, fired, blend, attachments);
     }
     queueEvents(player, current);
-    current.nextAnimationLast = Number(SHARED[ANIMATION_TIME]);
+    current.nextAnimationLast = +(SHARED[ANIMATION_TIME] as number);
     current.nextTrackLast = current.trackTime;
 }
 
@@ -382,7 +382,7 @@ function settleTracks(player: LegacyPlayer): void {
         if (current === null || current.delay > 0) continue;
         setTimes(current);
         queueEvents(player, current);
-        current.nextAnimationLast = Number(SHARED[ANIMATION_TIME]);
+        current.nextAnimationLast = +(SHARED[ANIMATION_TIME] as number);
         current.nextTrackLast = current.trackTime;
     }
 }

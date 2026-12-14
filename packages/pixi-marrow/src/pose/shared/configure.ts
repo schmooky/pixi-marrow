@@ -1,6 +1,7 @@
 import { MarrowError } from '../../base/errors';
 import { closestName } from '../../base/names';
 import type { TrackField, TrackFields } from '../engine';
+import { refuse } from './limits';
 
 /*
  * The rules of `PoseEngine.configure` that both engines share. Every field is checked before
@@ -53,14 +54,15 @@ const EVERY: Readonly<Record<TrackField, true>> = {
 
 /** True when the value is what the field takes. */
 function fits(kind: FieldKind, value: unknown): boolean {
-    if (kind === 'number' || kind === 'boolean') return typeof value === kind;
+    if (kind === 'number') return Number.isFinite(value);
+    if (kind === 'boolean') return typeof value === kind;
 
     return typeof value === 'string' && kind.includes(value);
 }
 
 /** What a field takes, in words. */
 function described(kind: FieldKind): string {
-    if (kind === 'number') return 'a number';
+    if (kind === 'number') return 'a finite number';
     if (kind === 'boolean') return 'true or false';
 
     return `one of ${kind.join(', ')}`;
@@ -85,13 +87,38 @@ function noField(name: string, rules: FieldRules): MarrowError {
     });
 }
 
+/** A track entry as a player links it: to the entry it mixes from and to the one queued behind it. */
+interface Linked<T> {
+    mixingFrom: T | null;
+    next: T | null;
+}
+
+/**
+ * Returns `entry` as an entry of the tracks: one that plays, one that mixes out below it or one
+ * that is queued behind it. Throws a `MarrowError` for anything else: an entry of another engine,
+ * an entry that was disposed, or no entry at all.
+ *
+ * A 4.3 player gives a disposed entry out again, as the official pool does. From then on the old
+ * handle is the new entry, and passes.
+ *
+ * @example
+ * configureEntry(liveEntry(player.tracks, entry), fields);
+ */
+export function liveEntry<T extends Linked<T>>(tracks: readonly (T | null)[], entry: unknown): T {
+    for (const current of tracks) {
+        for (let each = current; each !== null; each = each.mixingFrom) if (each === entry) return each;
+        for (let each = current?.next ?? null; each !== null; each = each.next) if (each === entry) return each;
+    }
+    throw refuse('The track entry', 'an entry that plays or waits in this engine');
+}
+
 /**
  * Checks the fields of a `configure` call against the fields of one Spine version, all of them
  * before the caller writes the first. Returns the fields to write, in the order they were given.
  *
  * - A field that only another Spine version has throws `unsupported-feature`.
  * - A name that no version has throws `unknown-name`.
- * - A value of the wrong type throws `invalid-data`.
+ * - A value of the wrong type, and a number that is not finite, throws `invalid-option`.
  * - A field whose value is `undefined` is left out: it stays as it is.
  *
  * @example
@@ -100,6 +127,7 @@ function noField(name: string, rules: FieldRules): MarrowError {
 export function checkFields(fields: TrackFields, rules: FieldRules): CheckedField[] {
     const checked: CheckedField[] = [];
 
+    if (fields === null || typeof fields !== 'object') throw refuse(fields, 'an object of track entry fields');
     for (const [name, value] of Object.entries(fields)) {
         const kind = rules.kinds.get(name);
 

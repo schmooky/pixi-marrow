@@ -126,10 +126,10 @@ describe('the owners of an asset', () => {
         second.destroy();
     });
 
-    it('leaves the textures of MarrowAsset.from alone, and ends with its last holder', async () => {
+    it('leaves the textures of MarrowAsset.fromData alone, and ends with its last holder', async () => {
         const loaded = await MarrowAsset.load(options);
         const mine = new Texture({ source: loaded.textures[0]?.source ?? Texture.WHITE.source });
-        const asset = await MarrowAsset.from({ model: loaded.model, atlas: loaded.atlas, textures: [mine] });
+        const asset = await MarrowAsset.fromData({ model: loaded.model, atlas: loaded.atlas, textures: [mine] });
         const hero = new MarrowSpine(asset, { autoUpdate: false });
 
         asset.destroy();

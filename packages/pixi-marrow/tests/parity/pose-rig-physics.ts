@@ -66,6 +66,18 @@ const TUNED: [name: string, values: Json][] = [
     ['volume', { scaleX: 1, scaleY: 'volume', ...SOFT, strength: 60 }],
 ];
 
+/**
+ * Constraints whose steps per second a byte of the binary format cannot hold, or holds as 0. They
+ * come after every other bone, so that those keep their places.
+ */
+const STEPS: [name: string, values: Json][] = [
+    // no step in a second: the step has no end, the official update makes no step and the bone stays
+    ['frozen', { rotate: 1, x: 1, fps: 0, ...SOFT }],
+    // more steps in a second than a byte holds, and a count that is no whole number
+    ['dense', { rotate: 1, x: 0.5, fps: 300, ...SOFT }],
+    ['uneven', { rotate: 1, fps: 0.75, ...SOFT, strength: 40 }],
+];
+
 const VALUES = ['inertia', 'strength', 'damping', 'mass', 'wind', 'gravity', 'mix'];
 /** Which values of a constraint follow the timelines for all constraints. */
 const GLOBALS: [name: string, values: string[]][] = [
@@ -97,7 +109,7 @@ function pair(name: string, i: number, more: Json = {}): Json[] {
 }
 
 function bones(version: SpineVersion): Json[] {
-    const plain = [...MOVES, ...TUNED, ...GLOBALS].map(([name], i) =>
+    const plain = [...MOVES, ...TUNED, ...GLOBALS, ...STEPS].map(([name], i) =>
         pair(name, i, name === 'dot' ? { length: 0 } : {}),
     );
     // every inherit mode below a bone that is turned, scaled, sheared and mirrored
@@ -120,6 +132,7 @@ function constraints(version: SpineVersion): Constraint[] {
     return [
         ...MOVES.map(([name, values]) => physics(version, name, name, { ...SOFT, ...values })),
         ...TUNED.map(([name, values]) => physics(version, name, name, values)),
+        ...STEPS.map(([name, values]) => physics(version, name, name, values)),
         ...GLOBALS.map(([name, values]) =>
             physics(version, name, name, {
                 ...swing,

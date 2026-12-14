@@ -4,6 +4,7 @@ import {
     AtlasAttachmentLoader,
     type Event,
     MixBlend,
+    MixDirection,
     Skeleton,
     SkeletonBinary,
     type SkeletonData,
@@ -17,6 +18,7 @@ import type { AttachmentRef, TrackField } from '../../src/core';
 import { attachmentRefs, eventKey, indexer, skinEntries, timelineKind } from './model-shared';
 import type { RigFiles } from './official';
 import { describeAnimation, describeBones, describeSlots } from './pose-info';
+import { lagKeeper } from './pose-lag-keeper';
 import {
     animationIndexer,
     COMMON_FLAGS,
@@ -132,6 +134,18 @@ function createDriver(shared: Shared): OfficialDriver {
         });
     };
 
+    let second: Skeleton | undefined;
+    const lag = lagKeeper(
+        shared.animationIndex,
+        () => state.tracks[0],
+        () => {
+            second ??= new Skeleton(data);
+            state.apply(second);
+        },
+        (behind, last, time) => behind.apply(skeleton, last, time, false, [], 1, MixBlend.first, MixDirection.mixIn),
+        () => yDown.solve(() => skeleton.updateWorldTransform()),
+    );
+
     state.addListener(recorder.listener);
 
     return {
@@ -171,10 +185,17 @@ function createDriver(shared: Shared): OfficialDriver {
         setupPoseBones: () => skeleton.setBonesToSetupPose(),
         setupPoseSlots: () => skeleton.setSlotsToSetupPose(),
         update(dt) {
+            lag.catchUp();
             state.update(dt);
             state.apply(skeleton);
             yDown.solve(() => skeleton.updateWorldTransform());
         },
+        advance(dt) {
+            state.update(dt);
+            lag.lag();
+        },
+        behind: lag.behind,
+        catchUp: lag.catchUp,
         // 4.1 has no physics: the mode is kept and changes nothing
         physics: 'update',
         physicsTranslate() {},

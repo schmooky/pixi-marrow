@@ -75,6 +75,12 @@ describe('sniffSkeleton', () => {
         for (const source of sources) expect(codeOf(() => sniffSkeleton(source))).toBe('invalid-data');
     });
 
+    it('rejects parsed JSON that is no object', () => {
+        for (const text of ['null', '5', 'true', '[]', '[1]']) {
+            expect(codeOf(() => sniffSkeleton(JSON.parse(text)))).toBe('invalid-data');
+        }
+    });
+
     it('rejects binary data that is not a Spine 4 skeleton', () => {
         const sources = [
             new Uint8Array(0),

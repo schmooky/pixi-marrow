@@ -135,7 +135,9 @@ function readMesh(state: ImportState, flags: number, name: string): MeshAttachme
     const regionUVs = readFloats(input, vertices.worldVerticesLength);
     const triangles = new Uint16Array(Math.max(0, (vertices.worldVerticesLength - hull - 2) * 3));
 
-    for (let i = 0; i < triangles.length; i++) triangles[i] = input.readInt(true);
+    for (let i = 0; i < triangles.length; i++) {
+        triangles[i] = readIndex(input, vertices.worldVerticesLength >> 1, 'mesh vertex');
+    }
     const timelineSlots = readTimelineSlots(state);
     const { width, height } = readMeshEditorData(state);
     const mesh: MeshAttachmentData = {

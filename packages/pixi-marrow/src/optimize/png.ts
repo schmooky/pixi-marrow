@@ -4,6 +4,11 @@ import { MarrowError } from '../base/errors';
  * A PNG decoder for the command line tool, which reads atlas pages without a browser. It has no
  * dependency: the pixel data is unpacked by `DecompressionStream`, which Node has as a global.
  * It reads what atlas pages are in practice: 8 bits per channel, not interlaced.
+ *
+ * A file can come from anywhere, and a small one can state a large image or pack far more data
+ * than its size needs. So the memory of a decode follows from the size in the header, which
+ * has a limit: nothing is unpacked before the size is known to be in it, and the unpacking
+ * stops at the bytes that the size needs.
  */
 
 /** A decoded image: four bytes per pixel in the order red, green, blue, alpha, rows from the top. */
@@ -17,6 +22,16 @@ const SIGNATURE: readonly number[] = [137, 80, 78, 71, 13, 10, 26, 10];
 /** Bytes of a chunk besides its data: length, type and checksum. */
 const CHUNK_OVERHEAD = 12;
 const FIX_DAMAGED = 'Export the image again, or save it again as a PNG file.';
+/**
+ * The most pixels of an image by default: 8192 by 8192, which decodes to 256 MB. An atlas page
+ * is not larger in practice.
+ */
+const MAX_PIXELS = 2 ** 26;
+/**
+ * How many packed bytes go to the unpacker at a time. Deflate packs at most 1032 to 1, so no
+ * more than 17 MB wait unread when the unpacking stops.
+ */
+const PACKED_SLICE = 16 * 1024;
 const FIX_UNSUPPORTED = 'Save the image as a PNG with 8 bits per channel and without interlacing.';
 
 /** Samples per pixel by color type. A color type that is missing here does not exist. */
@@ -44,6 +59,7 @@ interface Chunks {
 interface Complain {
     damaged(what: string): MarrowError;
     unsupported(what: string): MarrowError;
+    tooLarge(width: number, height: number, most: number): MarrowError;
 }
 
 function complainAbout(name: string | undefined): Complain {
@@ -56,6 +72,14 @@ function complainAbout(name: string | undefined): Complain {
             new MarrowError('invalid-data', `${image} ${what}, which the PNG decoder does not read.`, {
                 fix: FIX_UNSUPPORTED,
             }),
+        tooLarge: (width, height, most) =>
+            new MarrowError(
+                'invalid-data',
+                `${image} has ${width}x${height} pixels, and the PNG decoder reads ${most} pixels at most.`,
+                {
+                    fix: 'Pass the image at the size its atlas states. For a larger image, pass maxPixels to decodePng.',
+                },
+            ),
     };
 }
 
@@ -79,10 +103,14 @@ function crc32(bytes: Uint8Array, start: number, end: number): number {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Checks the IHDR chunk and returns the size, the color type and the samples per pixel. */
+/**
+ * Checks the IHDR chunk and returns the size, the color type and the samples per pixel. An
+ * image of more than `maxPixels` pixels is refused here, before any memory is taken for it.
+ */
 function readHeader(
     header: Uint8Array,
     complain: Complain,
+    maxPixels: number,
 ): Pick<Chunks, 'width' | 'height' | 'colorType' | 'channels'> {
     if (header.length !== 13) throw complain.damaged(`its header has ${header.length} bytes`);
     const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
@@ -95,6 +123,7 @@ function readHeader(
     if (compression !== 0 || filter !== 0 || interlace > 1)
         throw complain.damaged('its header names an unknown method');
     if (width === 0 || height === 0) throw complain.damaged('it has no pixels');
+    if (!(width * height <= maxPixels)) throw complain.tooLarge(width, height, maxPixels);
     if (depth !== 8) throw complain.unsupported(`has ${depth} bits per channel`);
     if (interlace === 1) throw complain.unsupported('is interlaced');
 
@@ -102,7 +131,7 @@ function readHeader(
 }
 
 /** Walks the chunks of a file, checks each checksum and collects what the decoder needs. */
-function readChunks(bytes: Uint8Array, complain: Complain): Chunks {
+function readChunks(bytes: Uint8Array, complain: Complain, maxPixels: number): Chunks {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const found = new Map<string, Uint8Array>();
     const data: Uint8Array[] = [];
@@ -139,23 +168,56 @@ function readChunks(bytes: Uint8Array, complain: Complain): Chunks {
     }, 0);
     if (packed.length === 0) throw complain.damaged('it has no pixel data');
 
+    // the packed data is as large as the file at most. The header is checked before anything is unpacked
     return {
-        ...readHeader(found.get('IHDR') ?? new Uint8Array(0), complain),
+        ...readHeader(found.get('IHDR') ?? new Uint8Array(0), complain, maxPixels),
         palette: found.get('PLTE') ?? null,
         transparency: found.get('tRNS') ?? null,
         packed,
     };
 }
 
-/** Unpacks zlib data. The stream fails for damaged data, for data that ends early and for bytes after the end. */
-async function inflate(packed: Uint8Array<ArrayBuffer>, complain: Complain): Promise<Uint8Array> {
-    try {
-        const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'));
+/**
+ * Unpacks zlib data into the `needed` bytes that the size of the image asks for. The unpacking
+ * stops at the first byte past them, so a file cannot make it take more memory than its size
+ * states. The stream fails for damaged data, for data that ends early and for bytes after the end.
+ */
+async function inflate(packed: Uint8Array<ArrayBuffer>, needed: number, complain: Complain): Promise<Uint8Array> {
+    const raw = new Uint8Array(needed);
+    let at = 0;
+    let length = 0;
+    // the packed bytes in slices, each given when the unpacker asks: it never runs far ahead of the reads
+    const slices = new ReadableStream<Uint8Array<ArrayBuffer>>({
+        pull(controller) {
+            if (at >= packed.length) controller.close();
+            else controller.enqueue(packed.subarray(at, at + PACKED_SLICE));
+            at += PACKED_SLICE;
+        },
+    });
+    const reader = slices.pipeThrough(new DecompressionStream('deflate')).getReader();
 
-        return new Uint8Array(await new Response(stream).arrayBuffer());
+    try {
+        for (let part = await reader.read(); !part.done; part = await reader.read()) {
+            const more: Uint8Array = part.value;
+
+            if (length + more.length > needed) {
+                length += more.length;
+                break;
+            }
+            raw.set(more, length);
+            length += more.length;
+        }
     } catch {
         throw complain.damaged('its pixel data cannot be unpacked');
     }
+    if (length > needed) {
+        // the rest stays packed
+        await reader.cancel().catch(() => undefined);
+        throw complain.damaged(`it holds more than the ${needed} bytes of pixel data that its size needs`);
+    }
+    if (length < needed) throw complain.damaged(`it holds ${length} bytes of pixel data and needs ${needed}`);
+
+    return raw;
 }
 
 /** The Paeth predictor: of left, up and upper left, the one closest to left + up - upper left. */
@@ -212,9 +274,6 @@ function unfilter(raw: Uint8Array, chunks: Chunks, complain: Complain): void {
     const length = chunks.width * chunks.channels;
     const stride = length + 1;
 
-    if (raw.length !== stride * chunks.height) {
-        throw complain.damaged(`it holds ${raw.length} bytes of pixel data and needs ${stride * chunks.height}`);
-    }
     for (let y = 0; y < chunks.height; y++) {
         const start = y * stride;
         const filter = raw[start] ?? 0;
@@ -310,17 +369,25 @@ function toRgba(raw: Uint8Array, chunks: Chunks, complain: Complain): Uint8Array
  * Throws a {@link MarrowError} for a file that is damaged, and for 16 bits per channel, fewer
  * than 8 bits and interlacing. `name` is the file name the message states.
  *
- * It needs `DecompressionStream`, which Node 18 and every current browser have.
+ * The memory of a decode follows from the size in the header of the file. A file that states
+ * more than `maxPixels` pixels throws before anything is unpacked. The default is 8192 by 8192
+ * pixels, 67 108 864, which decode to 256 MB. A file that packs more pixel data than its size
+ * needs throws when the unpacking reaches that size.
+ *
+ * It needs `DecompressionStream`, which Node 20 and every current browser have.
+ *
+ * @param maxPixels The most pixels the image may have, width times height.
  *
  * @example
  * const image = await decodePng(new Uint8Array(readFileSync('hero.png')), 'hero.png');
  * console.log(image.width, image.height, image.data.length); // data holds width * height * 4 bytes
+ * // a page of 16384 by 16384 pixels
+ * const large = await decodePng(bytes, 'world.png', 16384 * 16384);
  */
-export async function decodePng(bytes: Uint8Array, name?: string): Promise<PngImage> {
+export async function decodePng(bytes: Uint8Array, name?: string, maxPixels: number = MAX_PIXELS): Promise<PngImage> {
     const complain = complainAbout(name);
-    const chunks = readChunks(bytes, complain);
-
-    const raw = await inflate(chunks.packed, complain);
+    const chunks = readChunks(bytes, complain, maxPixels);
+    const raw = await inflate(chunks.packed, (chunks.width * chunks.channels + 1) * chunks.height, complain);
 
     unfilter(raw, chunks, complain);
 

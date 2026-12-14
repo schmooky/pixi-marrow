@@ -56,7 +56,7 @@ export function spreadRuns(batches: readonly Batch[], runSizes: readonly number[
             batch.size += batch.start - start;
             batch.start = start;
         }
-        start += Number(runSizes[run]);
+        start += +(runSizes[run] as number);
         if (run < runs - 1) batch.size = start - batch.start;
     }
 }

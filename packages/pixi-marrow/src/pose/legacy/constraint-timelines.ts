@@ -45,16 +45,16 @@ function mixValues(
     blend: number,
     scratch: Float64Array,
 ): boolean {
-    const time = Number(SHARED[TIME]);
-    const alpha = Number(SHARED[ALPHA]);
+    const time = +(SHARED[TIME] as number);
+    const alpha = +(SHARED[ALPHA] as number);
     const { frames, curves, entries } = timeline;
     let changed = false;
 
-    if (time < Number(frames[0])) {
+    if (time < +(frames[0] as number)) {
         if (blend !== SETUP && blend !== FIRST) return false;
         for (let i = at, n = at + count; i < n; i++) {
-            const current = Number(values[i]);
-            const start = Number(setup[i]);
+            const current = +(values[i] as number);
+            const start = +(setup[i] as number);
             const next = blend === SETUP ? start : current + (start - current) * alpha;
 
             if (next !== current || (next === 0 && 1 / next !== 1 / current)) changed = true;
@@ -65,9 +65,9 @@ function mixValues(
     }
     leadingCurveValues(frames, curves, entries, count, scratch);
     for (let i = 0; i < count; i++) {
-        const value = Number(scratch[i]);
-        const current = Number(values[at + i]);
-        const start = blend === SETUP ? Number(setup[at + i]) : current;
+        const value = +(scratch[i] as number);
+        const current = +(values[at + i] as number);
+        const start = blend === SETUP ? +(setup[at + i] as number) : current;
         const next = start + (value - start) * alpha;
 
         if (next !== current || (next === 0 && 1 / next !== 1 / current)) changed = true;
@@ -90,32 +90,32 @@ function applyIkFlags(
     blend: number,
     direction: number,
 ): boolean {
-    const time = Number(SHARED[TIME]);
+    const time = +(SHARED[TIME] as number);
     const frames = timeline.frames;
-    const before = time < Number(frames[0]);
+    const before = time < +(frames[0] as number);
     const fromSetup = before ? blend === SETUP || blend === FIRST : blend === SETUP && direction === MIX_OUT;
     const fromKey = !before && (blend === SETUP ? direction !== MIX_OUT : direction === MIX_IN);
-    const bend = Number(values[at + IK_BEND]);
-    const compress = Number(values[at + IK_COMPRESS]);
-    const stretch = Number(values[at + IK_STRETCH]);
+    const bend = +(values[at + IK_BEND] as number);
+    const compress = +(values[at + IK_COMPRESS] as number);
+    const stretch = +(values[at + IK_STRETCH] as number);
 
     if (fromSetup) {
-        values[at + IK_BEND] = Number(setup[at + IK_BEND]);
-        values[at + IK_COMPRESS] = Number(setup[at + IK_COMPRESS]);
-        values[at + IK_STRETCH] = Number(setup[at + IK_STRETCH]);
+        values[at + IK_BEND] = +(setup[at + IK_BEND] as number);
+        values[at + IK_COMPRESS] = +(setup[at + IK_COMPRESS] as number);
+        values[at + IK_STRETCH] = +(setup[at + IK_STRETCH] as number);
     } else if (fromKey) {
         const i = search(frames, IK_ENTRIES);
 
-        values[at + IK_BEND] = Number(frames[i + 3]);
-        values[at + IK_COMPRESS] = Number(frames[i + 4]) !== 0 ? 1 : 0;
-        values[at + IK_STRETCH] = Number(frames[i + 5]) !== 0 ? 1 : 0;
+        values[at + IK_BEND] = +(frames[i + 3] as number);
+        values[at + IK_COMPRESS] = +(frames[i + 4] as number) !== 0 ? 1 : 0;
+        values[at + IK_STRETCH] = +(frames[i + 5] as number) !== 0 ? 1 : 0;
     }
 
     // these three are whole numbers, or not numbers at all, which counts as a change
     return (
-        bend !== Number(values[at + IK_BEND]) ||
-        compress !== Number(values[at + IK_COMPRESS]) ||
-        stretch !== Number(values[at + IK_STRETCH])
+        bend !== +(values[at + IK_BEND] as number) ||
+        compress !== +(values[at + IK_COMPRESS] as number) ||
+        stretch !== +(values[at + IK_STRETCH] as number)
     );
 }
 

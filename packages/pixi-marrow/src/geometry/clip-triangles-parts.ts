@@ -56,12 +56,12 @@ function reserve(triangles: number): void {
  * 4.1 and 4.2, and the two can disagree for points that are nearly on a line.
  */
 function winding(v: Float64Array, a: number, b: number, c: number, modern: boolean): number {
-    const p1x = Number(v[a << 1]);
-    const p1y = Number(v[(a << 1) + 1]);
-    const p2x = Number(v[b << 1]);
-    const p2y = Number(v[(b << 1) + 1]);
-    const p3x = Number(v[c << 1]);
-    const p3y = Number(v[(c << 1) + 1]);
+    const p1x = +(v[a << 1] as number);
+    const p1y = +(v[(a << 1) + 1] as number);
+    const p2x = +(v[b << 1] as number);
+    const p2y = +(v[(b << 1) + 1] as number);
+    const p3x = +(v[c << 1] as number);
+    const p3y = +(v[(c << 1) + 1] as number);
 
     if (modern) return p1x * (p3y - p2y) + p2x * (p1y - p3y) + p3x * (p2y - p1y) >= 0 ? 1 : -1;
     const px = p2x - p1x;
@@ -81,16 +81,16 @@ function joinFans(v: Float64Array, triangles: Int32Array, indexCount: number, mo
     let turn = 0;
 
     for (let t = 0; t < indexCount; t += 3) {
-        const a = Number(triangles[t]);
-        const b = Number(triangles[t + 1]);
-        const c = Number(triangles[t + 2]);
+        const a = +(triangles[t] as number);
+        const b = +(triangles[t + 1] as number);
+        const c = +(triangles[t + 2] as number);
 
         if (base === a) {
-            const start = Number(first[polygons - 1]);
+            const start = +(first[polygons - 1] as number);
 
             if (
-                winding(v, Number(run[length - 2]), Number(run[length - 1]), c, modern) === turn &&
-                winding(v, c, Number(run[start]), Number(run[start + 1]), modern) === turn
+                winding(v, +(run[length - 2] as number), +(run[length - 1] as number), c, modern) === turn &&
+                winding(v, c, +(run[start] as number), +(run[start + 1] as number), modern) === turn
             ) {
                 run[length++] = c;
                 size[polygons - 1] = length - start;
@@ -116,22 +116,23 @@ function joinFans(v: Float64Array, triangles: Int32Array, indexCount: number, mo
  * its closing edge and keeps it convex. `addedLength` is how full `added` is. Returns the new fill.
  */
 function absorb(v: Float64Array, polygon: number, polygons: number, addedLength: number, modern: boolean): number {
-    const start = Number(first[polygon]);
-    const end = start + Number(size[polygon]);
-    const firstIndex = Number(run[start]);
-    const second = Number(run[start + 1]);
-    let lastIndex = Number(run[end - 1]);
-    let prevPrev = Number(run[end - 2]);
+    const start = +(first[polygon] as number);
+    const end = start + +(size[polygon] as number);
+    const firstIndex = +(run[start] as number);
+    const second = +(run[start + 1] as number);
+    let lastIndex = +(run[end - 1] as number);
+    let prevPrev = +(run[end - 2] as number);
     let prev = lastIndex;
     const turn = winding(v, prevPrev, prev, firstIndex, modern);
     let length = addedLength;
 
     for (let other = 0; other < polygons; other++) {
-        if (other === polygon || gone[other] === 1 || Number(size[other]) + Number(addedCount[other]) !== 3) continue;
-        const at = Number(first[other]);
-        const tip = Number(run[at + 2]);
+        if (other === polygon || gone[other] === 1 || +(size[other] as number) + +(addedCount[other] as number) !== 3)
+            continue;
+        const at = +(first[other] as number);
+        const tip = +(run[at + 2] as number);
 
-        if (Number(run[at]) !== firstIndex || Number(run[at + 1]) !== lastIndex) continue;
+        if (+(run[at] as number) !== firstIndex || +(run[at + 1] as number) !== lastIndex) continue;
         if (winding(v, prevPrev, prev, tip, modern) !== turn) continue;
         if (winding(v, tip, firstIndex, second, modern) !== turn) continue;
         gone[other] = 1;
@@ -165,20 +166,20 @@ function mergeTriangles(v: Float64Array, polygons: number, modern: boolean): voi
  * vertex of `v` and is turned with it.
  */
 function makeClockwise(v: Float64Array, order: Int32Array, at: number, n: number): void {
-    let area = Number(v[at + n - 2]) * Number(v[at + 1]) - Number(v[at]) * Number(v[at + n - 1]);
+    let area = +(v[at + n - 2] as number) * +(v[at + 1] as number) - +(v[at] as number) * +(v[at + n - 1] as number);
 
     for (let i = at, end = at + n - 3; i < end; i += 2) {
-        area += Number(v[i]) * Number(v[i + 3]) - Number(v[i + 2]) * Number(v[i + 1]);
+        area += +(v[i] as number) * +(v[i + 3] as number) - +(v[i + 2] as number) * +(v[i + 1] as number);
     }
     if (area < 0) return;
     for (let i = at, other = at + n - 2, half = at + (n >> 1); i < half; i += 2, other -= 2) {
-        const x = Number(v[i]);
-        const y = Number(v[i + 1]);
-        const vertex = Number(order[i >> 1]);
+        const x = +(v[i] as number);
+        const y = +(v[i + 1] as number);
+        const vertex = +(order[i >> 1] as number);
 
-        v[i] = Number(v[other]);
-        v[i + 1] = Number(v[other + 1]);
-        order[i >> 1] = Number(order[other >> 1]);
+        v[i] = +(v[other] as number);
+        v[i + 1] = +(v[other + 1] as number);
+        order[i >> 1] = +(order[other >> 1] as number);
         v[other] = x;
         v[other + 1] = y;
         order[other >> 1] = vertex;
@@ -186,30 +187,41 @@ function makeClockwise(v: Float64Array, order: Int32Array, at: number, n: number
 }
 
 /**
- * Whether every corner of a clockwise polygon turns clockwise or not at all. This is the answer
- * of the official 4.3 `makeClockwise`. That function tests the polygon before it turns it around,
- * and a polygon that is turned around gives the same numbers with the other sign.
+ * Whether a clockwise polygon is convex: the answer of the official 4.3 `makeClockwise`. Every
+ * corner turns clockwise or not at all, and the edges change their direction along x no more than
+ * twice. A polygon that goes around more than once fails the second test. Where an edge has no
+ * length along x, its direction along y counts.
+ *
+ * The official function tests the polygon before it turns it around. A polygon that is turned
+ * around gives the same numbers with the other sign, and the same changes of direction.
  */
 function turnsOneWay(v: Float64Array, vertexCount: number): boolean {
     const n = vertexCount << 1;
-    let prevX = Number(v[n - 2]);
-    let prevY = Number(v[n - 1]);
-    let currX = Number(v[0]);
-    let currY = Number(v[1]);
+    let x = +(v[n - 2] as number);
+    let y = +(v[n - 1] as number);
+    // a polygon of one vertex has no vertex here: no number, and so not convex, as in the official code
+    let dx = x - +(v[n - 4] as number);
+    let dy = y - +(v[n - 3] as number);
+    let dir = dx !== 0 ? dx : dy;
+    let flips = 0;
 
-    // one step past the end closes the polygon with its first vertex
-    for (let i = 2; i <= n; i += 2) {
-        const nextX = Number(v[i < n ? i : 0]);
-        const nextY = Number(v[i < n ? i + 1 : 1]);
+    for (let i = 0; i < n; i += 2) {
+        const nextX = +(v[i] as number);
+        const nextY = +(v[i + 1] as number);
+        const nextDx = nextX - x;
+        const nextDy = nextY - y;
+        const nextDir = nextDx !== 0 ? nextDx : nextDy;
 
-        if (!((currX - prevX) * (nextY - currY) - (currY - prevY) * (nextX - currX) <= 0)) return false;
-        prevX = currX;
-        prevY = currY;
-        currX = nextX;
-        currY = nextY;
+        if (!(dx * nextDy - dy * nextDx <= 0)) return false;
+        if (dir * nextDir <= 0) flips++;
+        x = nextX;
+        y = nextY;
+        dx = nextDx;
+        dy = nextDy;
+        dir = nextDir;
     }
 
-    return true;
+    return flips <= 2;
 }
 
 /**
@@ -336,11 +348,11 @@ export class ClipParts {
         }
         const { vertices, order } = this;
 
-        for (let i = 0, end = Number(this.starts[this.count]) >> 1; i < end; i++) {
-            const vertex = Number(order[i]) << 1;
+        for (let i = 0, end = +(this.starts[this.count] as number) >> 1; i < end; i++) {
+            const vertex = +(order[i] as number) << 1;
 
-            vertices[i << 1] = Number(polygon[vertex]);
-            vertices[(i << 1) + 1] = Number(polygon[vertex + 1]);
+            vertices[i << 1] = +(polygon[vertex] as number);
+            vertices[(i << 1) + 1] = +(polygon[vertex + 1] as number);
         }
     }
 
@@ -357,9 +369,9 @@ export class ClipParts {
         this.reserve(n + 2, 1);
         const { vertices, starts } = this;
 
-        for (let i = 0; i < n; i++) vertices[i] = Number(polygon[i]);
-        vertices[n] = Number(polygon[0]);
-        vertices[n + 1] = Number(polygon[1]);
+        for (let i = 0; i < n; i++) vertices[i] = +(polygon[i] as number);
+        vertices[n] = +(polygon[0] as number);
+        vertices[n + 1] = +(polygon[1] as number);
         starts[0] = 0;
         starts[1] = n + 2;
         this.count = 1;
@@ -378,7 +390,7 @@ export class ClipParts {
         mergeTriangles(polygon, polygons, modern);
         for (let i = 0; i < polygons; i++) {
             if (gone[i] === 1) continue;
-            numbers += (Number(size[i]) + Number(addedCount[i]) + 1) << 1;
+            numbers += (+(size[i] as number) + +(addedCount[i] as number) + 1) << 1;
             parts++;
         }
         this.reserve(numbers, parts);
@@ -399,12 +411,12 @@ export class ClipParts {
             const start = w;
 
             starts[part++] = start;
-            w = copy(polygon, run, Number(first[i]), Number(size[i]), vertices, order, w);
-            w = copy(polygon, added, Number(addedAt[i]), Number(addedCount[i]), vertices, order, w);
+            w = copy(polygon, run, +(first[i] as number), +(size[i] as number), vertices, order, w);
+            w = copy(polygon, added, +(addedAt[i] as number), +(addedCount[i] as number), vertices, order, w);
             if (!modern) makeClockwise(vertices, order, start, w - start);
-            vertices[w] = Number(vertices[start]);
-            vertices[w + 1] = Number(vertices[start + 1]);
-            order[w >> 1] = Number(order[start >> 1]);
+            vertices[w] = +(vertices[start] as number);
+            vertices[w + 1] = +(vertices[start + 1] as number);
+            order[w >> 1] = +(order[start >> 1] as number);
             w += 2;
         }
         starts[part] = w;
@@ -427,10 +439,10 @@ function copy(
     let at = w;
 
     for (let i = from, end = from + count; i < end; i++, at += 2) {
-        const vertex = Number(numbers[i]);
+        const vertex = +(numbers[i] as number);
 
-        out[at] = Number(polygon[vertex << 1]);
-        out[at + 1] = Number(polygon[(vertex << 1) + 1]);
+        out[at] = +(polygon[vertex << 1] as number);
+        out[at + 1] = +(polygon[(vertex << 1) + 1] as number);
         order[at >> 1] = vertex;
     }
 

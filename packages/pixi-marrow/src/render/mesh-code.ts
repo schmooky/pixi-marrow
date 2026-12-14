@@ -47,7 +47,8 @@ export function meshCodeState(): MeshCodeState {
 /**
  * Loads the code of the mesh mode. Resolves when it is there, and at once when it was loaded
  * before. It never rejects: a view draws in a batch while the code is missing, and
- * {@link meshCodeState} says that the chunk did not load. A call after that tries again.
+ * {@link meshCodeState} says that the chunk did not load. A call after that tries again. So a
+ * command that needs the mesh mode calls it without waiting, and an update does not.
  *
  * @example
  * await loadMeshCode();
@@ -68,16 +69,4 @@ export function loadMeshCode(): Promise<void> {
     );
 
     return loading;
-}
-
-/**
- * Asks for the code of the mesh mode when it is not there, without waiting for it. A command
- * that needs the mesh mode calls it: a load that failed is then tried again.
- *
- * @example
- * view.renderMode = 'mesh';
- * wantMeshCode();
- */
-export function wantMeshCode(): void {
-    if (loaded === undefined) void loadMeshCode();
 }

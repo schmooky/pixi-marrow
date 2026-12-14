@@ -115,7 +115,7 @@ function linkMeshes(
         const ref = { skin, slot: link.slot, name: link.parent };
 
         link.mesh.parent = ref;
-        link.mesh.timelineAttachment = link.inheritTimeline ? ref : null;
+        link.mesh.timelineAttachment = link.inheritTimeline ? { ...ref } : null;
         // the official parser copies the parent's vertices as they are at this moment
         geometry.set(link.mesh, geometry.get(parent) ?? parent);
     }

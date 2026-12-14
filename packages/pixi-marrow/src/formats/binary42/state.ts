@@ -33,8 +33,6 @@ export interface LinkedMesh {
 export interface ImportState {
     readonly input: BinaryInput;
     readonly version: BinaryVersion;
-    /** The size of the file in bytes. No list in the file can have more entries than this. */
-    readonly byteLength: number;
     /** True when the file carries editor data, which is read and dropped. */
     readonly nonessential: boolean;
     boneCount: number;
@@ -61,13 +59,16 @@ export function invalid(message: string): MarrowError {
 }
 
 /**
- * Reads the length of a list. Every entry of a list takes at least one byte, so a length above
- * the file size means the file is damaged.
+ * Reads the length of a list. Every entry of a list takes at least one byte, so a list with more
+ * entries than the file has bytes left means the file is damaged. It throws before a reader makes
+ * room for the list.
+ *
+ * @param size the fewest bytes an entry takes. A timeline key takes 4, for its time.
  */
-export function readCount(state: ImportState, what: string): number {
+export function readCount(state: ImportState, what: string, size = 1): number {
     const count = state.input.readInt(true);
 
-    if (count < 0 || count > state.byteLength) {
+    if (count < 0 || count * size > state.input.remaining) {
         throw invalid(`The file claims to hold ${count} ${what}, which does not fit its size.`);
     }
 

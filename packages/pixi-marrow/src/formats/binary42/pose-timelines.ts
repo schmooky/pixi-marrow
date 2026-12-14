@@ -64,7 +64,7 @@ function readAttachmentNames(state: ImportState, list: TimelineList, slot: numbe
 
 function readSlotTimeline(state: ImportState, list: TimelineList, slot: number): void {
     const type = state.input.readByte();
-    const frameCount = readCount(state, 'timeline keys');
+    const frameCount = readCount(state, 'timeline keys', 4);
 
     if (type === SLOT_ATTACHMENT) {
         readAttachmentNames(state, list, slot, frameCount);
@@ -100,7 +100,7 @@ function readInherit(state: ImportState, list: TimelineList, bone: number, frame
 
 function readBoneTimeline(state: ImportState, list: TimelineList, bone: number): void {
     const type = state.input.readByte();
-    const frameCount = readCount(state, 'timeline keys');
+    const frameCount = readCount(state, 'timeline keys', 4);
 
     if (type === BONE_INHERIT && state.version === '4.2') {
         readInherit(state, list, bone, frameCount);

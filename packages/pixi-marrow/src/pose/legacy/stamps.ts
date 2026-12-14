@@ -18,23 +18,23 @@ export function openStamps(pose: PoseState): void {
 
 /** Ends the stamps of an update or a command: raises the version when one was set. */
 export function closeStamps(pose: PoseState): void {
-    if (Number(SHARED[STAMPED]) !== 0) pose.version = Number(SHARED[STAMP]);
+    if (+(SHARED[STAMPED] as number) !== 0) pose.version = +(SHARED[STAMP] as number);
 }
 
 /** Notes that the color, the dark color, the attachment, the sequence index or the deform of a slot changed. */
 export function stampSlot(pose: PoseState, slot: number): void {
-    pose.slotStamps[slot] = Number(SHARED[STAMP]);
+    pose.slotStamps[slot] = +(SHARED[STAMP] as number);
     SHARED[STAMPED] = 1;
 }
 
 /** Notes that the world transform or the activity of a bone changed. */
 export function stampBone(pose: PoseState, bone: number): void {
-    pose.boneStamps[bone] = Number(SHARED[STAMP]);
+    pose.boneStamps[bone] = +(SHARED[STAMP] as number);
     SHARED[STAMPED] = 1;
 }
 
 /** Notes that the draw order changed. */
 export function stampDrawOrder(pose: PoseState): void {
-    pose.drawOrderStamp = Number(SHARED[STAMP]);
+    pose.drawOrderStamp = +(SHARED[STAMP] as number);
     SHARED[STAMPED] = 1;
 }

@@ -45,7 +45,7 @@ export function blankTexture(): Texture {
 export async function fixtureAsset(id: string, options: { outlines?: 'auto' | 'off' } = {}): Promise<MarrowAsset> {
     const { model, atlas } = await importRig(id);
 
-    return MarrowAsset.from({ model, atlas, textures: atlas.pages.map(() => Texture.WHITE), ...options });
+    return MarrowAsset.fromData({ model, atlas, textures: atlas.pages.map(() => Texture.WHITE), ...options });
 }
 
 /**

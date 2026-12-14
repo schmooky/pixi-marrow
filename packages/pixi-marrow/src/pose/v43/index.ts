@@ -1,11 +1,12 @@
-import { MarrowError } from '../../base/errors';
 import type { AttachmentData } from '../../model/attachments';
 import type { SkeletonModel } from '../../model/model';
 import type { PhysicsMode, PoseEngine, PoseEvent, PoseSource, SlotPose, TrackEntry, TrackFields } from '../engine';
 import { changeSkin, combineSkins } from '../shared/combine-skins';
-import { checkDark, checkSlot } from '../shared/slot-writes';
+import { liveEntry } from '../shared/configure';
+import { checkTrack, finite, longestUpdate, refuse } from '../shared/limits';
+import { checkAttachment, checkDark, checkSlot } from '../shared/slot-writes';
 import { nextVersion, type PoseState } from '../state';
-import { advanceTracks, holdsSetup, poseBehind, soloEntry } from './advance';
+import { advanceTracks, holdsSetup, poseEntry, soloEntry } from './advance';
 import { applyTracks } from './apply';
 import { updateCache } from './cache';
 import {
@@ -19,8 +20,8 @@ import {
 } from './commands';
 import { configureEntry } from './configure';
 import { SHARED, TIME } from './curves';
-import { Entry } from './entry';
-import { physicsRotate, physicsTranslate } from './physics';
+import type { Entry } from './entry';
+import { physicsRotate, physicsTranslate } from './physics-input';
 import { createPlayer, type Player43 } from './player';
 import { createPose, poseBytes } from './pose';
 import { distrust, solvePose } from './rest';
@@ -34,10 +35,9 @@ import {
     writeSlotColor,
     writeSlotDark,
 } from './skeleton';
+import { PHYSICS_POSE } from './solver-types';
 import type { Clip43, Pose43 } from './types';
 import { updateTracks } from './update';
-
-const invalid = (message: string, fix: string): MarrowError => new MarrowError('invalid-option', message, { fix });
 
 /** What `takeEvents` returns when nothing happened. Frozen, because every engine returns this one list. */
 const NO_EVENTS: PoseEvent[] = [];
@@ -47,30 +47,23 @@ Object.freeze(NO_EVENTS);
 /** The official `Physics` values, by number. */
 const PHYSICS_MODES: readonly PhysicsMode[] = ['none', 'reset', 'update', 'pose'];
 
-/** A track index the official runtime accepts: a whole number from 0. */
-function checkTrack(track: number): number {
-    if (!Number.isInteger(track) || track < 0) {
-        throw invalid(`${track} is not a track index.`, 'Pass a whole number from 0.');
-    }
-
-    return track;
-}
-
 /** The pose engine for Spine 4.3: the official `AnimationState` and `Skeleton` of one instance. */
 class Engine43 implements PoseEngine {
     readonly state: PoseState;
     source: PoseSource | null = null;
     /**
-     * The animation that {@link advance} left the animated pose of the bones behind, or null.
-     * Its time is in {@link behindTime}.
+     * The entry whose animation {@link advance} left the pose behind, or null. Its times do not
+     * move before the catch-up: every call that changes them catches up first.
      */
-    private behind: Clip43 | null = null;
-    private behindTime = 0;
+    private behind: Entry | null = null;
     /** The animated pose: what the player and the setup pose calls write. */
     private readonly pose: Pose43;
     private readonly player: Player43;
+    /** The most seconds an update takes: its physics run every step of them. */
+    private readonly longest: number;
 
     constructor(model: SkeletonModel) {
+        this.longest = longestUpdate(model);
         this.pose = createPose(prepareRig(model));
         this.state = this.pose.state;
         this.player = createPlayer(this.pose);
@@ -118,9 +111,7 @@ class Engine43 implements PoseEngine {
     set physics(mode: PhysicsMode) {
         const number = PHYSICS_MODES.indexOf(mode);
 
-        if (number < 0) {
-            throw invalid(`"${mode}" is no physics mode.`, `Pass one of ${PHYSICS_MODES.join(', ')}.`);
-        }
+        if (number < 0) throw refuse(mode, `one of ${PHYSICS_MODES}`);
         if (number !== this.pose.solve.physicsMode) this.pose.solve.dirty = true;
         this.pose.solve.physicsMode = number;
     }
@@ -133,6 +124,7 @@ class Engine43 implements PoseEngine {
         const { solve } = this.pose;
 
         if (value !== solve.deformOff) return;
+        this.catchUp();
         solve.deformOff = !value;
         this.open();
         // the deform timelines apply in the next update, whatever the pose did before
@@ -145,7 +137,7 @@ class Engine43 implements PoseEngine {
     }
 
     set timeScale(value: number) {
-        this.player.timeScale = value;
+        this.player.timeScale = finite(value);
     }
 
     get defaultMix(): number {
@@ -153,28 +145,19 @@ class Engine43 implements PoseEngine {
     }
 
     set defaultMix(value: number) {
-        this.player.defaultMix = value;
+        this.player.defaultMix = finite(value);
     }
 
     private clip(animation: number): Clip43 {
         const clip = Number.isInteger(animation) ? clipOf(this.pose.rig, animation) : undefined;
 
-        if (clip === undefined) {
-            const count = this.pose.rig.clips.length;
-
-            throw invalid(
-                `The skeleton has no animation ${animation}.`,
-                count > 0
-                    ? `Pass an index from 0 to ${count - 1}. For the empty animation call setEmptyAnimation.`
-                    : 'The skeleton has no animations. For the empty animation call setEmptyAnimation.',
-            );
-        }
+        if (clip === undefined) throw refuse(animation, `an animation index below ${this.pose.rig.clips.length}`);
 
         return clip;
     }
 
     setMix(from: number, to: number, duration: number): void {
-        this.player.mixes.set(mixKey(this.clip(from), this.clip(to)), duration);
+        this.player.mixes.set(mixKey(this.clip(from), this.clip(to)), finite(duration));
     }
 
     setAnimation(track: number, animation: number, loop: boolean): TrackEntry {
@@ -182,23 +165,22 @@ class Engine43 implements PoseEngine {
     }
 
     addAnimation(track: number, animation: number, loop: boolean, delay: number): TrackEntry {
-        return addAnimation(this.player, checkTrack(track), this.clip(animation), loop, delay);
+        return addAnimation(this.player, checkTrack(track), this.clip(animation), loop, finite(delay));
     }
 
     setEmptyAnimation(track: number, mixDuration: number): TrackEntry {
-        return setEmptyAnimation(this.player, checkTrack(track), mixDuration);
+        return setEmptyAnimation(this.player, checkTrack(track), finite(mixDuration));
     }
 
     addEmptyAnimation(track: number, mixDuration: number, delay: number): TrackEntry {
-        return addEmptyAnimation(this.player, checkTrack(track), mixDuration, delay);
+        return addEmptyAnimation(this.player, checkTrack(track), finite(mixDuration), finite(delay));
     }
 
     configure(entry: TrackEntry, fields: TrackFields): void {
-        if (!(entry instanceof Entry)) {
-            throw invalid('The track entry is not from this pose engine.', 'Pass an entry that this engine returned.');
-        }
+        const own = liveEntry(this.player.tracks, entry);
+
         this.catchUp();
-        configureEntry(entry, fields);
+        configureEntry(own, fields);
         this.player.stirred = true;
     }
 
@@ -206,12 +188,24 @@ class Engine43 implements PoseEngine {
         const index = checkTrack(track);
 
         this.catchUp();
+        this.settle(index);
         clearTrack(this.player, index);
     }
 
     clearTracks(): void {
         this.catchUp();
+        for (let track = 0; track < this.player.tracks.length; track++) this.settle(track);
         clearTracks(this.player);
+    }
+
+    /** Before a track is cleared while the deforms are off: its entry leaves the deform it would show. */
+    private settle(track: number): void {
+        const current = this.player.tracks[track] ?? null;
+
+        if (!this.pose.solve.deformOff || current === null || current.delay > 0) return;
+        this.open();
+        poseEntry(this.pose, current, true);
+        this.close();
     }
 
     setSkin(skin: number): void {
@@ -219,13 +213,22 @@ class Engine43 implements PoseEngine {
         const count = lookup.skinCount;
 
         if (!Number.isInteger(skin) || skin < -1 || skin >= count || (skin >= 0 && lookup.skin(skin) === undefined)) {
-            throw invalid(`The skeleton has no skin ${skin}.`, `Pass an index below ${count}, or -1 for no skin.`);
+            throw refuse(skin, `a skin index below ${count}, or -1 for no skin`);
         }
         const before = this.state.skin;
 
+        // a bone that the new skin does not list keeps the pose and the world transform it has now
+        if (skin !== before) this.catchUp();
         this.open();
-        setSkin(this.pose, skin);
-        this.changed();
+        try {
+            setSkin(this.pose, skin);
+        } catch (error) {
+            // the update cache refused the skin: the engine shows the one it had
+            setSkin(this.pose, before);
+            throw error;
+        } finally {
+            this.changed();
+        }
         changeSkin(this.pose.rig.lookup, this.state.model, before, this.state.skin);
     }
 
@@ -238,11 +241,15 @@ class Engine43 implements PoseEngine {
     }
 
     get slotPose(): SlotPose {
+        this.catchUp();
+
         return this.pose;
     }
 
     setAttachment(slot: number, attachment: AttachmentData | null): void {
         checkSlot(this.state.model, slot);
+        checkAttachment(attachment);
+        this.catchUp();
         this.open();
         // a write that changes the slot makes the pose dirty, which stops a repeat: see repeat.ts
         writeSlotAttachment(this.pose, slot, attachment);
@@ -251,6 +258,7 @@ class Engine43 implements PoseEngine {
 
     setColor(slot: number, r: number, g: number, b: number, a: number): void {
         checkSlot(this.state.model, slot);
+        this.catchUp();
         this.open();
         // a write that changes the slot makes the pose dirty, which stops a repeat: see repeat.ts
         writeSlotColor(this.pose, slot, r, g, b, a);
@@ -260,6 +268,7 @@ class Engine43 implements PoseEngine {
     setDarkColor(slot: number, r: number, g: number, b: number): void {
         checkSlot(this.state.model, slot);
         checkDark(this.state.model, slot);
+        this.catchUp();
         this.open();
         // a write that changes the slot makes the pose dirty, which stops a repeat: see repeat.ts
         writeSlotDark(this.pose, slot, r, g, b);
@@ -267,7 +276,7 @@ class Engine43 implements PoseEngine {
     }
 
     setupPose(): void {
-        this.behind = null;
+        this.catchUp();
         this.open();
         setupPoseBones(this.pose);
         setupPoseSlots(this.pose);
@@ -275,28 +284,32 @@ class Engine43 implements PoseEngine {
     }
 
     setupPoseBones(): void {
-        this.behind = null;
+        this.catchUp();
         this.player.stirred = true;
         setupPoseBones(this.pose);
     }
 
     setupPoseSlots(): void {
+        this.catchUp();
         this.open();
         setupPoseSlots(this.pose);
         this.changed();
     }
 
     physicsTranslate(x: number, y: number): void {
+        finite(x + y);
         physicsTranslate(this.pose, x, y);
         this.pose.solve.dirty = true;
     }
 
     physicsRotate(x: number, y: number, degrees: number): void {
+        finite(x + y + degrees);
         physicsRotate(this.pose, x, y, degrees);
         this.pose.solve.dirty = true;
     }
 
     update(dt: number): void {
+        finite(dt, this.longest);
         if (this.source?.update(dt) === true) return;
         this.updateNow(dt);
         this.source?.posed();
@@ -307,10 +320,10 @@ class Engine43 implements PoseEngine {
     }
 
     advance(dt: number, time?: Float64Array): void {
+        finite(dt, this.longest);
         this.open();
         this.behind = advanceTracks(this.player, dt);
-        this.behindTime = Number(SHARED[TIME]);
-        if (time !== undefined) time[0] = Number(SHARED[TIME]);
+        if (time !== undefined) time[0] = +(SHARED[TIME] as number);
         // the official Skeleton.update
         this.state.time += dt;
         this.close();
@@ -321,22 +334,39 @@ class Engine43 implements PoseEngine {
     }
 
     /**
-     * Brings the animated pose of the bones and the constraints to the time {@link advance} left
-     * it behind. A baked frame wrote the slots and the world transforms, not these. A command
-     * whose result depends on them calls it first: one that clears a track keeps the pose, and a
-     * change of alpha mixes from it. A track change that mixes does not need it, because the
-     * entry it mixes from writes those values from the setup pose.
+     * Poses the skeleton at the time {@link advance} left the pose behind, as the update that was
+     * left out does. It applies every timeline of the animation but the event timelines, solves
+     * the constraints and computes the world transforms. The physics constraints take no step,
+     * as in the mode `pose`: the next update runs the time that passed.
+     *
+     * It does nothing when the pose is not behind. A command that reads or writes the pose calls
+     * it first, and so does a caller that reads or writes the arrays of `state`. One that clears a track keeps the
+     * pose, and a change of alpha mixes from it. A write must come after the timelines. A bone
+     * that a new skin does not list keeps its world transform. A track change that mixes does
+     * not need it: the entry it mixes from writes its values from the setup pose.
      */
-    private catchUp(): void {
-        if (this.behind === null) return;
-        poseBehind(this.pose, this.behind, this.behindTime);
-        this.player.stirred = true;
+    catchUp(): void {
+        const entry = this.behind;
+
+        if (entry === null) return;
+        const { solve } = this.pose;
+        const mode = solve.physicsMode;
+
         this.behind = null;
+        this.open();
+        poseEntry(this.pose, entry, false);
+        if (mode !== 0) solve.physicsMode = PHYSICS_POSE;
+        solvePose(this.pose);
+        solve.physicsMode = mode;
+        // the next update runs the physics in their own mode
+        solve.dirty = true;
+        this.changed();
     }
 
     /** The update without a source: the official `AnimationState.update` and `apply`, then `Skeleton.update` and the world transforms. */
     private updateNow(dt: number): void {
-        this.behind = null;
+        // a constraint can read a bone that is posed after it: the world transforms of the update before
+        this.catchUp();
         this.open();
         updateTracks(this.player, dt);
         // the official Skeleton.update

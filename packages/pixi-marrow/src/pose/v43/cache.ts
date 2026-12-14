@@ -51,16 +51,24 @@ function stampBone(pose: Pose43, bone: number): void {
     state.boneStamps[bone] = pose.solve.pending;
 }
 
-/** The official `Skeleton.sortBone`: puts a bone into the update cache, after its parents. */
+/** Bones that a sort has yet to handle: empty between two calls. */
+const WAITING: number[] = [];
+
+/**
+ * The official `Skeleton.sortBone`: puts a bone into the update cache, after its parents. The
+ * official code calls itself for the parent, which a chain of some thousand bones ends with a
+ * RangeError. This walks up, then adds the bones from the top down.
+ */
 function sortBone(pose: Pose43, bone: number): void {
     const { sorted, items } = pose.rig.solver.scratch;
+    const { parents } = pose.rig.model.bones;
+    const { active } = pose.state;
 
-    if (sorted[bone] === 1 || pose.state.active[bone] !== 1) return;
-    const parent = pose.rig.model.bones.parents[bone] ?? -1;
-
-    if (parent >= 0) sortBone(pose, parent);
-    sorted[bone] = 1;
-    items.push(bone);
+    for (let each = bone; each >= 0 && sorted[each] !== 1 && active[each] === 1; each = parents[each] ?? -1) {
+        sorted[each] = 1;
+        WAITING.push(each);
+    }
+    while (WAITING.length > 0) items.push(WAITING.pop() ?? -1);
 }
 
 /**
@@ -70,14 +78,20 @@ function sortBone(pose: Pose43, bone: number): void {
 function sortReset(pose: Pose43, bone: number): void {
     const { childStarts, children, scratch } = pose.rig.solver;
     const { active } = pose.state;
-    const end = childStarts[bone + 1] ?? 0;
 
-    for (let i = childStarts[bone] ?? 0; i < end; i++) {
-        const child = children[i] ?? -1;
+    // a list in place of the official call for each child, as in sortBone
+    WAITING.push(bone);
+    while (WAITING.length > 0) {
+        const parent = WAITING.pop() ?? -1;
+        const end = childStarts[parent + 1] ?? 0;
 
-        if (active[child] !== 1) continue;
-        if (scratch.sorted[child] === 1) sortReset(pose, child);
-        scratch.sorted[child] = 0;
+        for (let i = childStarts[parent] ?? 0; i < end; i++) {
+            const child = children[i] ?? -1;
+
+            if (active[child] !== 1) continue;
+            if (scratch.sorted[child] === 1) WAITING.push(child);
+            scratch.sorted[child] = 0;
+        }
     }
 }
 
@@ -284,9 +298,9 @@ function swapWorlds(pose: Pose43): void {
     for (let bone = 0; bone < constrained.length; bone++) {
         if (constrained[bone] === previous[bone]) continue;
         for (let i = bone * WORLD_STRIDE; i < (bone + 1) * WORLD_STRIDE; i++) {
-            const value = Number(world[i]);
+            const value = +(world[i] as number);
 
-            world[i] = Number(spare[i]);
+            world[i] = +(spare[i] as number);
             spare[i] = value;
         }
         stampBone(pose, bone);

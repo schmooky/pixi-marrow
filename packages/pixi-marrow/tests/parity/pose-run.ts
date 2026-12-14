@@ -42,6 +42,30 @@ export interface Subject {
      * The runner asks after every call.
      */
     stamps(): string;
+    /**
+     * True while the pose of this side is behind its tracks on purpose, after an update that
+     * left the pose out. The runner then compares the events and the stamps of that update, not
+     * the pose. A side without it is never behind.
+     */
+    behind?(): boolean;
+}
+
+/** How a script is compared. */
+export interface RunOptions {
+    /**
+     * How far two numbers of the poses may be apart, see `differences`. Default 0: equal to the bit.
+     */
+    within?: number;
+    /**
+     * The same for the world transforms, which can need more room: a constraint can turn the last
+     * bit of a local value into far more, as IK does for a chain that is nearly straight. Default `within`.
+     */
+    worldWithin?: number;
+    /**
+     * True to compare the pose after every call and not only after an update. The world
+     * transforms are left out after a call that is no update: no side computes them there.
+     */
+    everyCall?: boolean;
 }
 
 const refLabel = (ref: AttachmentRef): string => `skin ${ref.skin}, slot ${ref.slot}, ${ref.name}`;
@@ -344,16 +368,27 @@ function collect(side: Side, created?: TrackEntry): void {
     if (created !== undefined) side.ordinals.set(created, ordinal);
 }
 
-const frame = (side: Side) => ({ ...side.subject.read(), stamps: side.subject.stamps(), events: side.events });
+/** What a side shows after a call, the world transforms apart. `pose` false leaves the whole pose out. */
+function frame(side: Side, pose: boolean): { rest: Record<string, unknown>; world: unknown } {
+    const { world, ...rest } = pose ? side.subject.read() : { world: undefined };
 
-/** One update on both sides. Returns where the poses or the events since the last update differ. */
-function updateBoth(ours: Side, theirs: Side, dt: number): string[] {
-    ours.subject.driver.update(dt);
-    theirs.subject.driver.update(dt);
-    collect(ours);
-    collect(theirs);
-    const lines = differences(frame(ours), frame(theirs));
+    return { rest: { ...rest, stamps: side.subject.stamps(), events: side.events }, world };
+}
 
+/**
+ * Where the two sides differ after a call. `world` false leaves the world transforms out. The
+ * events that were equal are done with.
+ */
+function compareSides(ours: Side, theirs: Side, world: boolean, options: RunOptions): string[] {
+    const pose = ours.subject.behind?.() !== true;
+    const mine = frame(ours, pose);
+    const official = frame(theirs, pose);
+    const within = options.within ?? 0;
+    const lines = differences(mine.rest, official.rest, within);
+
+    if (world) {
+        lines.push(...differences({ world: mine.world }, { world: official.world }, options.worldWithin ?? within));
+    }
     if (lines.length === 0) {
         ours.events = [];
         theirs.events = [];
@@ -362,22 +397,34 @@ function updateBoth(ours: Side, theirs: Side, dt: number): string[] {
     return lines;
 }
 
+/** One update on both sides. Returns where the poses or the events since the last update differ. */
+function updateBoth(ours: Side, theirs: Side, dt: number, options: RunOptions): string[] {
+    ours.subject.driver.update(dt);
+    theirs.subject.driver.update(dt);
+    collect(ours);
+    collect(theirs);
+
+    return compareSides(ours, theirs, true, options);
+}
+
 /**
  * One other call on both sides. Returns where the entries it made or changed differ, and what the
  * call changed in the pose without a stamp: a call such as a setup pose call writes the pose at once.
+ * With `everyCall` it also returns where the poses differ.
  */
-function callBoth(ours: Side, theirs: Side, op: ScriptOp): string[] {
+function callBoth(ours: Side, theirs: Side, op: ScriptOp, options: RunOptions): string[] {
     const mine = call(ours.subject, op, ours.entries);
     const official = call(theirs.subject, op, theirs.entries);
     const creates = ENTRY_CALLS.includes(op.op);
 
     collect(ours, creates ? mine : undefined);
     collect(theirs, creates ? official : undefined);
-
-    return differences(
+    const lines = differences(
         { entry: mine && entryFields(mine), stamps: ours.subject.stamps() },
         { entry: official && entryFields(official), stamps: theirs.subject.stamps() },
     );
+
+    return lines.length > 0 || options.everyCall !== true ? lines : compareSides(ours, theirs, false, options);
 }
 
 /**
@@ -386,7 +433,12 @@ function callBoth(ours: Side, theirs: Side, op: ScriptOp): string[] {
  * of each as the number of the script call that made it. Returns null, or a message that names
  * the script, the step and the first differences as `path: actual, expected ...` lines.
  */
-export function runScript(script: PoseScript, actual: Subject, expected: Subject): string | null {
+export function runScript(
+    script: PoseScript,
+    actual: Subject,
+    expected: Subject,
+    options: RunOptions = {},
+): string | null {
     const ours = sideOf(actual);
     const theirs = sideOf(expected);
     let updates = 0;
@@ -404,7 +456,8 @@ export function runScript(script: PoseScript, actual: Subject, expected: Subject
                     op.op === 'update'
                         ? `${step}, update ${i + 1} of ${times} by ${op.dt} (update ${++updates} of the script)`
                         : `${step}, ${describeOp(op)}`;
-                const lines = op.op === 'update' ? updateBoth(ours, theirs, op.dt) : callBoth(ours, theirs, op);
+                const lines =
+                    op.op === 'update' ? updateBoth(ours, theirs, op.dt, options) : callBoth(ours, theirs, op, options);
 
                 if (lines.length > 0) return failure(lines);
             }

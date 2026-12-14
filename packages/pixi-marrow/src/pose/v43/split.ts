@@ -32,7 +32,7 @@ function copyDeform(from: SlotStore, i: number, to: SlotStore, j: number): void 
         target = new Float64Array(length);
         to.deform[j] = target;
     }
-    for (let k = 0; k < length; k++) target[k] = Number(source[k]);
+    for (let k = 0; k < length; k++) target[k] = +(source[k] as number);
 }
 
 /**
@@ -46,13 +46,13 @@ function copySlot(from: SlotStore, i: number, to: SlotStore, j: number, share: b
     const fd = i * 3;
     const td = j * 3;
 
-    to.colors[tc] = Number(from.colors[fc]);
-    to.colors[tc + 1] = Number(from.colors[fc + 1]);
-    to.colors[tc + 2] = Number(from.colors[fc + 2]);
-    to.colors[tc + 3] = Number(from.colors[fc + 3]);
-    to.darkColors[td] = Number(from.darkColors[fd]);
-    to.darkColors[td + 1] = Number(from.darkColors[fd + 1]);
-    to.darkColors[td + 2] = Number(from.darkColors[fd + 2]);
+    to.colors[tc] = +(from.colors[fc] as number);
+    to.colors[tc + 1] = +(from.colors[fc + 1] as number);
+    to.colors[tc + 2] = +(from.colors[fc + 2] as number);
+    to.colors[tc + 3] = +(from.colors[fc + 3] as number);
+    to.darkColors[td] = +(from.darkColors[fd] as number);
+    to.darkColors[td + 1] = +(from.darkColors[fd + 1] as number);
+    to.darkColors[td + 2] = +(from.darkColors[fd + 2] as number);
     to.attachments[j] = from.attachments[i] ?? null;
     to.sequenceIndices[j] = from.sequenceIndices[i] ?? 0;
     if (share) {
@@ -143,38 +143,11 @@ export function resetApplied(pose: Pose43): void {
         // the player wrote the animated pose, or a slider wrote the pose of its own that the slot has
         if (touched[slot] !== 1) continue;
         touched[slot] = 0;
-        copySlot(pose, slot, state, slot, Number(ordinals[slot]) < 0);
+        copySlot(pose, slot, state, slot, +(ordinals[slot] as number) < 0);
         state.slotStamps[slot] = pending;
         carried = true;
     }
     if (carried) state.version = pending;
-}
-
-/**
- * The end of an update, for an engine with sliders. A deform or sequence timeline of a slider
- * also writes the slots that follow its attachment from other slots. `Slider.sort` gives those no
- * pose of their own, so the slider wrote their one pose: the animated pose keeps it. Returns true
- * when there is such a slot. Then a slider may have changed the animated pose, and the engine
- * cannot take the next update for one that changes nothing.
- */
-export function keepLeaks(pose: Pose43): boolean {
-    const { state, solve } = pose;
-    const sliders = pose.rig.solver.sliders;
-    const split = solve.split;
-    let open = false;
-
-    if (sliders === null || split === null || pose.colors === state.colors) return false;
-    const { leaks, ordinals } = sliders;
-
-    for (let i = 0; i < leaks.length; i++) {
-        const slot = Number(leaks[i]);
-
-        if (split.slotPosed[slot] === 1) continue;
-        copySlot(state, slot, pose, slot, Number(ordinals[slot]) < 0);
-        open = true;
-    }
-
-    return open;
 }
 
 /**
@@ -196,7 +169,7 @@ export function showUnposed(pose: Pose43): void {
     for (let slot = 0; slot < ordinals.length; slot++) {
         if (slotPosed[slot] === 1 || touched[slot] !== 1) continue;
         touched[slot] = 0;
-        copySlot(pose, slot, state, slot, Number(ordinals[slot]) < 0);
+        copySlot(pose, slot, state, slot, +(ordinals[slot] as number) < 0);
         stampState(pose, slot);
     }
 }
@@ -296,7 +269,7 @@ export function endPosed(pose: Pose43, hadDrawOrder: boolean): void {
     const { slots, previous } = sliders;
 
     for (let ordinal = 0; ordinal < slots.length; ordinal++) {
-        const slot = Number(slots[ordinal]);
+        const slot = +(slots[ordinal] as number);
 
         if (split.slotPosed[slot] !== previous[slot]) switchSlot(pose, split, slot, ordinal, slots.length);
     }
@@ -345,8 +318,11 @@ export function keepShown(pose: Pose43): void {
 
         shown.attachments[slot] = state.attachments[slot] ?? null;
         if (deform === undefined || length === 0) continue;
-        if ((shown.deform[slot]?.length ?? 0) < length) shown.deform[slot] = new Float64Array(length);
-        shown.deform[slot]?.set(deform.subarray(0, length));
+        let kept = shown.deform[slot] ?? NO_DEFORM;
+
+        if (kept.length < length) shown.deform[slot] = kept = new Float64Array(length);
+        // not `set` of a part of the deform: that makes a view in every update
+        for (let i = 0; i < length; i++) kept[i] = +(deform[i] as number);
     }
 }
 

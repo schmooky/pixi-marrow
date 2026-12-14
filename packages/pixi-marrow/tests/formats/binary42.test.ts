@@ -457,7 +457,12 @@ const DAMAGED: [label: string, file: () => SkelWriter, message: RegExp][] = [
 
 describe('importBinary42 with damaged data', () => {
     it.each(DAMAGED)('rejects %s', async (_label, file, message) => {
-        const error = await failure(file().bytes());
+        // the zeros stand for the rest of the file: a list with more entries than bytes that are left fails first
+        const error = await failure(
+            file()
+                .u8(...new Array<number>(16).fill(0))
+                .bytes(),
+        );
 
         expect(error).toBeInstanceOf(MarrowError);
         expect(error).toMatchObject({ code: 'invalid-data', message: expect.stringMatching(message) });

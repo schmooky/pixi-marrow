@@ -148,6 +148,21 @@ describe('constraint data the official 4.3 core fails on', () => {
         ]);
     });
 
+    it('refuses a physics step with which an update never ends', async () => {
+        const withStep = (step: number): Promise<string> =>
+            createError((model) => Object.assign(constraint(model, 'sway', 'physics'), { step }));
+        const refused = 'invalid-data] The physics constraint "sway" has the step';
+
+        for (const step of [0, -1 / 60, 1e-300, 1e-7, Number.NaN]) {
+            expect(await withStep(step), String(step)).toContain(
+                `${refused} ${step}, with which an update never ends.`,
+            );
+        }
+        expect(await withStep(1 / 30)).toBe('nothing was thrown');
+        // the binary reader gives an endless step for 0 steps per second: the official loop runs no step
+        expect(await withStep(Number.POSITIVE_INFINITY)).toBe('nothing was thrown');
+    });
+
     it('names the animation whose timeline is for a constraint of another kind, or for none', async () => {
         const errors = await Promise.all([
             // constraint 3 is the path constraint

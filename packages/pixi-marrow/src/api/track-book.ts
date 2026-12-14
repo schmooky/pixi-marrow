@@ -49,18 +49,18 @@ export class EventList {
  * book.absorb(engine.takeEvents(), pending);
  */
 export class TrackBook {
-    private readonly handles = new Map<TrackEntry, TrackHandle>();
+    readonly #handles = new Map<TrackEntry, TrackHandle>();
     /** Per track: the handle of the entry the track got last. It is the current or the last queued one. */
-    private readonly lasts: (TrackHandle | undefined)[] = [];
+    readonly #lasts: (TrackHandle | undefined)[] = [];
 
     /** How many entries have a handle: the playing, the queued and the ones that mix out. */
     get live(): number {
-        return this.handles.size;
+        return this.#handles.size;
     }
 
     /** How many tracks were used so far. */
     get size(): number {
-        return this.lasts.length;
+        return this.#lasts.length;
     }
 
     /**
@@ -68,7 +68,7 @@ export class TrackBook {
      * Undefined when the track holds no entry.
      */
     last(track: number): TrackHandle | undefined {
-        return this.lasts[track];
+        return this.#lasts[track];
     }
 
     /**
@@ -77,9 +77,9 @@ export class TrackBook {
      */
     add(handle: TrackHandle): void {
         if (handle.entry === null) return;
-        this.handles.set(handle.entry, handle);
-        while (this.lasts.length <= handle.track) this.lasts.push(undefined);
-        this.lasts[handle.track] = handle;
+        this.#handles.set(handle.entry, handle);
+        while (this.#lasts.length <= handle.track) this.#lasts.push(undefined);
+        this.#lasts[handle.track] = handle;
     }
 
     /**
@@ -96,12 +96,12 @@ export class TrackBook {
         // by index: a loop over the values of an array makes an iterator, in every update
         for (let i = 0; i < events.length; i++) {
             const event = events[i];
-            const handle = event === undefined ? undefined : this.handles.get(event.entry);
+            const handle = event === undefined ? undefined : this.#handles.get(event.entry);
 
             if (event === undefined || handle === undefined) continue;
             const { type } = event;
 
-            if (type === 'dispose') this.forget(event.entry, handle, cause);
+            if (type === 'dispose') this.#forget(event.entry, handle, cause);
             else note(handle, type, cause);
             if (!handle.hidden && (sink === undefined || sink.listenerCount(type) > 0)) {
                 out.push(type, handle, event.key);
@@ -110,10 +110,10 @@ export class TrackBook {
     }
 
     /** Lets go of a disposed entry. From here on the engine may use the object for another entry. */
-    private forget(entry: TrackEntry, handle: TrackHandle, cause: TrackEnd | undefined): void {
-        this.handles.delete(entry);
+    #forget(entry: TrackEntry, handle: TrackHandle, cause: TrackEnd | undefined): void {
+        this.#handles.delete(entry);
         // no newer entry took its place: the track holds nothing now
-        if (this.lasts[handle.track] === handle) this.lasts[handle.track] = undefined;
+        if (this.#lasts[handle.track] === handle) this.#lasts[handle.track] = undefined;
         handle.release(handle.cause ?? cause ?? 'interrupted');
     }
 }

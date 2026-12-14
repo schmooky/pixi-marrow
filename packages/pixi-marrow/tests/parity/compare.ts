@@ -15,18 +15,31 @@ const show = (value: unknown): string => {
     return JSON.stringify(value) ?? String(value);
 };
 
+/**
+ * How far two numbers of 64-bit arrays may be apart and still count as equal: this share of the
+ * larger of the two, and of 1 for numbers below 1. 0 while every number must be equal exactly.
+ */
+let tolerance = 0;
+
+/** True for two numbers of 64-bit arrays that are as close as the tolerance asks. */
+const close = (actual: number, expected: number): boolean =>
+    Math.abs(actual - expected) <= tolerance * Math.max(1, Math.abs(actual), Math.abs(expected));
+
 function compareList(a: ArrayLike<unknown>, b: ArrayLike<unknown>, path: string, out: string[]): void {
     if (a.length !== b.length) {
         out.push(`${path}: length ${a.length}, expected ${b.length}`);
 
         return;
     }
+    const near = tolerance > 0 && a instanceof Float64Array && b instanceof Float64Array;
+
     for (let i = 0; i < a.length && out.length < LIMIT; i++) {
         const actual = a[i];
         const expected = b[i];
 
         // equal values need no path. Most of a comparison is this line, so it builds no text.
         if (actual === expected || (Number.isNaN(actual) && Number.isNaN(expected))) continue;
+        if (near && close(Number(actual), Number(expected))) continue;
         compare(actual, expected, `${path}[${i}]`, out);
     }
 }
@@ -72,11 +85,20 @@ function compare(actual: unknown, expected: unknown, path: string, out: string[]
 /**
  * Lists where two values differ, as `path: actual, expected ...` lines. Empty when they are equal.
  * Numbers must be exactly equal: both sides store the same source numbers in the same array types.
+ *
+ * With `within` above 0, two numbers of 64-bit arrays are also equal when they are no further
+ * apart than that share of the larger one, and of 1 for numbers below 1. Whole numbers, flags and
+ * names stay exact. That is for two runs that reach a value by different sums.
  */
-export function differences(actual: unknown, expected: unknown): string[] {
+export function differences(actual: unknown, expected: unknown, within = 0): string[] {
     const out: string[] = [];
 
-    compare(actual, expected, '', out);
+    tolerance = within;
+    try {
+        compare(actual, expected, '', out);
+    } finally {
+        tolerance = 0;
+    }
 
     return out;
 }

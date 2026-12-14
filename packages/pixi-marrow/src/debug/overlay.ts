@@ -67,8 +67,19 @@ export const DEBUG_COLORS: Readonly<Record<DebugLayer, number>> = Object.freeze(
 const LAYER_NAMES = Object.keys(DEBUG_LAYERS) as DebugLayer[];
 /** How long an event label shows, in milliseconds. */
 const LABEL_LIFE = 1000;
+/** The most event labels at a time. The oldest goes when one more comes. */
+const MOST_LABELS = 16;
 /** The alpha of one triangle in the overdraw layer: four layers of triangles reach full color. */
 const HEAT_ALPHA = 0.25;
+
+/** Whether Pixi draws a display object: it and every container above it are visible and renderable. */
+function shown(node: Container): boolean {
+    for (let at: Container | null | undefined = node; at != null; at = at.parent) {
+        if (!at.visible || !at.renderable) return false;
+    }
+
+    return true;
+}
 
 /** Checks a layer name, so that a typo throws instead of drawing nothing. */
 function checkLayers(values: Partial<Record<string, unknown>> | undefined, what: string): void {
@@ -91,6 +102,14 @@ function checkLayers(values: Partial<Record<string, unknown>> | undefined, what:
  * It draws the pose of the last update with the geometry of the official runtime. It draws again
  * only when the pose, a layer, a color or the scale on the screen changed. A skeleton at rest
  * costs one check per render. Lines keep their width on the screen whatever the scale.
+ *
+ * An overlay that Pixi does not draw does no work. That is the case when it or a container
+ * above it is not visible or not renderable. A render draws nothing then, and an event adds no
+ * label. The overlay shows 16 event labels at most.
+ *
+ * The bounds of the skeleton leave the overlay out, so the size of the skeleton is the same
+ * with it and without. A filter or a cached texture above the skeleton cuts the overlay at
+ * those bounds.
  *
  * The overdraw layer fills every triangle the skeleton draws, after the cuts of overdraw, with a
  * color that adds up. Where it is bright, the GPU paints a pixel many times. Clipping is not applied there.
@@ -134,15 +153,20 @@ export class MarrowDebug extends Container {
         this.heat.blendMode = 'add';
         // the overlay shows what is there, and takes no pointer events away from the skeleton
         this.eventMode = 'none';
+        // it is no part of the skeleton either: Pixi leaves it out of the bounds of its parents
+        this.measurable = false;
         this.addChild(this.heat, this.lines, this.dots, this.labels);
         spine.addChild(this);
         spine.on('event', this.onEvent);
-        this.onRender = () => this.refresh();
+        // Pixi calls the hook in every render of the render group, also for what it does not draw
+        this.onRender = () => {
+            if (shown(this)) this.refresh();
+        };
     }
 
     /**
      * Draws the overlays now when something changed since the last drawing. Each render calls
-     * it, so a game need not. It moves the event labels on too.
+     * it while Pixi draws the overlay, so a game need not. It moves the event labels on too.
      */
     refresh(): void {
         this.age();
@@ -313,7 +337,15 @@ export class MarrowDebug extends Container {
 
     /** Shows the name of an event that fired, at the origin of the skeleton. It rises and fades. */
     private addLabel(name: string): void {
-        if (!this.layers.events) return;
+        if (!this.layers.events || !shown(this)) return;
+        // a game that updates and does not render has no other place that lets the old labels go
+        this.age();
+        const [oldest] = this.born.keys();
+
+        if (this.born.size >= MOST_LABELS && oldest !== undefined) {
+            this.born.delete(oldest);
+            oldest.destroy();
+        }
         const transform = this.worldTransform;
         const pixel = 1 / (Math.hypot(transform.a, transform.b) || 1);
         const text = new SilkText({

@@ -1,7 +1,7 @@
-import { MarrowError } from '../../base/errors';
 import type { EventKey } from '../../model/timelines';
 import type { PoseEvent, PoseEventType } from '../engine';
 import { createFired, type Fired } from '../shared/fired';
+import { checkTrack } from '../shared/limits';
 import type { PoseState } from '../state';
 import { LegacyEntry } from './entry';
 import { clipOf, type Rig } from './rig';
@@ -110,11 +110,7 @@ export function clearNext(player: LegacyPlayer, entry: LegacyEntry): void {
 
 /** The official `expandToIndex`: the current entry of a track. Tracks up to `index` are created. */
 function expandToIndex(player: LegacyPlayer, index: number): LegacyEntry | null {
-    if (!Number.isInteger(index) || index < 0) {
-        throw new MarrowError('invalid-option', `${index} is not a track index.`, {
-            fix: 'Pass a whole number from 0 up.',
-        });
-    }
+    checkTrack(index);
     while (player.tracks.length <= index) player.tracks.push(null);
 
     return player.tracks[index] ?? null;

@@ -115,7 +115,7 @@ export class MarrowBatcher extends Batcher implements BatchHome {
     private current: Batch | undefined;
     private cursor = 0;
     private started = false;
-    /** The batches of all builds. A build uses them from the first one on. */
+    /** The batches of all builds. A build uses them from the first one on, and the next build empties them. */
     private readonly pool: Batch[] = [];
     private used = 0;
     /** What the positions, the static vertex data and the index data must upload before the next draw. */
@@ -148,6 +148,13 @@ export class MarrowBatcher extends Batcher implements BatchHome {
     override begin(): void {
         super.begin();
         this.serial++;
+        // This build may open fewer batches than the one before. So every batch lets go here of its
+        // skeletons, of its textures, and of its bind group, which is that of those textures
+        for (const batch of this.pool) {
+            batch.textures.clear();
+            batch.elements.length = 0;
+            Object.assign(batch, { bindGroup: null, gpuBindGroup: null });
+        }
         this.used = 0;
         // Pixi uploads the positions and the indices whole at the end of a build
         this.positionsPending.clear();
@@ -257,7 +264,7 @@ export class MarrowBatcher extends Batcher implements BatchHome {
                 this.enter(batch, element, run);
             }
             element.batches[run] = batch;
-            this.cursor += Number(element.runSizes[run]);
+            this.cursor += +(element.runSizes[run] as number);
             if (run + 1 < to) this.close();
         }
     }
@@ -353,7 +360,7 @@ export class MarrowBatcher extends Batcher implements BatchHome {
         return element.runs > 1 ? aligned : textures.count + missing <= this.maxTextures;
     }
 
-    /** The next batch of the build, set up for a blend mode and without textures. */
+    /** The next batch of the build, set up for a blend mode. It holds no texture: {@link begin} emptied it. */
     private open(instructionSet: InstructionSet, blendMode: Batch['blendMode']): Batch {
         let batch = this.pool[this.used];
 
@@ -366,10 +373,6 @@ export class MarrowBatcher extends Batcher implements BatchHome {
             this.pool[this.used] = batch;
         }
         this.used++;
-        batch.textures.clear();
-        batch.elements.length = 0;
-        // the bind group of the batch before is that of other textures
-        Object.assign(batch, { bindGroup: null, gpuBindGroup: null });
         // the first batch of a break binds the geometry and the shader
         batch.action = this.started ? 'renderBatch' : 'startBatch';
         this.started = true;

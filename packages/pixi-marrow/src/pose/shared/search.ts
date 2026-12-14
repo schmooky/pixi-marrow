@@ -17,10 +17,10 @@ function rises(frames: Float32Array, step: number): boolean {
 
     if (n % step !== 0) return false;
     for (let i = step; i < n; i += step) {
-        const time = Number(frames[i]);
+        const time = +(frames[i] as number);
 
         // the first key is not looked at by the search. A time that is no number fails both comparisons
-        if (i === step ? Number.isNaN(time) : !(time >= Number(frames[i - step]))) return false;
+        if (i === step ? Number.isNaN(time) : !(time >= +(frames[i - step] as number))) return false;
     }
 
     return true;
@@ -40,7 +40,7 @@ function rises(frames: Float32Array, step: number): boolean {
  * const i = frames.length > LONG_KEYS * 2 ? searchLong(frames, 2, SHARED, TIME) : linear(frames);
  */
 export function searchLong(frames: Float32Array, step: number, shared: Float64Array, at: number): number {
-    const time = Number(shared[at]);
+    const time = +(shared[at] as number);
     const n = frames.length;
     let sorted = rising.get(frames);
 
@@ -50,7 +50,7 @@ export function searchLong(frames: Float32Array, step: number, shared: Float64Ar
     }
     if (!sorted) {
         for (let i = step; i < n; i += step) {
-            if (Number(frames[i]) > time) return i - step;
+            if (+(frames[i] as number) > time) return i - step;
         }
 
         return n - step;
@@ -62,7 +62,7 @@ export function searchLong(frames: Float32Array, step: number, shared: Float64Ar
     while (low < high) {
         const middle = (low + high) >>> 1;
 
-        if (Number(frames[middle * step]) > time) high = middle;
+        if (+(frames[middle * step] as number) > time) high = middle;
         else low = middle + 1;
     }
 

@@ -57,8 +57,36 @@ export function finite(name: string, value: unknown): number {
 }
 
 /**
+ * A finite number that is 0 or more, or the {@link MarrowError} that names what got another
+ * value. It is for seconds and for time scales: the tracks do not play backward.
+ *
+ * @example
+ * engine.defaultMix = fromZero('defaultMix', seconds);
+ */
+export function fromZero(name: string, value: unknown): number {
+    const number = finite(name, value);
+
+    if (number < 0) throw wrongValue(name, value, 'a number from 0');
+
+    return number;
+}
+
+/**
+ * Throws the {@link MarrowError} of {@link finite} for a number of `fields` that is NaN or
+ * infinite. The fields of a track entry go through it.
+ *
+ * @example
+ * finiteNumbers({ timeScale: 2, loop: true });
+ */
+export function finiteNumbers(fields: object): void {
+    for (const [name, value] of Object.entries(fields)) {
+        if (typeof value === 'number') finite(name, value);
+    }
+}
+
+/**
  * Throws the {@link MarrowError} of a key that is no option, with the closest option. A key of
- * `elsewhere` gets what to do in its place.
+ * `elsewhere` gets what to do in its place. Options that are no object throw too.
  *
  * @param where What takes the options, for the message: `play`.
  *
@@ -66,11 +94,15 @@ export function finite(name: string, value: unknown): number {
  * checkKeys({ lop: true }, 'play', ['track', 'loop']); // "lop" is not an option of play.
  */
 export function checkKeys(
-    options: object,
+    options: unknown,
     where: string,
     valid: readonly string[],
     elsewhere: Readonly<Record<string, string>> = {},
 ): void {
+    // a list has no key to refuse, and the members of every list would be read as options
+    if (typeof options !== 'object' || options === null || Array.isArray(options)) {
+        throw wrongValue(`The options of ${where}`, options, 'an object');
+    }
     for (const key of Object.keys(options)) {
         if (valid.includes(key)) continue;
         const fix = Object.hasOwn(elsewhere, key) ? elsewhere[key] : undefined;

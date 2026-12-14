@@ -215,6 +215,8 @@ export function mirrorEngine(model: SkeletonModel, driver: OfficialDriver, tampe
         advance() {
             throw new Error('The mirror has no update without a pose');
         },
+        // the mirror poses in every update: it is never behind
+        catchUp: () => undefined,
         holdsSetup: () => false,
     };
 }

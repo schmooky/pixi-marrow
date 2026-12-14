@@ -3,7 +3,7 @@
  * display objects draw with its textures. So it ends only when nobody holds it any more.
  *
  * There are two kinds of holders. An owner is a call that returned the asset to the game:
- * `MarrowAsset.load` or `MarrowAsset.from`, or Pixi `Assets` for an asset of `MarrowAsset.get`.
+ * `MarrowAsset.load` or `MarrowAsset.fromData`, or Pixi `Assets` for an asset of `MarrowAsset.get`.
  * `asset.destroy()` lets one owner go. A user is a display object that is alive. The asset
  * frees its textures when both counts are 0.
  */

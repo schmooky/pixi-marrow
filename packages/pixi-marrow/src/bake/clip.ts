@@ -71,6 +71,13 @@ export interface BakedClip {
 }
 
 /**
+ * The most frames a clip holds: 100 000, which is 27 minutes at 60 frames per second. A bake
+ * that needs more throws, and a clip with more is not taken. Without a limit, a rate or a
+ * duration from a file would ask for memory without end.
+ */
+export const MAX_FRAMES = 100_000;
+
+/**
  * How many frames a clip of this duration has at this rate: one per sample time below the
  * duration, and one at the duration.
  *

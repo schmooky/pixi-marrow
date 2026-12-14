@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { viewOf } from '../../src/api/view-of';
 import { type MarrowAsset, MarrowError, MarrowSpine } from '../../src/index';
 import { createProbe, type PerfProbe } from '../../src/perf';
 import { touchPose } from '../../src/pose/state';
@@ -123,7 +124,7 @@ describe('a perf probe', () => {
 
             return [];
         });
-        vi.spyOn(Reflect.get(spine, 'skeletonView'), 'update').mockImplementation(() => {
+        vi.spyOn(viewOf(spine) ?? { update(): void {} }, 'update').mockImplementation(() => {
             now += 7;
         });
         vi.spyOn(probe, 'record').mockImplementation((...times) => order.push(times.join(' ')));

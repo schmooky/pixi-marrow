@@ -12,7 +12,7 @@ import { type AssetHolds, trackAsset } from './asset-holds';
 import type { MarrowAssetData, MarrowLoadOptions, OutlinesState } from './asset-options';
 import type { MarrowAssetsOptions } from './assets';
 import { cacheReader } from './cache-hook';
-import { renderMode } from './checks';
+import { checkSpineOptions, renderMode } from './checks';
 import { configureTexture, isStillImage } from './textures';
 import { wrongValue } from './values';
 
@@ -23,12 +23,15 @@ const shared = new Map<string, Promise<MarrowAsset>>();
 
 let scanWarned = false;
 
-/** Warns once that a scan of the page images did not run, with the cause. The assets keep their quads. */
+/**
+ * Warns once that an asset got no outlines, with the cause: a scan of the page images did not
+ * run, or the outlines of a file are damaged. The assets keep their quads.
+ */
 function warnScan(error: unknown): undefined {
     if (scanWarned) return;
     scanWarned = true;
     console.warn(
-        `pixi-marrow: outlines: 'auto' read no page image, so every region keeps its quad: ${error instanceof Error ? error.message : String(error)}`,
+        `pixi-marrow: the outlines were not read, so every region keeps its quad: ${error instanceof Error ? error.message : String(error)}`,
     );
 }
 
@@ -62,25 +65,29 @@ export class MarrowAsset {
      * display object without a `label` gets the label `MarrowSpine:<name>` from it.
      */
     readonly name: string;
-    /** Creates the pose engine of one more instance. Synchronous. */
+    /**
+     * Creates the pose engine of one more instance. Synchronous.
+     *
+     * @experimental The engine is outside the semantic versioning promise and can change in a minor version.
+     */
     readonly createEngine: PoseEngineFactory;
     /** Gives back what the asset took to exist: the page images it loaded. */
-    private readonly release: () => void;
+    readonly #release: () => void;
     /** What the asset is shared under, or undefined. */
-    private readonly key: string | undefined;
+    readonly #key: string | undefined;
     /** Who holds the asset: the loads that returned it and the display objects that are alive. */
-    private readonly held: AssetHolds;
-    private description: SkeletonInfo | undefined;
-    private gone = false;
-    private found: AtlasOutlines | undefined;
+    readonly #held: AssetHolds;
+    #description: SkeletonInfo | undefined;
+    #gone = false;
+    #found: AtlasOutlines | undefined;
     /** The scan that reads the pages at the moment. */
-    private scan: StartedScan | undefined;
+    #scan: StartedScan | undefined;
     /** Resolves when the scan has ended. */
-    private work: Promise<void> = Promise.resolve();
+    #work: Promise<void> = Promise.resolve();
     /** True when the outlines come from the pixels of the textures, and follow them. */
-    private readonly scans: boolean;
+    readonly #scans: boolean;
     /** True when the load got the outlines, as a file or as an object. */
-    private readonly given: boolean;
+    readonly #given: boolean;
 
     private constructor(parts: AssetParts, createEngine: PoseEngineFactory, release: () => void, key?: string) {
         const { model, atlas, textures, outlines } = parts;
@@ -104,26 +111,28 @@ export class MarrowAsset {
         this.atlas = atlas;
         this.textures = [...textures];
         this.createEngine = createEngine;
-        this.release = release;
-        this.key = key;
-        this.held = trackAsset(this, () => this.free());
-        this.scans = outlines === 'auto';
-        this.given = outlines !== 'auto' && outlines !== undefined;
+        this.#release = release;
+        this.#key = key;
+        this.#held = trackAsset(this, () => this.#free());
+        this.#scans = outlines === 'auto';
+        this.#given = outlines !== 'auto' && outlines !== undefined;
         if (outlines === 'auto') {
-            for (const texture of this.textures) texture.source.on('update', this.onPageUpdate, this);
-            this.startScan();
+            for (const texture of this.textures) texture.source.on('update', this.#onPageUpdate, this);
+            this.#startScan();
         } else if (outlines instanceof Promise) {
-            this.work = outlines.then((checked) => {
-                if (!this.gone) this.found = checked;
+            this.#work = outlines.then((checked) => {
+                if (!this.#gone) this.#found = checked;
             });
-        } else this.found = outlines;
+            // a game has no reason to wait for `optimized`, so a rejection that nobody handles warns
+            this.#work.catch(warnScan);
+        } else this.#found = outlines;
     }
 
     /** The names, counts and features of the skeleton, as plain data. */
     get info(): SkeletonInfo {
-        this.description ??= describeSkeleton(this.model);
+        this.#description ??= describeSkeleton(this.model);
 
-        return this.description;
+        return this.#description;
     }
 
     /**
@@ -131,7 +140,7 @@ export class MarrowAsset {
      * display object made from it is alive. Its textures are unloaded then.
      */
     get destroyed(): boolean {
-        return this.gone;
+        return this.#gone;
     }
 
     /**
@@ -140,15 +149,15 @@ export class MarrowAsset {
      * more after a page texture got other pixels.
      */
     get outlines(): AtlasOutlines | undefined {
-        return this.found;
+        return this.#found;
     }
 
     /** Where the {@link outlines} come from, and whether they are still being read. */
     get outlinesState(): OutlinesState {
-        if (!this.scans) return this.given ? 'given' : 'off';
-        if (this.scan !== undefined) return 'scanning';
+        if (!this.#scans) return this.#given ? 'given' : 'off';
+        if (this.#scan !== undefined) return 'scanning';
 
-        return this.found === undefined ? 'unread' : 'scanned';
+        return this.#found === undefined ? 'unread' : 'scanned';
     }
 
     /**
@@ -157,7 +166,8 @@ export class MarrowAsset {
      * page that cannot be read keeps its quads, and the promise still resolves.
      *
      * An asset of `MarrowAsset.fromCache` checks given outlines in the background. The promise rejects
-     * with a `MarrowError` when their content is damaged. Outlines of another atlas throw at once.
+     * with a `MarrowError` when their content is damaged. The console warns of it once, and the
+     * regions keep their quads. Outlines of another atlas throw at once.
      *
      * Display objects take the outlines at their next update.
      *
@@ -167,7 +177,7 @@ export class MarrowAsset {
      * console.log(asset.outlines?.regions.length);
      */
     get optimized(): Promise<void> {
-        return this.work;
+        return this.#work;
     }
 
     /**
@@ -187,26 +197,31 @@ export class MarrowAsset {
      * The asset has no outlines of the atlas regions unless `outlines` names a file, gives them
      * or is `auto`, which reads them from the page images in idle time after the load.
      *
+     * A wrong argument never throws from the call: the promise rejects with a `MarrowError`,
+     * before any request. That is a key that is no option, an `atlas` or a `name` that is no
+     * string, and a `renderMode` that is none. A shared asset rejects the same way.
+     *
      * @example
      * const asset = await MarrowAsset.load({ skeleton: 'hero.json', atlas: 'hero.atlas' });
      * const fromBytes = await MarrowAsset.load({ skeleton: bytes, atlas: 'hero.atlas' });
      */
-    static load(options: MarrowLoadOptions): Promise<MarrowAsset> {
-        // a shared asset keeps its name, and a name that is no string still fails
-        if (typeof (options.name ?? '') !== 'string')
-            return Promise.reject(wrongValue('name', options.name, 'a string'));
+    static async load(options: MarrowLoadOptions): Promise<MarrowAsset> {
+        // before the lookup: a wrong option fails the same way whether the asset is shared or not
+        checkSpineOptions(options, 'MarrowAsset.load');
+        if (typeof options.atlas !== 'string') throw wrongValue('atlas', options.atlas, 'the URL of the atlas file');
         const key = loadKey(options);
         const cached = key === undefined ? undefined : shared.get(key);
 
         if (cached !== undefined) {
-            return cached.then((asset) => {
-                // the asset ended between its load and this call
-                if (asset.gone) return MarrowAsset.load(options);
-                asset.held.owners++;
+            const asset = await cached;
 
-                // it was loaded for another mode, perhaps: the code of this one loads next to it
-                return options.renderMode === 'mesh' ? loadMeshCode().then(() => asset) : asset;
-            });
+            // the asset ended between its load and this call
+            if (asset.#gone) return MarrowAsset.load(options);
+            asset.#held.owners++;
+            // it was loaded for another mode, perhaps: the code of this one loads next to it
+            if (options.renderMode === 'mesh') await loadMeshCode();
+
+            return asset;
         }
         const loading = fetchAsset(options).then(
             ({ parts, createEngine, release }) => new MarrowAsset(parts, createEngine, release, key),
@@ -243,18 +258,6 @@ export class MarrowAsset {
     }
 
     /**
-     * The older name of {@link fromData}. It does the same.
-     *
-     * @deprecated Call `MarrowAsset.fromData`. This name goes away in a later release.
-     *
-     * @example
-     * const asset = await MarrowAsset.from({ model, atlas, textures: [pageTexture] });
-     */
-    static from(data: MarrowAssetData): Promise<MarrowAsset> {
-        return MarrowAsset.fromData(data);
-    }
-
-    /**
      * Gets the asset of a skeleton and an atlas that Pixi `Assets` loaded, by their aliases.
      * Synchronous: the pose code loaded with the skeleton. Calls with the same aliases and
      * outlines share one asset. Pixi `Assets` is its owner: unload the atlas or the skeleton to
@@ -285,7 +288,8 @@ export class MarrowAsset {
     }
 
     /**
-     * The first name of {@link fromCache}. It does the same, and it stays.
+     * The first name of {@link fromCache}. It does the same, and it stays: `MarrowSpine.from` and
+     * the docs of Pixi `Assets` read better with `get`, and `fromCache` pairs with `fromData`.
      *
      * @example
      * const asset = MarrowAsset.get({ skeleton: 'hero.skel', atlas: 'hero.atlas' });
@@ -314,26 +318,26 @@ export class MarrowAsset {
      * hero.destroy(); // now the textures are unloaded
      */
     destroy(): void {
-        const { held } = this;
+        const held = this.#held;
 
-        if (held.owners > 0 && --held.owners === 0 && held.users === 0) this.free();
+        if (held.owners > 0 && --held.owners === 0 && held.users === 0) this.#free();
     }
 
     /** Ends the asset: stops its scan, stops sharing it and gives its page images back. */
-    private free(): void {
-        if (this.gone) return;
-        this.gone = true;
-        this.scan?.stop();
-        this.scan = undefined;
-        if (this.scans) {
-            for (const texture of this.textures) texture.source.off('update', this.onPageUpdate, this);
+    #free(): void {
+        if (this.#gone) return;
+        this.#gone = true;
+        this.#scan?.stop();
+        this.#scan = undefined;
+        if (this.#scans) {
+            for (const texture of this.textures) texture.source.off('update', this.#onPageUpdate, this);
         }
-        if (this.key !== undefined) shared.delete(this.key);
-        this.release();
+        if (this.#key !== undefined) shared.delete(this.#key);
+        this.#release();
     }
 
     /** Reads the page images in idle time and keeps the outlines they give. */
-    private startScan(): void {
+    #startScan(): void {
         let stopped = false;
         let running: StartedScan | undefined;
         const scan: StartedScan = {
@@ -343,8 +347,8 @@ export class MarrowAsset {
             },
         };
 
-        this.scan = scan;
-        this.work = import('./outline-scan')
+        this.#scan = scan;
+        this.#work = import('./outline-scan')
             .then(({ scanOutlines }) => {
                 if (stopped) return undefined;
                 const started = scanOutlines(this.atlas, this.textures);
@@ -359,9 +363,9 @@ export class MarrowAsset {
             .then((outlines) => (outlines === undefined ? undefined : loadCutCode().then(() => outlines)))
             .then((outlines) => {
                 // a scan that was stopped or replaced gives nothing
-                if (this.scan !== scan) return;
-                this.scan = undefined;
-                this.found = outlines;
+                if (this.#scan !== scan) return;
+                this.#scan = undefined;
+                this.#found = outlines;
             });
     }
 
@@ -369,10 +373,10 @@ export class MarrowAsset {
      * A page texture got other pixels, so outlines of the pixels before could cut visible ones.
      * They are dropped at once and read again. A canvas or a video has no outlines to drop.
      */
-    private onPageUpdate(source: TextureSource): void {
-        if (this.gone || !isStillImage(source.resource)) return;
-        this.found = undefined;
-        this.scan?.stop();
-        this.startScan();
+    #onPageUpdate(source: TextureSource): void {
+        if (this.#gone || !isStillImage(source.resource)) return;
+        this.#found = undefined;
+        this.#scan?.stop();
+        this.#startScan();
     }
 }

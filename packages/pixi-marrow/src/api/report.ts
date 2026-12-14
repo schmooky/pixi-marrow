@@ -35,7 +35,7 @@ function countRanges(source: ReportSource, blend: boolean, pages: boolean): numb
     let last = '';
 
     for (const { slot, clip, pageGroup } of source.view.visible) {
-        const mode = Number(blendModes[slot]);
+        const mode = +(blendModes[slot] as number);
         // normal and additive slots draw with one blend state
         const key = `${clip} ${blend && mode >= MULTIPLY ? mode : 0} ${pages ? pageGroup : 0}`;
 
@@ -66,7 +66,7 @@ function waitingFor({ meshCode, drawn, wanted }: ReportSource['view']['mode']): 
     const batch = drawn ? 'draws in a batch' : 'cannot draw in a batch: it draws nothing';
 
     if (wanted === 'canvas') {
-        return 'The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. Every update asks for it again after a load that failed';
+        return 'The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. A load that failed is tried again after a pause';
     }
 
     if (meshCode === 'loaded') {

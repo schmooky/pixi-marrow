@@ -12,13 +12,15 @@ function parseJson(text: string): object {
     }
 }
 
-async function importJson(source: SkeletonSource, version: SkeletonModel['version']): Promise<SkeletonModel> {
+async function importJson(source: SkeletonSource): Promise<SkeletonModel> {
     let root: object;
 
     // bytes that hold JSON text, for example a file that was fetched without a look at its name
     if (source instanceof ArrayBuffer) root = parseJson(textOfBytes(new Uint8Array(source)));
     else if (source instanceof Uint8Array) root = parseJson(textOfBytes(source));
     else root = typeof source === 'string' ? parseJson(source.replace(/^\uFEFF/, '')) : source;
+    // the sniff of text takes the first field with the name spine. The parsed file has the true one
+    const { version } = sniffSkeleton(root);
 
     if (version === '4.3') return (await import('./json43/index')).importJson43(root);
 
@@ -63,5 +65,5 @@ async function importBinary(source: SkeletonSource, version: SkeletonModel['vers
 export async function importSkeleton(source: SkeletonSource): Promise<SkeletonModel> {
     const { format, version } = sniffSkeleton(source);
 
-    return format === 'json' ? importJson(source, version) : importBinary(source, version);
+    return format === 'json' ? importJson(source) : importBinary(source, version);
 }

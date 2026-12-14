@@ -123,7 +123,7 @@ export class BatchElement implements BatchableElement, PackSource {
     readonly gate: DrawGate;
     /** True when the skeleton changed since the batch was written: a pose, an entry, the list or the layout. */
     dirty = true;
-    /** The batcher that holds the element, or null before the first build. */
+    /** The batcher that holds the element. Null before the first build, and after that batcher was destroyed. */
     home: BatchHome | null = null;
     /** The build of {@link home} that gave the element its place. */
     serial = -1;
@@ -198,7 +198,17 @@ export class BatchElement implements BatchableElement, PackSource {
         const vertices = this.layout.vertices + this.clipVertices;
         const indices = this.layout.indices + this.clipIndices + this.runs * RUN_PAD;
 
-        return vertices * words * 4 + indices * (this.home?.indexBuffer.BYTES_PER_ELEMENT ?? 2);
+        return vertices * words * 4 + indices * this.indexBytes;
+    }
+
+    /**
+     * The bytes of an index in the batch of the element. Lets go of a batcher that was destroyed
+     * with its render group: the next build of a render group gives the element a new one.
+     */
+    private get indexBytes(): number {
+        if (this.home?.serial === -1) this.home = null;
+
+        return this.home?.indexBuffer.BYTES_PER_ELEMENT ?? 2;
     }
 
     /** The bytes of the typed arrays the element keeps for itself. */
@@ -216,7 +226,7 @@ export class BatchElement implements BatchableElement, PackSource {
     runOffset(run: number): number {
         let offset = 0;
 
-        for (let before = 0; before < run; before++) offset += Number(this.runSizes[before]);
+        for (let before = 0; before < run; before++) offset += +(this.runSizes[before] as number);
 
         return offset;
     }
@@ -268,7 +278,7 @@ export class BatchElement implements BatchableElement, PackSource {
 
     /** Marks an entry whose colors or texture coordinates changed. The next {@link sync} writes them. */
     mark(entry: number): void {
-        this.state[this.changedAt + entry] = Number(this.state[this.changedAt + entry]) | STATICS_CHANGED;
+        this.state[this.changedAt + entry] = +(this.state[this.changedAt + entry] as number) | STATICS_CHANGED;
         this.marked = true;
         this.dirty = true;
     }
@@ -308,7 +318,7 @@ export class BatchElement implements BatchableElement, PackSource {
         clipCode()?.size(this);
         this.batcherName = dark ? DARK_BATCHER : BATCHER;
         this.staticWords = dark ? STATIC_WORDS + 1 : STATIC_WORDS;
-        for (let run = 0; run < runs; run++) this.runKeys[run] = Number(planned[run]);
+        for (let run = 0; run < runs; run++) this.runKeys[run] = +(planned[run] as number);
         this.partRuns.length = this.seen.cutCount;
         for (let part = 0; part < this.partRuns.length; part++) this.partRuns[part] = this.firstRunAfter(part, runs);
         this.runKeys.length = runs;
@@ -346,7 +356,7 @@ export class BatchElement implements BatchableElement, PackSource {
      */
     count(positions: number, statics: number, indices: number): void {
         const { stats } = this;
-        const indexBytes = indices * (this.home?.indexBuffer.BYTES_PER_ELEMENT ?? 2);
+        const indexBytes = indices * this.indexBytes;
 
         stats.uploadBytes.positions += positions * 4;
         stats.uploadBytes.statics += statics * 4;
@@ -372,10 +382,10 @@ export class BatchElement implements BatchableElement, PackSource {
      * moment ago: the first one that starts at or after the visible entries the container follows.
      */
     private firstRunAfter(part: number, runs: number): number {
-        const cut = Number(this.seen.cuts[part]);
+        const cut = +(this.seen.cuts[part] as number);
         let run = 0;
 
-        while (run < runs && Number(plannedFirsts[run]) < cut) run++;
+        while (run < runs && +(plannedFirsts[run] as number) < cut) run++;
 
         return run;
     }
@@ -429,8 +439,9 @@ export class BatchElement implements BatchableElement, PackSource {
     }
 
     /**
-     * Writes the static data of the entries that changed, or of all visible ones for another tint
-     * of the display object, which every vertex carries. Returns whether it looked at the entries.
+     * Writes the static data of the entries that changed. Writes all visible ones in a new place
+     * and for another tint of the display object, which every vertex carries. A hidden slot then
+     * holds no entry, and is written when it shows again. Returns whether it looked at the entries.
      */
     private writeStatics(home: BatchHome, mark: boolean, kept: boolean): boolean {
         const tint = this.place.groupColorAlpha;
@@ -440,8 +451,6 @@ export class BatchElement implements BatchableElement, PackSource {
         const statics = fresh || this.marked || this.listDirty;
         const base = (this._attributeStart / POSITION_WORDS) * this.staticWords;
 
-        // a new place in the batch holds no entry of any slot
-        if (this.stale) this.state.fill(-1, 0, this.changedAt);
         if (kept && retinted) this.stats.tintRewrites++;
         this.tint = tint;
         this.staticTo = this.staticFrom;

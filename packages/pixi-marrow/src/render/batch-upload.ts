@@ -59,16 +59,16 @@ export class PendingUpload {
 
         if (!this.whole && this.count === 0) return 0;
         for (let i = 0; i < this.count; i++) {
-            bytes += (Number(stretches[i * 2 + 1]) - Number(stretches[i * 2])) * itemBytes;
+            bytes += (+(stretches[i * 2 + 1] as number) - +(stretches[i * 2] as number)) * itemBytes;
         }
         if (this.whole || bytes + this.count * CALL_BYTES >= whole) {
             bytes = whole;
             buffer.update(bytes);
         } else {
             for (let i = 0; i < this.count; i++) {
-                const from = Number(stretches[i * 2]);
+                const from = +(stretches[i * 2] as number);
 
-                buffer.update((Number(stretches[i * 2 + 1]) - from) * itemBytes, from * itemBytes);
+                buffer.update((+(stretches[i * 2 + 1] as number) - from) * itemBytes, from * itemBytes);
             }
         }
         this.clear();
@@ -81,8 +81,8 @@ export class PendingUpload {
         const { stretches } = this;
 
         for (let i = 1; i < this.count; i++) {
-            stretches[0] = Math.min(Number(stretches[0]), Number(stretches[i * 2]));
-            stretches[1] = Math.max(Number(stretches[1]), Number(stretches[i * 2 + 1]));
+            stretches[0] = Math.min(+(stretches[0] as number), +(stretches[i * 2] as number));
+            stretches[1] = Math.max(+(stretches[1] as number), +(stretches[i * 2 + 1] as number));
         }
         this.count = Math.min(this.count, 1);
     }

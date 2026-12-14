@@ -20,19 +20,21 @@ export interface AtlasOutlines {
   version: 1;
   margin: number;
   opaqueMargin: number;
+  pages?: {
+    width: number;
+    height: number;
+    alphaHash: string;
+  }[];
   regions: (RegionOutline | null)[];
 }
 export interface AttachOptions {
   followAttachment?: boolean;
   followColor?: boolean;
 }
-export type BakeMode = "off" | "auto" | readonly string[];
+export type BakeMode<A extends string = string> = "off" | "auto" | readonly A[];
 export declare class Bone<N extends MarrowNames = MarrowNames> {
+  #private;
   readonly name: N["bones"];
-  private readonly state;
-  private readonly local;
-  private readonly world;
-  private readonly index;
   get x(): number;
   set x(value: number);
   get y(): number;
@@ -50,8 +52,6 @@ export declare class Bone<N extends MarrowNames = MarrowNames> {
   worldMatrix(out?: Matrix): Matrix;
   localToWorld(point: PointData, out?: Point): Point;
   worldToLocal(point: PointData, out?: Point): Point;
-  private read;
-  private write;
 }
 export type DrawMode = "mesh" | "batched" | "canvas";
 export interface LoadedAtlas {
@@ -59,21 +59,12 @@ export interface LoadedAtlas {
   readonly textures: readonly Texture[];
 }
 export declare class MarrowAsset {
+  #private;
   readonly model: SkeletonModel;
   readonly atlas: AtlasModel;
   readonly textures: readonly Texture[];
   readonly name: string;
   readonly createEngine: PoseEngineFactory;
-  private readonly release;
-  private readonly key;
-  private readonly held;
-  private description;
-  private gone;
-  private found;
-  private scan;
-  private work;
-  private readonly scans;
-  private readonly given;
   private constructor();
   get info(): SkeletonInfo;
   get destroyed(): boolean;
@@ -82,13 +73,9 @@ export declare class MarrowAsset {
   get optimized(): Promise<void>;
   static load(options: MarrowLoadOptions): Promise<MarrowAsset>;
   static fromData(data: MarrowAssetData): Promise<MarrowAsset>;
-  static from(data: MarrowAssetData): Promise<MarrowAsset>;
   static fromCache(options: MarrowAssetsOptions): MarrowAsset;
   static get(options: MarrowAssetsOptions): MarrowAsset;
   destroy(): void;
-  private free;
-  private startScan;
-  private onPageUpdate;
 }
 export interface MarrowAssetData {
   model: SkeletonModel;
@@ -126,12 +113,15 @@ export interface MarrowEvent<N extends MarrowNames = MarrowNames> {
   int: number;
   float: number;
   string: string;
+  audioPath: string | null;
   volume: number;
   balance: number;
   time: number;
 }
 export interface MarrowLoadOptions {
-  skeleton: string | Uint8Array | ArrayBuffer | object;
+  skeleton: string | Uint8Array | ArrayBuffer | {
+    readonly skeleton?: unknown;
+  };
   atlas: string;
   textures?: Readonly<Record<string, Texture | string>>;
   outlines?: "auto" | "off" | string | AtlasOutlines;
@@ -146,29 +136,19 @@ export interface MarrowNames {
   events: string;
 }
 export declare class MarrowPerf {
-  private readonly owner;
-  private readonly view;
-  private readonly links;
+  #private;
   report(): Promise<PerfEntry[]>;
   memory(): Promise<PerfMemory>;
 }
 export declare class MarrowSpine<N extends MarrowNames = MarrowNames> extends SpinePhysics<N> {
+  #private;
   readonly isMarrowSpine: true;
   readonly asset: MarrowAsset;
   readonly engine: PoseEngine;
-  private readonly skeletonView;
-  private outlines;
-  private readonly book;
-  private readonly pump;
-  private tools;
   readonly perfSettings: ResolvedPerf;
-  private readonly pacer;
-  private readonly idle;
-  private watch;
-  private stale;
-  constructor(asset: MarrowAsset, options?: MarrowSpineOptions);
-  static load<N extends MarrowNames = MarrowNames>(options: MarrowLoadOptions & MarrowSpineOptions): Promise<MarrowSpine<N>>;
-  static from<N extends MarrowNames = MarrowNames>(options: MarrowAssetsOptions & MarrowSpineOptions): MarrowSpine<N>;
+  constructor(asset: MarrowAsset, options?: MarrowSpineOptions<N>);
+  static load<N extends MarrowNames = MarrowNames>(options: MarrowLoadOptions & MarrowSpineOptions<N>): Promise<MarrowSpine<N>>;
+  static from<N extends MarrowNames = MarrowNames>(options: MarrowAssetsOptions & MarrowSpineOptions<N>): MarrowSpine<N>;
   get info(): SkeletonInfo;
   get stats(): ViewStats;
   get perf(): MarrowPerf;
@@ -180,18 +160,7 @@ export declare class MarrowSpine<N extends MarrowNames = MarrowNames> extends Sp
   stop(options?: StopOptions): void;
   update(seconds: number): void;
   override destroy(options?: DestroyOptions): void;
-  private measure;
-  private pose;
   pacingStatus(): PacingStatus;
-  private draw;
-  private rest;
-  private listen;
-  private seen;
-  private animationIndex;
-  private mixOut;
-  private adopt;
-  private absorb;
-  private catchUp;
 }
 export interface MarrowSpineEvents<N extends MarrowNames = MarrowNames> {
   start: [track: Track<N>];
@@ -201,7 +170,7 @@ export interface MarrowSpineEvents<N extends MarrowNames = MarrowNames> {
   complete: [track: Track<N>];
   event: [event: MarrowEvent<N>, track: Track<N>];
 }
-export interface MarrowSpineOptions {
+export interface MarrowSpineOptions<N extends MarrowNames = MarrowNames> {
   autoUpdate?: boolean;
   ticker?: SpineTicker;
   label?: string;
@@ -211,7 +180,7 @@ export interface MarrowSpineOptions {
   perf?: PerfPreset | PerfOptions;
   skinning?: PerfSettings["skinning"];
   instancing?: PerfSettings["instancing"];
-  bake?: PerfSettings["bake"];
+  bake?: BakeMode<N["animations"]>;
   idleCache?: PerfSettings["idleCache"];
   offscreen?: PerfSettings["offscreen"];
   updateRate?: PerfSettings["updateRate"];
@@ -311,6 +280,7 @@ export interface PoseEngine {
   source: PoseSource | null;
   solo(): TrackEntry | null;
   advance(dt: number, time?: Float64Array): void;
+  catchUp(): void;
   holdsSetup(animation: number, bones?: Uint8Array): boolean;
   takeEvents(): PoseEvent[];
 }
@@ -365,10 +335,9 @@ export interface SkeletonModel {
 }
 export type SkinningMode = "auto" | "cpu" | "gpu";
 export declare class Slot<N extends MarrowNames = MarrowNames> {
+  #private;
   readonly name: N["slots"];
   readonly bone: N["bones"];
-  private readonly engine;
-  private readonly index;
   get attachment(): string | null;
   set attachment(name: string | null);
   get tint(): number;
@@ -380,10 +349,8 @@ export declare class Slot<N extends MarrowNames = MarrowNames> {
 }
 export type SpineEventName<N extends MarrowNames, K> = K extends keyof Emitted<N> ? K : string extends K ? K : symbol extends K ? K : never;
 export declare abstract class SpineLinks<N extends MarrowNames = MarrowNames> extends Container {
-  protected links: Links | undefined;
-  private linkParts;
-  private readonly handles;
-  private readonly slotHandles;
+  #private;
+  abstract readonly engine: PoseEngine;
   on: <K extends string | symbol>(event: SpineEventName<N, K>, listener: SpineListener<N, K>, context?: unknown) => this;
   once: <K extends string | symbol>(event: SpineEventName<N, K>, listener: SpineListener<N, K>, context?: unknown) => this;
   off: <K extends string | symbol>(event: SpineEventName<N, K>, listener?: SpineListener<N, K>, context?: unknown, once?: boolean) => this;
@@ -398,20 +365,12 @@ export declare abstract class SpineLinks<N extends MarrowNames = MarrowNames> ex
   unfollow(container: Container): void;
   attach(slot: N["slots"], container: Container, options?: AttachOptions): void;
   detach(container: Container): void;
-  protected linkTo(parts: LinkParts | undefined): void;
-  protected parts(): LinkParts;
-  private linked;
+  override removeChildren(beginIndex?: number, endIndex?: number): ContainerChild[];
 }
 export type SpineListener<N extends MarrowNames, K> = (...args: K extends keyof Emitted<N> ? Emitted<N>[K] : unknown[]) => void;
 export declare abstract class SpinePhysics<N extends MarrowNames = MarrowNames> extends SpineLinks<N> {
-  abstract readonly engine: PoseEngine;
-  protected clock: SpineTicker;
-  private ticking;
-  protected dozes: boolean;
-  private afterReset;
-  private reduced;
-  private hidDeform;
-  protected probe: UpdateProbe | null;
+  #private;
+  constructor(ticker?: SpineTicker);
   abstract update(seconds: number): void;
   get ticker(): SpineTicker;
   get autoUpdate(): boolean;
@@ -427,11 +386,6 @@ export declare abstract class SpinePhysics<N extends MarrowNames = MarrowNames> 
   resetPhysics(): void;
   physicsTranslate(x: number, y: number): void;
   physicsRotate(x: number, y: number, degrees: number): void;
-  protected poseAt(seconds: number, small: boolean): void;
-  private onTick;
-  protected calm(): void;
-  protected checkStep(seconds: number): void;
-  private settleReset;
 }
 export interface SpineTicker {
   add(callback: (ticker: {
@@ -459,7 +413,7 @@ export interface Track<N extends MarrowNames = MarrowNames> {
 }
 export type TrackEnd = "complete" | "interrupted" | "stopped" | "destroyed";
 export type TrackField = "loop" | "delay" | "trackTime" | "trackEnd" | "timeScale" | "alpha" | "mixTime" | "mixDuration" | "reverse" | "shortestRotation" | "eventThreshold" | "animationStart" | "animationEnd" | "animationLast" | "holdPrevious" | "mixBlend" | "attachmentThreshold" | "drawOrderThreshold" | "mixAttachmentThreshold" | "alphaAttachmentThreshold" | "mixDrawOrderThreshold" | "additive" | "keepHold";
-export type TrackFields = Partial<Record<TrackField, number | boolean | string>>;
+export type TrackFields = { [K in TrackField]?: K extends TrackFlag ? boolean : K extends "mixBlend" ? "setup" | "first" | "replace" | "add" : number; };
 export interface UpdateProbe {
   record(pose: number, geometry: number, events: number): void;
 }
@@ -762,6 +716,7 @@ export interface PoseEngine {
   source: PoseSource | null;
   solo(): TrackEntry | null;
   advance(dt: number, time?: Float64Array): void;
+  catchUp(): void;
   holdsSetup(animation: number, bones?: Uint8Array): boolean;
   takeEvents(): PoseEvent[];
 }
@@ -1006,6 +961,11 @@ export interface AtlasOutlines {
   version: 1;
   margin: number;
   opaqueMargin: number;
+  pages?: {
+    width: number;
+    height: number;
+    alphaHash: string;
+  }[];
   regions: (RegionOutline | null)[];
 }
 export declare function buildAtlasOutlines(atlas: AtlasModel, pages: readonly (PagePixels | null | undefined)[], options?: OutlinesOptions): AtlasOutlines;
@@ -1014,8 +974,9 @@ export interface CliHost {
   write(path: string, text: string): void;
   print(line: string): void;
   printError(line: string): void;
+  version?: string;
 }
-export declare function decodePng(bytes: Uint8Array, name?: string): Promise<PngImage>;
+export declare function decodePng(bytes: Uint8Array, name?: string, maxPixels?: number): Promise<PngImage>;
 export declare function generateNames(info: SkeletonInfo, options: NamesOptions): string;
 export interface NamesOptions {
   typeName: string;

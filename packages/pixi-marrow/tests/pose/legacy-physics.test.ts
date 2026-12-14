@@ -434,6 +434,12 @@ describe('physics constraints of the legacy engine', () => {
         expect(codeOf(() => createLegacyEngine({ ...model, version: '4.1' }))).toBe('unsupported-feature');
         expect(codeOf(() => createLegacyEngine(withStep(0)))).toBe('invalid-data');
         expect(codeOf(() => createLegacyEngine(withStep(-1 / 60)))).toBe('invalid-data');
+        // a step close to 0 takes more steps than an update can run, and NaN ends no loop
+        expect(codeOf(() => createLegacyEngine(withStep(1e-300)))).toBe('invalid-data');
+        expect(codeOf(() => createLegacyEngine(withStep(1e-7)))).toBe('invalid-data');
+        expect(codeOf(() => createLegacyEngine(withStep(Number.NaN)))).toBe('invalid-data');
         expect(codeOf(() => createLegacyEngine(withStep(1 / 30)))).toBe('nothing thrown');
+        // the binary reader gives an endless step for 0 steps per second: the official loop runs no step
+        expect(codeOf(() => createLegacyEngine(withStep(Number.POSITIVE_INFINITY)))).toBe('nothing thrown');
     });
 });

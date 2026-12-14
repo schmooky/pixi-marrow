@@ -246,8 +246,46 @@ function polygonOf(value: unknown, rect: PageRect, what: string): number[] | nul
     if (polygon.length % 2 !== 0 || polygon.length === 2 || polygon.length === 4 || !inside) {
         throw refuse(`the polygon of ${what} is not a list of 3 or more points inside the region`);
     }
+    // points on one line or on one spot cover nothing, and would cut the whole region away
+    if (polygon.length > 0 && polygonArea(polygon, polygon.length >> 1) === 0) {
+        throw refuse(`the polygon of ${what} has no area`);
+    }
 
     return polygon;
+}
+
+/**
+ * The pages of the file: the pixel size of each atlas page and the hash of its alpha, as the
+ * command read them. Undefined for a file of a release that wrote none. A size must be the size
+ * the atlas states for that page.
+ */
+function pagesOf(value: unknown, atlas: AtlasModel): AtlasOutlines['pages'] {
+    if (value === undefined) return undefined;
+    const count = atlas.pages.length;
+
+    if (!Array.isArray(value) || value.length !== count) {
+        throw refuse(`the atlas has ${count} pages and the file has ${Array.isArray(value) ? value.length : 'none'}`);
+    }
+
+    return value.map((page: unknown, index) => {
+        const stated = atlas.pages[index];
+        const what = `page ${index} "${stated?.name}"`;
+
+        if (!isRecord(page)) throw refuse(`${what} is not an object`);
+        const width = numberOf(page.width, `the width of ${what}`, 0);
+        const height = numberOf(page.height, `the height of ${what}`, 0);
+        const { alphaHash } = page;
+
+        // an atlas page without a size states none to compare with
+        if (stated !== undefined && stated.width > 0 && (width !== stated.width || height !== stated.height)) {
+            throw refuse(
+                `${what} has ${width}x${height} pixels in the file and ${stated.width}x${stated.height} in the atlas`,
+            );
+        }
+        if (typeof alphaHash !== 'string') throw refuse(`the alpha hash of ${what} is not a text`);
+
+        return { width, height, alphaHash };
+    });
 }
 
 function trianglesOf(value: unknown, vertices: number, what: string): number[] {
@@ -307,7 +345,10 @@ function regionOf(value: unknown, atlas: AtlasModel, index: number): RegionOutli
  * The file is refused when its format version is not {@link ATLAS_OUTLINES_VERSION}, or when
  * it has another number of regions. It is refused as well when a region has another name or
  * another rectangle than in the atlas. That is the case for the file of another atlas, and for
- * an atlas that was packed again. Polygons and opaque rectangles must lie inside their region.
+ * an atlas that was packed again. Polygons and opaque rectangles must lie inside their region,
+ * and a polygon must have an area. When the file holds the pixel sizes of the pages, they must
+ * be the sizes the atlas states. The runtime has no pixels, so it cannot compare the alpha hash
+ * of a page: a build tool can.
  *
  * Throws a {@link MarrowError} that states what does not fit. The result is a new object.
  *
@@ -330,10 +371,13 @@ export function readAtlasOutlines(json: unknown, atlas: AtlasModel): AtlasOutlin
             `the atlas has ${count} regions and the file has ${Array.isArray(regions) ? regions.length : 'none'}`,
         );
     }
+    const pages = pagesOf(json.pages, atlas);
+
     return {
         version: ATLAS_OUTLINES_VERSION,
         margin: numberOf(json.margin, 'the margin', 0),
         opaqueMargin: numberOf(json.opaqueMargin, 'the opaque margin', 0),
+        ...(pages !== undefined && { pages }),
         regions: regions.map((region: unknown, index) => regionOf(region, atlas, index)),
     };
 }

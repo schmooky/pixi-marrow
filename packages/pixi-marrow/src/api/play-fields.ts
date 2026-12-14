@@ -1,15 +1,14 @@
-import type { SpineVersion } from '../base/version';
 import type { SkeletonModel } from '../model/model';
-import type { TrackField, TrackFields } from '../pose/engine';
-import type { PlayOptions, QueueOptions } from './options';
-import { checkKeys, finite, wrongValue } from './values';
+import type { PoseEngineFactory, TrackField, TrackFields } from '../pose/engine';
+import type { PlayOptions, QueueOptions, StopOptions } from './options';
+import { checkKeys, finite, finiteNumbers, fromZero, wrongValue } from './values';
 
 /*
- * Play and queue options, checked and turned into fields of the official track entry. A wrong
- * value throws before the engine is touched, so a call that throws changes nothing.
+ * Play, queue and stop options, checked and turned into fields of the official track entry. A
+ * wrong value throws before the engine is touched, so a call that throws changes nothing.
  */
 
-/** The options that are numbers, each with the official field it sets. */
+/** The options that are numbers, each with the official field it sets. The first two take no number below 0. */
 const NUMBERS: readonly (readonly [keyof PlayOptions, TrackField])[] = [
     ['mix', 'mixDuration'],
     ['speed', 'timeScale'],
@@ -59,17 +58,67 @@ export function animationDuration(model: SkeletonModel, animation: number): numb
     return model.animations[animation]?.duration ?? 0;
 }
 
+/** What the checks of play and queue options read of an asset. */
+export interface PlanSource {
+    readonly model: SkeletonModel;
+    readonly createEngine: PoseEngineFactory;
+}
+
+/**
+ * For each asset, the check of the `entry` option, made at the first use of that option. An
+ * engine knows the fields of its Spine version, and it checks them all before it writes one. So
+ * an engine that plays nothing takes the fields first, on an entry of its own.
+ */
+const CHECKS = new WeakMap<PlanSource, (fields: TrackFields) => void>();
+
+/** Throws what `Track.configure` throws for these fields, and changes no track. */
+function checkEntry(source: PlanSource, fields: TrackFields): void {
+    let check = CHECKS.get(source);
+
+    if (check === undefined) {
+        const engine = source.createEngine();
+        const entry = engine.setEmptyAnimation(0, 0);
+
+        check = (given) => engine.configure(entry, given);
+        CHECKS.set(source, check);
+    }
+    finiteNumbers(fields);
+    check(fields);
+}
+
 /**
  * Sets what play or queue options ask on a new entry: the named options, then the fields of
- * `entry`. The handle is known by then: a field the engine refuses throws, and the animation
- * still plays.
+ * `entry`. {@link planPlay} checked them all, so nothing throws here.
  *
  * @example
- * applyPlan(handle, planPlay(options, 'play', '4.2'));
+ * applyPlan(handle, planPlay(options, 'play', asset));
  */
 export function applyPlan(handle: { configure(fields: TrackFields): void }, plan: PlayPlan): void {
     if (plan.fields !== undefined) handle.configure(plan.fields);
     if (plan.extra !== undefined) handle.configure(plan.extra);
+}
+
+/**
+ * Times a queued entry with the `mix` option. The engine timed the entry with the mix it knew,
+ * and the official `setMixDuration` with a delay times it again.
+ *
+ * @param before The entry the track held last, or undefined for an empty track.
+ * @param early True for a Spine 4.1 skeleton, whose runtime lets the delay go below 0.
+ *
+ * @example
+ * timeQueued(plan, book.last(plan.track), options.mix, model.version === '4.1');
+ */
+export function timeQueued(
+    plan: PlayPlan,
+    before: { trackComplete(): number } | undefined,
+    mix: number | undefined,
+    early: boolean,
+): void {
+    const { fields, delay } = plan;
+
+    if (fields === undefined || mix === undefined || before === undefined || delay > 0) return;
+    // each version adds in the order of its official runtime, so the sum has the official bits
+    fields.delay = early ? delay + (before.trackComplete() - mix) : Math.max(delay + before.trackComplete() - mix, 0);
 }
 
 function flag(option: string, value: unknown): boolean {
@@ -87,13 +136,14 @@ function trackIndex(value: unknown): number {
 }
 
 /** The fields the named options set. `additive` is the add blend before 4.3 and a flag of its own in 4.3. */
-function namedFields(options: PlayOptions, version: SpineVersion): TrackFields | undefined {
+function namedFields(options: PlayOptions, version: string): TrackFields | undefined {
     const fields: TrackFields = {};
     let count = 0;
 
-    for (const [option, field] of NUMBERS) {
+    for (const [at, [option, field]] of NUMBERS.entries()) {
         if (options[option] === undefined) continue;
-        fields[field] = finite(option, options[option]);
+        // a mix lasts no time below 0, and a track does not play backward
+        fields[field] = (at < 2 ? fromZero : finite)(option, options[option]);
         count++;
     }
     for (const [option, field] of FLAGS) {
@@ -114,29 +164,51 @@ function namedFields(options: PlayOptions, version: SpineVersion): TrackFields |
 
 /**
  * Checks play or queue options and turns them into what the engine takes. Throws a
- * `MarrowError` for a key that is no option, and for a value of the wrong type.
+ * `MarrowError` for a key that is no option and for a value of the wrong type. A field of
+ * `entry` that the track entry of the skeleton does not take throws too.
  *
- * @param version The Spine version of the skeleton, which decides how `additive` is set.
+ * @param source The asset of the skeleton. Its Spine version decides how `additive` is set.
  *
  * @example
- * const plan = planPlay({ loop: true, mix: 0.2, additive: true }, 'play', '4.2');
+ * const plan = planPlay({ loop: true, mix: 0.2, additive: true }, 'play', asset);
  * console.log(plan.track, plan.fields); // 0 { mixDuration: 0.2, mixBlend: 'add' }
  */
-export function planPlay(options: QueueOptions, method: 'play' | 'queue', version: SpineVersion): PlayPlan {
-    if (typeof options !== 'object' || options === null)
-        throw wrongValue(`The options of ${method}`, options, 'an object');
+export function planPlay(options: QueueOptions, method: 'play' | 'queue', source: PlanSource): PlayPlan {
     checkKeys(options, method, method === 'play' ? PLAY_OPTIONS : QUEUE_OPTIONS);
     const { entry } = options;
-
-    if (entry !== undefined && (typeof entry !== 'object' || entry === null)) {
-        throw wrongValue('entry', entry, 'an object with fields of the official TrackEntry');
-    }
-
-    return {
+    const plan = {
         track: options.track === undefined ? 0 : trackIndex(options.track),
         loop: options.loop === undefined ? false : flag('loop', options.loop),
         delay: options.delay === undefined ? 0 : finite('delay', options.delay),
-        fields: namedFields(options, version),
+        fields: namedFields(options, source.model.version),
         extra: entry,
+    };
+
+    if (entry !== undefined) {
+        if (typeof entry !== 'object' || entry === null) {
+            throw wrongValue('entry', entry, 'an object with fields of the official TrackEntry');
+        }
+        checkEntry(source, entry);
+    }
+
+    return plan;
+}
+
+/**
+ * Checks stop options. Throws a `MarrowError` for a key that is no option, for a `track` that is
+ * no whole number from 0, and for a `mix` that is no finite number from 0.
+ *
+ * @returns The track to stop, or undefined for every track, and the seconds to mix out.
+ *
+ * @example
+ * const { track, mix } = planStop({ track: 1, mix: 0.2 });
+ */
+export function planStop(options: StopOptions): { track: number | undefined; mix: number } {
+    checkKeys(options, 'stop', ['track', 'mix']);
+    const { track, mix } = options;
+
+    return {
+        track: track === undefined ? track : trackIndex(track),
+        mix: mix === undefined ? 0 : fromZero('mix', mix),
     };
 }

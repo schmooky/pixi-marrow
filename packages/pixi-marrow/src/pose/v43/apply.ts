@@ -65,7 +65,7 @@ function applyAttachmentTimeline(player: Player43, timeline: Timeline43, from: n
 
     if (pose.state.active[timeline.bone] !== 1) return;
     if (!retain && attachmentStates[slot] === unkeyedState + ATTACH_RETAIN) return;
-    let setup = Number(SHARED[TIME]) < Number(frames[0]);
+    let setup = +(SHARED[TIME] as number) < +(frames[0] as number);
     let key = 0;
 
     if (!setup) {
@@ -89,12 +89,12 @@ function applyAttachmentTimeline(player: Player43, timeline: Timeline43, from: n
  * The total is written to `rotations` at `i`.
  */
 function turnTotal(rotations: Float64Array, i: number, firstFrame: boolean): void {
-    const diff = Number(SHARED[VALUES]);
-    const lastDiff = firstFrame ? diff : Number(rotations[i + 1]);
+    const diff = +(SHARED[VALUES] as number);
+    const lastDiff = firstFrame ? diff : +(rotations[i + 1] as number);
 
     rotations[i + 1] = diff;
     if (diff === 0) return;
-    const lastTotal = firstFrame ? 0 : Number(rotations[i]);
+    const lastTotal = firstFrame ? 0 : +(rotations[i] as number);
     const loops = lastTotal - (lastTotal % 360);
     const current = diff >= 0;
     // the official signum of the last total, of the last difference and of this one
@@ -127,7 +127,7 @@ function applyRotateTimeline(
     i: number,
     firstFrame: boolean,
 ): void {
-    const alpha = Number(SHARED[ALPHA]);
+    const alpha = +(SHARED[ALPHA] as number);
 
     if (firstFrame) rotations[i] = 0;
     if (alpha === 1) {
@@ -142,17 +142,17 @@ function applyRotateTimeline(
 
     if (active[bone] !== 1) return;
     const index = bone * LOCAL_STRIDE + ROTATION;
-    const setup = Number(pose.rig.model.bones.setup[index]);
-    let r1 = Number(local[index]);
+    const setup = +(pose.rig.model.bones.setup[index] as number);
+    let r1 = +(local[index] as number);
     let r2 = setup;
 
-    if (Number(SHARED[TIME]) < Number(frames[0])) {
+    if (+(SHARED[TIME] as number) < +(frames[0] as number)) {
         if (from === SETUP) local[index] = setup;
         if (from === SETUP || from === CURRENT) return;
     } else {
         if (from === SETUP) r1 = setup;
         curveValue(frames, timeline.curves);
-        r2 = setup + Number(SHARED[VALUES]);
+        r2 = setup + +(SHARED[VALUES] as number);
     }
     // mix between the rotations along the shortest route of the first frame, and detect crosses
     let diff = r2 - r1;
@@ -160,7 +160,7 @@ function applyRotateTimeline(
     diff -= Math.ceil(diff / 360 - 0.5) * 360;
     SHARED[VALUES] = diff;
     turnTotal(rotations, i, firstFrame);
-    local[index] = r1 + Number(rotations[i]) * alpha;
+    local[index] = r1 + +(rotations[i] as number) * alpha;
 }
 
 /**
@@ -172,7 +172,7 @@ function noteBones(pose: Pose43, entry: Entry): void {
     const { bones } = entry.clip;
     const { fresh } = pose;
 
-    for (let i = 0; i < bones.length; i++) fresh[Number(bones[i])] = 1;
+    for (let i = 0; i < bones.length; i++) fresh[+(bones[i] as number)] = 1;
 }
 
 /** Applies an entry on track 0 at full alpha: every timeline replaces the setup pose. */
@@ -196,7 +196,7 @@ function applyMixed(player: Player43, entry: Entry, events: Fired | null): void 
     const pose = player.pose;
     const timelines = entry.clip.timelines;
     const count = timelines.length;
-    const retain = Number(SHARED[ALPHA]) >= entry.alphaAttachmentThreshold;
+    const retain = +(SHARED[ALPHA] as number) >= entry.alphaAttachmentThreshold;
     const add = entry.additive;
     const shortestRotation = add || entry.shortestRotation;
     const firstFrame = !shortestRotation && entry.rotationCount !== count << 1;
@@ -225,7 +225,7 @@ function applyMixed(player: Player43, entry: Entry, events: Fired | null): void 
  */
 function holdAlpha(from: Entry, i: number): void {
     const holdMix = from.holdMix[i];
-    const alphaHold = Number(SHARED[ALPHA_HOLD]);
+    const alphaHold = +(SHARED[ALPHA_HOLD] as number);
 
     if (holdMix == null) SHARED[ALPHA] = alphaHold;
     else if (holdMix.mixDuration === 0) SHARED[ALPHA] = alphaHold * (1 - 1);
@@ -265,7 +265,7 @@ function applyMixedOut(
     const add = from.additive;
     const shortestRotation = add || from.shortestRotation;
     const firstFrame = !shortestRotation && from.rotationCount !== count << 1;
-    const alphaMix = Number(SHARED[ALPHA_MIX]);
+    const alphaMix = +(SHARED[ALPHA_MIX] as number);
 
     if (firstFrame) from.sizeRotations(count << 1);
     noteBones(pose, from);
@@ -278,7 +278,7 @@ function applyMixedOut(
         if (timeline === undefined || leavesDrawOrder(timeline, mode, drawOrder)) continue;
         if ((mode & HOLD) !== 0) holdAlpha(from, i);
         else SHARED[ALPHA] = alphaMix;
-        const alpha = Number(SHARED[ALPHA]);
+        const alpha = +(SHARED[ALPHA] as number);
 
         from.totalAlpha += alpha;
         if (!shortestRotation && timeline.role === ROLE_ROTATE) {
@@ -320,7 +320,7 @@ export function setTimes(entry: Entry): void {
 export function finish(player: Player43, entry: Entry): void {
     if (entry.reverse) eventsReverse(player, entry);
     queueEvents(player, entry);
-    entry.nextAnimationLast = Number(SHARED[ANIMATION_TIME]);
+    entry.nextAnimationLast = +(SHARED[ANIMATION_TIME] as number);
     entry.nextTrackLast = entry.trackTime;
 }
 
@@ -358,7 +358,7 @@ function applyMixingFrom(player: Player43, to: Entry, from: Entry): void {
         if (from.reverse && fires) eventsReverse(player, from);
         queueEvents(player, from);
     } else player.fired.count = 0;
-    from.nextAnimationLast = Number(SHARED[ANIMATION_TIME]);
+    from.nextAnimationLast = +(SHARED[ANIMATION_TIME] as number);
     from.nextTrackLast = from.trackTime;
 }
 

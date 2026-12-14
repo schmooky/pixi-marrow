@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPoseEngine, type PoseEngine, type SkeletonModel } from '../../src/core';
+import { createPoseEngine, importSkeleton, type PoseEngine, type SkeletonModel } from '../../src/core';
 import { animationIndex, FRAME, importRig, VERSIONS } from '../api/helpers';
 
 /*
@@ -227,6 +227,116 @@ describe.each(VERSIONS)('the deform switch of the %s engine', (version) => {
         engine.deform = true;
         both((pose) => pose.update(FRAME));
         expect(deformed(reference)).not.toContain(slot);
+        expectSamePose(engine, reference);
+    });
+});
+
+/** A path that two bones follow, and an animation that bends the path with deform keys. A mesh is not in it. */
+function pathRig(version: string): string {
+    const path = {
+        type: 'path',
+        lengths: [40, 80],
+        vertexCount: 6,
+        vertices: [-10, 0, 0, 0, 10, 5, 30, 25, 40, 30, 50, 35],
+    };
+    const ride = { name: 'ride', bones: ['c1', 'c2'], positionMode: 'percent', position: 0.3, rotateMode: 'chain' };
+    const keys = [
+        { vertices: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+        { time: 1, vertices: [0, 40, 0, 40, 0, 40, 0, -60, 0, -60, 0, -60] },
+    ];
+
+    return JSON.stringify({
+        skeleton: { spine: version },
+        bones: [
+            { name: 'root' },
+            { name: 'hip', parent: 'root', x: 10, y: 20 },
+            { name: 'c1', parent: 'root', length: 18, x: 4, y: 6 },
+            { name: 'c2', parent: 'c1', length: 18, x: 18 },
+        ],
+        slots: [{ name: 'track', bone: 'hip', attachment: 'line' }],
+        ...(version.startsWith('4.3')
+            ? { constraints: [{ type: 'path', ...ride, slot: 'track' }] }
+            : { path: [{ ...ride, target: 'track' }] }),
+        skins: [{ name: 'default', attachments: { track: { line: path } } }],
+        animations: { bend: { attachments: { default: { track: { line: { deform: keys } } } } } },
+    });
+}
+
+describe.each(['4.1.24', '4.2.24', '4.3.39-beta'])('the deform switch and a path of a Spine %s skeleton', (version) => {
+    it('leaves the deform of a path on, so that the bones on the path stay where they are', async () => {
+        const model = await importSkeleton(pathRig(version));
+        const engine = await createPoseEngine(model);
+        const reference = await createPoseEngine(model);
+        const both = (times: number): void => {
+            for (let i = 0; i < times; i++) {
+                engine.update(FRAME);
+                reference.update(FRAME);
+                expectSamePose(engine, reference);
+            }
+        };
+
+        engine.deform = false;
+        engine.setAnimation(0, 0, true);
+        reference.setAnimation(0, 0, true);
+        both(20);
+        // the path is bent, and the bones are on the bent path
+        expect(deformed(reference)).toEqual([0]);
+        engine.deform = true;
+        both(5);
+        engine.deform = false;
+        expectSamePose(engine, reference);
+        both(20);
+        engine.clearTracks();
+        reference.clearTracks();
+        both(3);
+        engine.deform = true;
+        both(3);
+    });
+});
+
+describe.each(VERSIONS)('tracks that are cleared while the deform switch of the %s engine is off', (version) => {
+    it.each(RIGS)('leave the deform of the moment they are cleared at: $file', async (rig) => {
+        const { model } = await importRig(`${version}/${rig.file}.skel`);
+        const engine = await playing(model, rig);
+        const reference = await playing(model, rig);
+        const both = (times: number): void => {
+            for (let i = 0; i < times; i++) {
+                engine.update(FRAME);
+                reference.update(FRAME);
+            }
+        };
+
+        both(8);
+        engine.deform = false;
+        both(9);
+        engine.clearTrack(0);
+        reference.clearTrack(0);
+        both(3);
+        expect(deformed(engine)).toEqual([]);
+        engine.deform = true;
+        expectSamePose(engine, reference);
+        both(3);
+        expectSamePose(engine, reference);
+    });
+
+    it.each(RIGS)('leave it also after clearTracks and after a rest: $file', async (rig) => {
+        const { model } = await importRig(`${version}/${rig.file}.skel`);
+        const engine = await playing(model, rig);
+        const reference = await playing(model, rig);
+        const both = (times: number): void => {
+            for (let i = 0; i < times; i++) {
+                engine.update(FRAME);
+                reference.update(FRAME);
+            }
+        };
+
+        engine.deform = false;
+        both(17);
+        engine.clearTracks();
+        reference.clearTracks();
+        both(80);
+        engine.deform = true;
+        both(1);
         expectSamePose(engine, reference);
     });
 });

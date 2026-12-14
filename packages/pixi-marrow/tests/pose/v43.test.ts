@@ -373,19 +373,21 @@ describe('the calls of the 4.3 pose engine', () => {
     it('refuses a value of the wrong type and an entry of another engine: see also configure.test.ts', () => {
         const entry = engine.setAnimation(0, MOVE, true);
 
-        expect(errorOf(() => engine.configure(entry, { animationLast: 'now' })).message).toContain('takes a number');
-        expect(errorOf(() => engine.configure({ ...entry }, { alpha: 1 })).message).toContain('not from this pose');
+        const copy = { ...entry };
+
+        expect(errorOf(() => engine.configure(entry, { animationLast: 'now' })).message).toContain('a finite number');
+        expect(errorOf(() => engine.configure(copy, { alpha: 1 })).message).toContain('plays or waits in this engine');
     });
 
     it('refuses tracks, animations and skins that do not exist', () => {
         expect(errorOf(() => engine.setAnimation(-1, MOVE, true)).message).toContain('-1 is not a track index');
         expect(errorOf(() => engine.addAnimation(1.5, MOVE, true, 0)).code).toBe('invalid-option');
         expect(errorOf(() => engine.addEmptyAnimation(Number.NaN, 0, 0)).code).toBe('invalid-option');
-        expect(errorOf(() => engine.setAnimation(0, 99, true)).message).toContain('no animation 99');
+        expect(errorOf(() => engine.setAnimation(0, 99, true)).message).toContain('99 is not an animation index below');
         // the empty animation has its own calls
-        expect(errorOf(() => engine.addAnimation(0, -1, true, 0)).fix).toContain('setEmptyAnimation');
+        expect(errorOf(() => engine.addAnimation(0, -1, true, 0)).fix).toContain('Pass an animation index below');
         expect(errorOf(() => engine.setMix(MOVE, 7, 0.2)).code).toBe('invalid-option');
-        expect(errorOf(() => engine.setSkin(3)).message).toContain('no skin 3');
+        expect(errorOf(() => engine.setSkin(3)).message).toContain('3 is not a skin index below');
     });
 });
 

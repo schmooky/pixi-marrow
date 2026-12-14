@@ -32,10 +32,10 @@ const MATRIX = new Float64Array(5);
 
 /** The official `BonePose.set4`: scale and shear from `MATRIX`, for a bone that got its rotation before. */
 function set4(local: Float64Array, l: number): void {
-    const ra = Number(MATRIX[0]);
-    const rb = Number(MATRIX[1]);
-    const rc = Number(MATRIX[2]);
-    const rd = Number(MATRIX[3]);
+    const ra = +(MATRIX[0] as number);
+    const rb = +(MATRIX[1] as number);
+    const rc = +(MATRIX[2] as number);
+    const rd = +(MATRIX[3] as number);
     const x = ra * ra + rc * rc;
     const y = rb * rb + rd * rd;
 
@@ -62,11 +62,11 @@ function set4(local: Float64Array, l: number): void {
 
 /** The official `BonePose.set5`: rotation, scale and shear Y from `MATRIX`. The shear X is 0. */
 function set5(local: Float64Array, l: number): void {
-    const ra = Number(MATRIX[0]);
-    const rb = Number(MATRIX[1]);
-    const rc = Number(MATRIX[2]);
-    const rd = Number(MATRIX[3]);
-    const ro = Number(MATRIX[4]);
+    const ra = +(MATRIX[0] as number);
+    const rb = +(MATRIX[1] as number);
+    const rc = +(MATRIX[2] as number);
+    const rd = +(MATRIX[3] as number);
+    const ro = +(MATRIX[4] as number);
     const x = ra * ra + rc * rc;
     const y = rb * rb + rd * rd;
 
@@ -104,13 +104,14 @@ function localNoRotation(pose: Pose43, bone: number, parent: number): void {
     const p = parent * WORLD_STRIDE;
     const sxi = 1 / state.scaleX;
     const syi = 1 / state.scaleY;
-    const pad = Number(world[p]) * Number(world[p + 3]) - Number(world[p + 1]) * Number(world[p + 2]);
-    const pa = Number(world[p]) * sxi;
-    const pc = Number(world[p + 2]) * syi;
-    const wa = Number(world[o]) * sxi;
-    const wb = Number(world[o + 1]) * sxi;
-    const wc = Number(world[o + 2]) * syi;
-    const wd = Number(world[o + 3]) * syi;
+    const pad =
+        +(world[p] as number) * +(world[p + 3] as number) - +(world[p + 1] as number) * +(world[p + 2] as number);
+    const pa = +(world[p] as number) * sxi;
+    const pc = +(world[p + 2] as number) * syi;
+    const wa = +(world[o] as number) * sxi;
+    const wb = +(world[o + 1] as number) * sxi;
+    const wc = +(world[o + 2] as number) * syi;
+    const wd = +(world[o + 3] as number) * syi;
     const s = 1 / (pa * pa + pc * pc);
     const det = 1 / Math.abs(pad * sxi * syi);
 
@@ -134,17 +135,17 @@ function localNoScale(pose: Pose43, bone: number, parent: number, reflection: bo
     const sy = state.scaleY;
     const sxi = 1 / sx;
     const syi = 1 / sy;
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
     const pad = pa * pd - pb * pc;
-    const a = Number(world[o]);
-    const c = Number(world[o + 2]);
+    const a = +(world[o] as number);
+    const c = +(world[o + 2] as number);
     const wa = a * sxi;
-    const wb = Number(world[o + 1]) * sxi;
+    const wb = +(world[o + 1] as number) * sxi;
     const wc = c * syi;
-    const wd = Number(world[o + 3]) * syi;
+    const wd = +(world[o + 3] as number) * syi;
     let tx = pd * a - pb * c;
     let ty = pa * c - pc * a;
 
@@ -183,12 +184,12 @@ function updateRootLocal(pose: Pose43, bone: number): void {
     const sxi = 1 / state.scaleX;
     const syi = 1 / state.scaleY;
 
-    local[l] = (Number(world[o + 4]) - state.x) * sxi;
-    local[l + 1] = (Number(world[o + 5]) - state.y) * syi;
-    MATRIX[0] = Number(world[o]) * sxi;
-    MATRIX[1] = Number(world[o + 1]) * sxi;
-    MATRIX[2] = Number(world[o + 2]) * syi;
-    MATRIX[3] = Number(world[o + 3]) * syi;
+    local[l] = (+(world[o + 4] as number) - state.x) * sxi;
+    local[l + 1] = (+(world[o + 5] as number) - state.y) * syi;
+    MATRIX[0] = +(world[o] as number) * sxi;
+    MATRIX[1] = +(world[o + 1] as number) * sxi;
+    MATRIX[2] = +(world[o + 2] as number) * syi;
+    MATRIX[3] = +(world[o + 3] as number) * syi;
     MATRIX[4] = 0;
     set5(local, l);
 }
@@ -213,21 +214,21 @@ export function updateLocalTransform(pose: Pose43, bone: number): void {
     const l = bone * LOCAL_STRIDE;
     const o = bone * WORLD_STRIDE;
     const p = parent * WORLD_STRIDE;
-    const pa = Number(world[p]);
-    const pb = Number(world[p + 1]);
-    const pc = Number(world[p + 2]);
-    const pd = Number(world[p + 3]);
+    const pa = +(world[p] as number);
+    const pb = +(world[p + 1] as number);
+    const pc = +(world[p + 2] as number);
+    const pd = +(world[p + 3] as number);
     const pid = 1 / (pa * pd - pb * pc);
     const ia = pd * pid;
     const ib = pb * pid;
     const ic = pc * pid;
     const id = pa * pid;
-    const dx = Number(world[o + 4]) - Number(world[p + 4]);
-    const dy = Number(world[o + 5]) - Number(world[p + 5]);
-    const a = Number(world[o]);
-    const b = Number(world[o + 1]);
-    const c = Number(world[o + 2]);
-    const d = Number(world[o + 3]);
+    const dx = +(world[o + 4] as number) - +(world[p + 4] as number);
+    const dy = +(world[o + 5] as number) - +(world[p + 5] as number);
+    const a = +(world[o] as number);
+    const b = +(world[o + 1] as number);
+    const c = +(world[o + 2] as number);
+    const d = +(world[o + 3] as number);
 
     local[l] = dx * ia - dy * ib;
     local[l + 1] = dy * id - dx * ic;

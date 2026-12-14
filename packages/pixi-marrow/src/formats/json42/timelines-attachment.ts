@@ -4,7 +4,7 @@ import { TimelineWriter } from '../shared/timeline-writer';
 import { type AnimationRefs, addTimeline, type TimelineSink } from './context';
 import { readDeformCurve } from './curves';
 import type { JsonAnimation, JsonAttachmentTimelines, JsonDeformKey, JsonSequenceKey } from './schema';
-import { entries, enumIndex, invalid, names, pick, resolve, unknownTimeline } from './values';
+import { entries, enumIndex, invalid, list, names, pick, resolve, unknownTimeline } from './values';
 
 const ATTACHMENT_TIMELINES: readonly string[] = ['deform', 'sequence'];
 /** The official `SequenceMode` names in the order of their numbers. */
@@ -51,9 +51,10 @@ function deformGeometry(target: AttachmentTarget): VertexData {
  */
 function readDeformVertices(key: JsonDeformKey, geometry: VertexData, deformLength: number): Float32Array {
     const weighted = geometry.bones !== null;
-    const source = pick<readonly number[] | null>(key.vertices, null);
 
-    if (!source) return weighted ? new Float32Array(deformLength) : geometry.vertices;
+    if (!key.vertices) return weighted ? new Float32Array(deformLength) : geometry.vertices;
+    // the official copy takes any object with a `length`, and does not return from a length it cannot reach
+    const source = list(key.vertices, 'The vertices of a deform key');
     const deform = new Float32Array(deformLength);
     const start = pick(key.offset, 0);
 
@@ -124,11 +125,13 @@ function readTimelinesOf(map: JsonAttachmentTimelines, target: AttachmentTarget,
         const what = `The ${name} timeline of ${target.what}`;
 
         if (name === 'deform') {
-            if (map.deform?.length) addTimeline(sink, readDeformTimeline(map.deform, { ...target, what }), 1);
+            const keys = list(map.deform, what);
+
+            if (keys.length) addTimeline(sink, readDeformTimeline(keys, { ...target, what }), 1);
         } else if (name === 'sequence') {
-            if (map.sequence?.length) {
-                addTimeline(sink, readSequenceTimeline(map.sequence, { ...target, what }), SEQUENCE_ENTRIES);
-            }
+            const keys = list(map.sequence, what);
+
+            if (keys.length) addTimeline(sink, readSequenceTimeline(keys, { ...target, what }), SEQUENCE_ENTRIES);
         } else {
             throw unknownTimeline(name, what, ATTACHMENT_TIMELINES);
         }

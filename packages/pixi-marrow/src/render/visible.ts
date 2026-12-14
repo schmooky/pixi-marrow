@@ -139,7 +139,7 @@ export class VisibleList {
 
         if (isNewer(state.drawOrderStamp, seen)) return true;
         for (let slot = 0; slot < shown.length; slot++) {
-            if (!isNewer(Number(slotStamps[slot]), seen)) continue;
+            if (!isNewer(+(slotStamps[slot] as number), seen)) continue;
             if ((attachments[slot] ?? null) !== shown[slot]) return true;
             const noted = i32(entries, slot);
 

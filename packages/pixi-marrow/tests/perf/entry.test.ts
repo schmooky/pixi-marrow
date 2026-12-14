@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { viewOf } from '../../src/api/view-of';
 import { MarrowError, MarrowSpine } from '../../src/index';
-import type { SkeletonView } from '../../src/render/skeleton-view';
 import { coverAsset } from '../api/cover-asset';
 import { FRAME } from '../api/helpers';
 
@@ -314,7 +314,9 @@ describe('an update without a probe', () => {
      */
     async function traced(): Promise<{ spine: MarrowSpine; run: () => { calls: string[]; clock: number } }> {
         const spine = new MarrowSpine(await coverAsset([{ name: 'a', shows: 'small' }]), { autoUpdate: false });
-        const view: SkeletonView = Reflect.get(spine, 'skeletonView');
+        const view = viewOf(spine);
+
+        if (view === undefined) throw new Error('the display object has no view');
         const now = vi.spyOn(performance, 'now');
         const spies = {
             'engine.update': vi.spyOn(spine.engine, 'update'),
@@ -386,11 +388,11 @@ describe('an update without a probe', () => {
     it('checks one field for the probe: the update method reads it and no other perf state', () => {
         const text = String(MarrowSpine.prototype.update);
 
-        // the check, and the argument of the measured path
-        expect(text.match(/this\.probe\b/g)).toHaveLength(2);
-        expect(text).toContain('this.probe !== null');
+        // one read, for the check and for the argument of the measured path
+        expect(text.match(/\bthis\.updateProbe\b/g)).toHaveLength(1);
+        expect(text).toContain('probe !== null');
         expect(text).not.toContain('performance');
-        expect(text).not.toMatch(/perf|tools|updateProbe/);
+        expect(text).not.toMatch(/perf|tools/);
     });
 
     it('refuses a probe that cannot record, and keeps the one it has', async () => {
