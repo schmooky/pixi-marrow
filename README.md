@@ -370,7 +370,7 @@ const debug = new MarrowDebug(hero, { layers: { meshTriangles: true, overdraw: t
 npx pixi-marrow outlines hero.atlas
 ```
 
-The command writes the outlines of the atlas regions to `hero.outlines.json` at build time. Pass that file as `outlines` in the load options. A skeleton then draws no region without a visible pixel, and skips a slot behind the opaque part of a later slot. The picture stays the same, bit for bit. The command line tool needs Node <!-- fact:floor.node -->20<!-- /fact --> or later.
+The command writes the outlines of the atlas regions to `hero.outlines.json` at build time. Pass that file as `outlines` in the load options. A skeleton then draws no region without a visible pixel, and skips a slot behind the opaque part of a later slot. The picture stays the same, bit for bit. The command line tool needs Node <!-- fact:floor.node -->24<!-- /fact --> or later.
 
 ## With pixi-reels
 
@@ -443,7 +443,7 @@ Thanks to everyone who has written code, docs and fixes for pixi-marrow.
 
 ## Work on it
 
-Work on the repo needs Node <!-- fact:floor.nodeRepo -->24<!-- /fact --> or later and pnpm 10. A game that uses the package needs less: the command line tool runs on Node <!-- fact:floor.node -->20<!-- /fact --> or later.
+Work on the repo needs Node <!-- fact:floor.nodeRepo -->24<!-- /fact --> or later and pnpm 10. A game that uses the package needs no pnpm: the command line tool runs on Node <!-- fact:floor.node -->24<!-- /fact --> or later.
 
 ```bash
 pnpm install

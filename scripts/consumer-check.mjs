@@ -308,7 +308,7 @@ function checkFiles(project, manifest) {
         lowest !== null && major >= Number(lowest[1]),
         'files, engines of the manifest',
         lowest === null
-            ? `"${range}", wanted the form >=20`
+            ? `"${range}", wanted the form >=24`
             : `"${range}", and this check runs on Node ${process.versions.node}`,
     );
     report(
@@ -334,7 +334,7 @@ function checkNode(project, manifest) {
     if (pixi.code !== 0) notes.push(`Node ${process.version} does not import pixi.js itself: ${lastLine(pixi.stderr)}`);
     for (const specifier of entries) {
         if (specifier.endsWith('.json')) {
-            // without an import attribute, which Node 20 knows from 20.10 on only
+            // without an import attribute, as a tool that reads the catalogue in Node does
             const read = run(process.execPath, ['read-json.mjs', specifier], { cwd: project });
 
             report(

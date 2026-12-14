@@ -47,7 +47,7 @@ The report lists what the runtime decided for this instance and why: draw calls,
 | Renderer | WebGL2, WebGPU, WebGL1 and Canvas | | On WebGL1, `skinning: 'gpu'` and instancing |
 | Browser | Chrome on a desktop | Safari, Firefox and browsers on phones | |
 | TypeScript, for the types of the package | {facts.floor.typescript} and the newest version | The versions between | Below {facts.floor.typescript} |
-| Node, for `pixi-marrow/core`, `bake`, `optimize` and the command line tool | 20, 22 and 24 | Later versions | Below {facts.floor.node} |
+| Node, for `pixi-marrow/core`, `bake`, `optimize` and the command line tool | 24 and 26 | Later versions | Below {facts.floor.node} |
 
 The parity suite compares the poses with the official `spine-core` of each version, on every fixture. The fixtures of 4.3 all come from one beta export, 4.3.75-beta.
 
@@ -58,7 +58,7 @@ The table is honest about its narrow columns:
 - **Browser.** Every check runs in Chrome on a desktop: on an Apple M4 and on a macOS runner of CI. No check runs on Safari, on Firefox or on a phone.
 - **pixi.js.** The repository develops on {facts.floor.pixi}. Once a week a workflow runs the tests and the pixel check on the newest pixi.js 8. The runtime reads some private fields of Pixi, and a new minor version of Pixi can move them.
 - **TypeScript.** CI compiles the declarations of the packed package with TypeScript {facts.floor.typescript} and with the newest version. With a TypeScript before 5.7, set `skipLibCheck`, because the declarations of pixi.js {facts.floor.pixi} need 5.7.
-- **Node.** CI runs the packed package on Node 20, 22 and 24, and the command line tool on Linux and on Windows. Work on the repository needs Node {facts.floor.nodeRepo}.
+- **Node.** CI runs the packed package on Node 24 and 26, and the command line tool on Linux and on Windows. Work on the repository needs Node {facts.floor.nodeRepo}.
 
 [Versions and support](/policy/) says what the project promises for these ranges, and what a version number means.
 

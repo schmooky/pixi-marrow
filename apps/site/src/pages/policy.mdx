@@ -82,14 +82,14 @@ The next major version is the earliest version that can remove it. Until then th
 | pixi.js | Version 8, from {facts.floor.pixi} | {facts.floor.pixi} in each run of CI. The newest version once a week. |
 | Spine data | Exports of 4.1, 4.2 and 4.3, as `.json` and `.skel` | 4.1.17, 4.1.20, 4.2.22, 4.2.43 and 4.3.75-beta |
 | TypeScript | From {facts.floor.typescript} | {facts.floor.typescript} and the newest version, in CI |
-| Node | From {facts.floor.node} | 20, 22 and 24, in CI |
+| Node | From {facts.floor.node} | 24 and 26, in CI |
 | Browsers | A browser with WebGL2, WebGPU, WebGL1 or a 2D canvas | Chrome on a desktop |
 
 **pixi.js.** The repository develops on pixi.js {facts.floor.pixi}, and each run of CI tests on it. Once a week a workflow runs the tests and the pixel check on the newest pixi.js 8. It also runs them on a pre-release of pixi.js that is ahead of that version. The runtime reads some private fields of Pixi. A new minor version of pixi.js can move them, and pixi-marrow then needs a new version too.
 
 **TypeScript.** The floor is for the types of the package. The package itself is JavaScript and needs no TypeScript. CI installs the packed package into a new project and compiles its declarations with TypeScript {facts.floor.typescript} and with the newest version. With a TypeScript before 5.7, set `skipLibCheck`: the declarations of pixi.js {facts.floor.pixi} need 5.7. The declarations of pixi-marrow need no `skipLibCheck`.
 
-**Node.** The floor is for the `pixi-marrow` command line tool and for the entry points that run in Node. Those are `pixi-marrow/core`, `pixi-marrow/bake` and `pixi-marrow/optimize`. CI runs them from the packed package on Node 20, 22 and 24, and it runs the command line tool on Linux and on Windows. An entry point that imports pixi.js is for a browser. Work on the repository itself needs Node {facts.floor.nodeRepo}.
+**Node.** The floor is for the `pixi-marrow` command line tool and for the entry points that run in Node. Those are `pixi-marrow/core`, `pixi-marrow/bake` and `pixi-marrow/optimize`. CI runs them from the packed package on Node 24 and 26, and it runs the command line tool on Linux and on Windows. An entry point that imports pixi.js is for a browser. Work on the repository itself needs Node {facts.floor.nodeRepo}.
 
 **Browsers.** Each check of the project runs in Chrome on a desktop. The pixel check runs in headless Chrome, on an Apple M4 and in a workflow on a macOS runner with a GPU. No check runs on Safari, on Firefox or on a phone. The project expects pixi-marrow to work there, and it has no proof yet.
 

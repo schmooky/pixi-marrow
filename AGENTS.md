@@ -226,7 +226,7 @@ Measure every change that may cost or save time. `pnpm bench:ab` runs pixi-marro
 
 Library changes need a changeset. Run `pnpm changeset`.
 
-The package supports Node 20 and later, TypeScript 5.4 and later, and `pixi.js` from the floor of the peer range. The repository itself needs Node 24.
+The package supports Node <!-- fact:floor.node -->24<!-- /fact --> and later, TypeScript 5.4 and later, and `pixi.js` from the floor of the peer range. The repository itself needs Node 24.
 
 ## 7. How to work here
 

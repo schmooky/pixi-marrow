@@ -64,7 +64,7 @@ const PROMISE = {
  *   holds only while the manifest of the package has no `engines.node`. When the manifest has
  *   one, the manifest wins.
  */
-const STATED = { typescript: '5.4', node: '>=20' };
+const STATED = { typescript: '5.4', node: '>=24' };
 
 export const STATUS = `Version ${shortVersion(manifest.version)}, published as \`pixi-marrow\`. ${PROMISE[stageOf(manifest.version)]} Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.`;
 

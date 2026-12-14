@@ -39,7 +39,7 @@
     "pixi": "8.23.0",
     "pixiShort": "8.23",
     "pixiSilk": "1.0.1",
-    "node": "20",
+    "node": "24",
     "nodeRepo": "24",
     "typescript": "5.4"
   },

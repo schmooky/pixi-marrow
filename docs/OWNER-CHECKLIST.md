@@ -97,7 +97,7 @@ After the first version that the workflow publishes, open the package on npmjs.c
 |---|---|---|
 | `ci` | `ci.yml` | Every gate of `pnpm check` but the typecheck of the site. |
 | `site` | `ci.yml` | The typecheck, the build and the link check of the docs site. |
-| `consumer` | `ci.yml` | The tarball in a project of its own, on Node 20, 22 and 24, and the command line tool on Windows. |
+| `consumer` | `ci.yml` | The tarball in a project of its own, on Node 24 and 26, and the command line tool on Windows. |
 | `pixels` | `ci.yml` | The pixel check on runners with a GPU. |
 | `fuzz` | `fuzz.yml` | 120 seconds of damaged files from a fixed seed. |
 | `changeset-gate` | `pr.yml` | A change of the published package brings a changeset. |

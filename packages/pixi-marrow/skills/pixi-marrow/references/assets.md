@@ -137,7 +137,7 @@ npx pixi-marrow outlines hero.webp.atlas --out build/hero.outlines.json --pages 
 
 ## The command line tool
 
-The `pixi-marrow` command needs Node <!-- fact:floor.node -->20<!-- /fact --> or later.
+The `pixi-marrow` command needs Node <!-- fact:floor.node -->24<!-- /fact --> or later.
 
 | Command | What it does |
 |---|---|

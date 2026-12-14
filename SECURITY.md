@@ -36,4 +36,4 @@ Only the newest version on npm gets fixes: the version under the tag `latest`. A
 
 From 1.0.0 on, the `0.x` versions get no fixes. That includes security problems. Move to the newest version.
 
-The package supports Node 20 and later for its command line tool and its Node entry points, TypeScript 5.4 and later, and `pixi.js` from 8.23.0. A fault that shows only below these versions gets no fix.
+The package supports Node 24 and later for its command line tool and its Node entry points, TypeScript 5.4 and later, and `pixi.js` from 8.23.0. A fault that shows only below these versions gets no fix.

@@ -374,7 +374,7 @@ function toRgba(raw: Uint8Array, chunks: Chunks, complain: Complain): Uint8Array
  * pixels, 67 108 864, which decode to 256 MB. A file that packs more pixel data than its size
  * needs throws when the unpacking reaches that size.
  *
- * It needs `DecompressionStream`, which Node 20 and every current browser have.
+ * It needs `DecompressionStream`, which Node 24 and every current browser have.
  *
  * @param maxPixels The most pixels the image may have, width times height.
  *

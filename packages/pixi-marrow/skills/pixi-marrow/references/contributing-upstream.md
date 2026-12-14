@@ -71,7 +71,7 @@ Do not open a public issue. Report it in private at https://github.com/schmooky/
 
 ## A pull request
 
-The repo needs Node <!-- fact:floor.nodeRepo -->24<!-- /fact --> or later and pnpm 10.32.1. That is for work on the repo. A game that uses the package needs Node <!-- fact:floor.node -->20<!-- /fact --> or later for the command line tool.
+The repo needs Node <!-- fact:floor.nodeRepo -->24<!-- /fact --> or later and pnpm 10.32.1. That is for work on the repo. A game that uses the package needs Node <!-- fact:floor.node -->24<!-- /fact --> or later for the command line tool.
 
 1. Fork the repo and make a branch.
 2. Run `pnpm install`, then make the change.

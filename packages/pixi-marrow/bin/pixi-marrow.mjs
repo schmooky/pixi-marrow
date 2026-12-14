@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 /** The lowest major version of Node that the tool runs on. `engines` of package.json states the same. */
-const LOWEST_NODE = 20;
+const LOWEST_NODE = 24;
 
 /** Prints one line for an error, whatever its message holds, and sets the exit code 1. */
 function fail(error) {

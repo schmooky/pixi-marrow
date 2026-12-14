@@ -69,7 +69,7 @@ render: batched (the default for small skeletons, which share draw calls) or mes
 npm install pixi-marrow pixi.js
 ```
 
-The package is ESM only and loads code on demand. So a game needs a bundler with code splitting on, such as Vite. The command line tool needs Node <!-- fact:floor.node -->20<!-- /fact --> or later. The types need TypeScript <!-- fact:floor.typescript -->5.4<!-- /fact --> or later.
+The package is ESM only and loads code on demand. So a game needs a bundler with code splitting on, such as Vite. The command line tool needs Node <!-- fact:floor.node -->24<!-- /fact --> or later. The types need TypeScript <!-- fact:floor.typescript -->5.4<!-- /fact --> or later.
 
 ```ts
 import { Application } from 'pixi.js';

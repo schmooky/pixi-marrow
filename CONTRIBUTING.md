@@ -29,7 +29,7 @@ pnpm check
 |---|---|---|
 | `ci` | Lint, types, source rules, tests with coverage, build, facts, rules, API snapshot, publish contents, size and dead code. | `pnpm check` |
 | `site` | The typecheck, the build and the link check of the docs site. | `pnpm site:build && pnpm check:links` |
-| `consumer` | The tarball in a project of its own, on Node 20, 22 and 24, and the command line tool on Windows. | `pnpm check:consumer` |
+| `consumer` | The tarball in a project of its own, on Node 24 and 26, and the command line tool on Windows. | `pnpm check:consumer` |
 | `pixels` | The pixel check against the official Pixi runtime, on runners with a GPU. It runs when a pull request changes what the picture is made from. | `pnpm check:render` |
 | `fuzz` | 120 seconds of damaged files from a fixed seed. | `pnpm build && pnpm fuzz --seconds=120 --seed=1` |
 | `changeset-gate` | A change of the published package brings a changeset. | `pnpm changeset` |
@@ -45,13 +45,13 @@ When the pixel check fails on a runner, open the run and download its artifact. 
 |---|---|
 | `pixi.js` | 8.23.0 |
 | TypeScript | 5.4 |
-| Node, for the command line tool and the Node entry points | 20 |
+| Node, for the command line tool and the Node entry points | 24 |
 
 The repository itself is developed on Node 24. `pnpm check:consumer` holds the tarball to the lowest versions.
 
 On TypeScript 5.4, `pixi.js` 8.23.0 needs `skipLibCheck`: its own declarations use typed arrays with a type argument, which TypeScript knows from 5.7 on. The declarations of pixi-marrow pass with `skipLibCheck` on and off.
 
-On Node 20, `import 'pixi.js'` fails, because pixi.js reads `navigator` when it loads. So the entry points `pixi-marrow`, `pixi-marrow/debug` and `pixi-marrow/diagnose` load in Node from version 21 on. `pixi-marrow/core`, `/optimize`, `/bake`, `/perf` and the command line tool run on Node 20.
+Every entry point imports in Node 24. The entry points `pixi-marrow`, `pixi-marrow/debug` and `pixi-marrow/diagnose` import pixi.js, and they are for a browser. `pixi-marrow/core`, `/optimize`, `/bake`, `/perf` and the command line tool are for Node too.
 
 ## Security
 

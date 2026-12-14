@@ -21,12 +21,12 @@ function run(args: readonly string[], before: readonly string[] = []) {
 }
 
 describe('the pixi-marrow binary', () => {
-    it('ends with one line on a Node below 20, before it loads the package', () => {
+    it('ends with one line on a Node below 24, before it loads the package', () => {
         // a module that runs first and states the version of an old Node
         const old = `data:text/javascript,Object.defineProperty(process.versions,'node',{value:'18.20.8'})`;
         const { status, stdout, lines } = run(['info', 'hero.skel'], ['--import', old]);
 
-        expect(lines).toEqual(['pixi-marrow: this tool needs Node 20 or newer, and this is Node 18.20.8.']);
+        expect(lines).toEqual(['pixi-marrow: this tool needs Node 24 or newer, and this is Node 18.20.8.']);
         expect(stdout).toBe('');
         expect(status).toBe(1);
     });
