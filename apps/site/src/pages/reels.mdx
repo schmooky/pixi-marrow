@@ -19,9 +19,53 @@ The grid is five reels of three rows, with ten paylines. Each symbol is a skelet
 
 `Perf` changes the preset of every skeleton. The preset sets how often a skeleton off the screen updates. `Skinning` puts the vertices into the vertex shader of the mesh mode. `Draw calls` counts the calls of the last frame.
 
-## A reel symbol on pixi-marrow
+## Spine symbols of pixi-reels
 
-[pixi-reels](https://pixi-reels.schmooky.dev) asks a symbol to show an id and to play its beats. Its own Spine symbol uses the official runtime. This one makes a `MarrowSpine` per id and keeps it.
+[pixi-reels](https://pixi-reels.schmooky.dev) spins the reels. From its version 5, its own Spine symbols draw with pixi-marrow. They are on the subpath `pixi-reels/spine`, so a game without Spine leaves pixi-marrow out of its bundle.
+
+```bash
+npm install pixi-reels gsap pixi-marrow pixi.js
+```
+
+pixi-reels moves its reels with `gsap`, a peer dependency. It names `pixi-marrow` as an optional peer dependency, with a range of versions. Check that the range of your pixi-reels holds your pixi-marrow:
+
+```bash
+npm info pixi-reels peerDependencies
+```
+
+When the range does not hold your version, take a pixi-marrow version inside the range or a newer pixi-reels.
+
+This is the setup with pixi-reels 6.1. `builder` is the `ReelSetBuilder` of the game.
+
+```ts
+import { Assets } from 'pixi.js';
+import { registerMarrowAssets } from 'pixi-marrow';
+import { SpinePool, SpineReelSymbol } from 'pixi-reels/spine';
+
+registerMarrowAssets(); // once, before the first Spine file loads through Assets
+await Assets.load([
+    { alias: 'wild', src: '/symbols/wild.skel' },
+    { alias: 'symbols', src: '/symbols/symbols.atlas' },
+]);
+
+const pool = new SpinePool({ spine: { ticker: app.ticker, perf: 'balanced' } });
+const spineMap = { wild: { skeleton: 'wild', atlas: 'symbols' } };
+
+builder.symbols((registry) => {
+    registry.register('wild', SpineReelSymbol, { spineMap, pool, autoPlayLanding: true });
+});
+```
+
+- `SpineReelSymbol` shows one skeleton for each symbol id. It plays the animations `idle`, `landing`, `win`, `disintegration` and `blur`, and its options change those names.
+- `SpinePool` keeps the instances of each skeleton, and every symbol with the pool shares them. The game owns the pool: call `pool.destroy()` when the reels end.
+- The `spine` option takes the options of `MarrowSpine` without `autoUpdate`. The symbol turns `autoUpdate` on for the instance that shows.
+- `symbol.spine` is the `MarrowSpine` on the screen, or `null` between two symbols.
+
+The docs of pixi-reels have the reel side. The [agent skill](https://github.com/schmooky/pixi-marrow/blob/main/packages/pixi-marrow/skills/pixi-marrow/references/reels.md) of pixi-marrow has the settings, the outlines and the tests in Node.
+
+## The symbol of this example
+
+The example above plays the beats of the game Bzzz: `blur_in`, `blur_out`, `landing`, `idle`, `win` and `disable`. `SpineReelSymbol` has other beats. So the example has a symbol class of its own, on the base class `ReelSymbol` of pixi-reels. It makes a `MarrowSpine` per id and keeps it.
 
 <Snippet source={symbol} regions="activate" />
 
@@ -33,4 +77,21 @@ The whole symbol is `src/previews/reel-symbol.ts` of the site, in the repository
 
 ## What a spin costs
 
-While a reel spins, its symbols move. In the batched mode the runtime then places the vertices of each moving symbol again in every frame, also for a symbol whose pose rests. A reel container that is a render group moves on the GPU and removes that work. [Performance caveats](/performance/caveats/#a-parent-that-moves-or-fades) shows the code.
+pixi-reels places each symbol of a spinning reel again in every frame. In the batched mode the runtime then places and uploads the vertices of each skeleton on that reel in every frame. That holds also for a skeleton whose pose rests. It is rule [MARROW001](/performance/rules/#marrow001).
+
+- A render group on the reel container does not change that, because the symbols move inside it.
+- A symbol that plays an animation while its reel spins places its vertices in every frame anyway. `blur_in` of this example is such an animation.
+- For a symbol that rests during the spin, pixi-reels 6.1 has `StaticSpinSymbol`. It shows a snapshot of the symbol while the reel spins, and the skeleton waits.
+- `renderMode: 'mesh'` moves a skeleton on the GPU, at the price of draw calls of its own. Read `hero.stats.drawCalls` before you keep it.
+
+```ts
+import { SpinTextureCache, StaticSpinSymbol } from 'pixi-reels';
+
+const cache = new SpinTextureCache({ renderer: app.renderer }); // one for each reel set
+registry.register('wild', StaticSpinSymbol, {
+    createInner: () => new SpineReelSymbol({ spineMap, pool }),
+    cache,
+});
+```
+
+[Performance caveats](/performance/caveats/#a-parent-that-moves-or-fades) explains the cause and shows where a render group helps.

@@ -1,18 +1,21 @@
 ---
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { atStage, withFacts } from '../lib/content';
 import { SITE_ROOT, sourceOf } from '../lib/routes';
 
 /*
  * The structured data of a page of questions, as a schema.org `FAQPage` in a JSON-LD block. It
  * reads the source of the page that uses it. Each heading of the second level that ends with a
  * question mark is a question, and the first paragraph after it is the answer. So the block
- * always says what the page says, and nobody keeps a second copy of the answers.
+ * always says what the page says, and nobody keeps a second copy of the answers. A fact that the
+ * page writes as `{facts.a.b}` gets its value here too, and a `<Stage>` block shows at its stage
+ * only.
  */
 
-/** A paragraph of Markdown as plain text: no links, no code marks, no bold marks. */
+/** A paragraph of Markdown as plain text: no links, no code marks, no bold marks, and each fact as its value. */
 function plain(text: string): string {
-    return text
+    return withFacts(text)
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
         .replace(/[`*]/g, '')
         .replace(/\s+/g, ' ')
@@ -20,7 +23,7 @@ function plain(text: string): string {
 }
 
 const file = sourceOf(Astro.url.pathname);
-const body = file === undefined ? '' : readFileSync(join(SITE_ROOT, file), 'utf8');
+const body = file === undefined ? '' : atStage(readFileSync(join(SITE_ROOT, file), 'utf8'));
 const questions = body
     .split(/^## /m)
     .slice(1)

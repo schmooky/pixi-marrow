@@ -1,0 +1,134 @@
+---
+layout: ../layouts/Docs.astro
+title: Versions and support
+description: What a version number of pixi-marrow promises from 1.0.0 on, and how an API goes away. The supported versions of PixiJS, Spine, TypeScript and Node.
+---
+
+import facts from '../../../../scripts/facts.json';
+import Stage from '../components/Stage.astro';
+
+<Stage is="before-1.0">
+
+pixi-marrow is version {facts.version.full} today, before 1.0. Before 1.0, a minor version can change an API, and [Changelog](/changelog/) names each such change. This page says what holds from version 1.0.0 on. It also says what the package supports and what the project tests today.
+
+</Stage>
+<Stage is="stable">
+
+pixi-marrow is version {facts.version.full}. This page says what a version number promises and what is outside the promise. It also says what the package supports and what the project tests today.
+
+</Stage>
+
+## What a version number means
+
+From 1.0.0 on, pixi-marrow follows [semantic versioning](https://semver.org/). A version has three numbers: major, minor and patch.
+
+| Step | Example | What it can hold |
+|---|---|---|
+| Patch | 1.0.0 to 1.0.1 | Fixes. No new API, and no API changes or goes away. |
+| Minor | 1.0.1 to 1.1.0 | New exports, new options and new values of an option. Deprecations. A higher floor of pixi.js, TypeScript or Node. Fixes. |
+| Major | 1.1.0 to 2.0.0 | An API that changes or goes away. A Spine version that goes away. |
+
+The promise covers these parts:
+
+- Each export of each entry point, with its signature. The [API reference](/api/) lists them.
+- Each option, with its values and its default.
+- The codes of `MarrowError`. Code can branch on them.
+- The ids of the performance rules, such as `MARROW001`. An id that the project retires stays reserved.
+- The commands and the flags of the `pixi-marrow` command line tool.
+- The poses. They equal the poses of the official `spine-core` of the Spine version of the file, to the bit.
+
+A fix can change what a game shows. The official runtime is the specification of pixi-marrow. So a difference from the official runtime is a bug, and its fix comes in a patch. That holds also when a game relied on the old result.
+
+## Outside the promise
+
+These parts can change in a minor version or in a patch. The changelog names each such change.
+
+**The experimental API.** A member with the tag `@experimental` in its TSDoc is not stable. These members are experimental:
+
+- `hero.engine`, the pose engine of a display object, with the types `PoseEngine` and `PoseEngineFactory`.
+- `asset.createEngine`, which makes the pose engines of an asset.
+- The types `TrackField` and `TrackFields`. They name the fields of the official `TrackEntry` for the `entry` option and for `track.configure`.
+- The classes `SpineLinks` and `SpinePhysics`. `MarrowSpine` extends them. Call their members on a `MarrowSpine`, and do not name the two classes in your code.
+- `hero.perfSettings.given`.
+
+Keep a use of an experimental member in one small module. Read the changelog before each update.
+
+**What no entry point exports.** That is each private member, each file of `dist` and each name of a chunk. Import from the entry points only.
+
+**The texts.** The text of an error or of a console warning can change. Read `code`, `fix` and the other fields of a `MarrowError`, not its message.
+
+**Files that the tools write.** The bytes that `encodeBakedClips` writes carry a format number. `decodeBakedClips` reads one format number only, and throws a `MarrowError` for a file with another one. The outlines file of `pixi-marrow outlines` has a format version too, and the runtime refuses a file with another one. A minor version can raise each number. So make these files again with the version of the package that the game ships.
+
+**What `auto` picks.** A setting with the value `auto` lets the runtime decide, as `renderMode: 'auto'` does for the render mode. A minor version can change what the runtime picks. The poses stay the same.
+
+**Single pixels.** The poses are exact, and the picture is not. The pixel check of the repo compares each picture with the picture of the official Pixi runtime. It sets a limit for the difference. A version can change pixels inside that limit. An option that changes the picture more says so in its docs, as `tightMesh: 'on'` does.
+
+## How an API goes away
+
+From 1.0.0 on, an API goes away in three steps:
+
+1. A minor version marks it with `@deprecated` in its TSDoc. The tag names what to use.
+2. The changelog of that minor version names the API and what to use.
+3. A later major version removes it. The changelog of that version lists it as a breaking change.
+
+The next major version is the earliest version that can remove it. Until then the API works as before. An editor shows a deprecated call with a line through its name.
+
+## Supported versions
+
+"Supported" means that the project fixes a bug that shows there. "Tested today" means that a check of the repository runs on it. [Good to know](/good-to-know/#versions) says how each check runs.
+
+| What | Supported | Tested today |
+|---|---|---|
+| pixi.js | Version 8, from {facts.floor.pixi} | {facts.floor.pixi} in each run of CI. The newest version once a week. |
+| Spine data | Exports of 4.1, 4.2 and 4.3, as `.json` and `.skel` | 4.1.17, 4.1.20, 4.2.22, 4.2.43 and 4.3.75-beta |
+| TypeScript | From {facts.floor.typescript} | {facts.floor.typescript} and the newest version, in CI |
+| Node | From {facts.floor.node} | 20, 22 and 24, in CI |
+| Browsers | A browser with WebGL2, WebGPU, WebGL1 or a 2D canvas | Chrome on a desktop |
+
+**pixi.js.** The repository develops on pixi.js {facts.floor.pixi}, and each run of CI tests on it. Once a week a workflow runs the tests and the pixel check on the newest pixi.js 8. It also runs them on a pre-release of pixi.js that is ahead of that version. The runtime reads some private fields of Pixi. A new minor version of pixi.js can move them, and pixi-marrow then needs a new version too.
+
+**TypeScript.** The floor is for the types of the package. The package itself is JavaScript and needs no TypeScript. CI installs the packed package into a new project and compiles its declarations with TypeScript {facts.floor.typescript} and with the newest version. With a TypeScript before 5.7, set `skipLibCheck`: the declarations of pixi.js {facts.floor.pixi} need 5.7. The declarations of pixi-marrow need no `skipLibCheck`.
+
+**Node.** The floor is for the `pixi-marrow` command line tool and for the entry points that run in Node. Those are `pixi-marrow/core`, `pixi-marrow/bake` and `pixi-marrow/optimize`. CI runs them from the packed package on Node 20, 22 and 24, and it runs the command line tool on Linux and on Windows. An entry point that imports pixi.js is for a browser. Work on the repository itself needs Node {facts.floor.nodeRepo}.
+
+**Browsers.** Each check of the project runs in Chrome on a desktop. The pixel check runs in headless Chrome, on an Apple M4 and in a workflow on a macOS runner with a GPU. No check runs on Safari, on Firefox or on a phone. The project expects pixi-marrow to work there, and it has no proof yet.
+
+A minor version can raise a floor. A patch never does. The changelog names the new floor.
+
+## Spine data
+
+pixi-marrow plays exports of Spine 4.1, 4.2 and 4.3. The official `spine-core` of each version is the specification. The parity suite compares the poses with `spine-core` {facts.official.core41}, {facts.official.core42} and {facts.official.core43}.
+
+All fixtures of 4.3 come from one beta export, 4.3.75-beta. No fixture comes from a final 4.3 editor yet. So the format of 4.3 can still move. When it moves, these rules hold:
+
+1. pixi-marrow follows the newest official runtime of 4.3. The parity suite moves to that runtime, and the reader and the pose engine of 4.3 change with it.
+2. That change comes in a minor version, also after 1.0.0. The changelog names the official version that the package follows from then on.
+3. pixi-marrow keeps no second reader for an older export of 4.3. A file that the newest official runtime does not read can stop to load. Export it again from the Spine editor.
+
+A new Spine version, such as 4.4, comes in a minor version of pixi-marrow. A Spine version goes away in a major version only. Spine 3.8 and 4.0 are not planned.
+
+## Fixes for older versions
+
+Only the newest version on npm under the tag `latest` gets fixes. After 1.0.0 that is the newest version 1.
+
+A version with a pre-release part, such as `1.0.0-rc.0`, has the npm tag `next`. `npm install pixi-marrow` does not take it. It makes no promise, and the next pre-release can change an API.
+
+The versions 0.x get no fixes after 1.0.0. That holds for a security problem too. A game on a 0.x version updates to version 1 to get a fix. [Changelog](/changelog/) lists what changed on the way.
+
+## Report a security problem
+
+Report a security problem in private, and not in a public issue. A public issue tells everyone before a fix exists. [SECURITY.md](https://github.com/schmooky/pixi-marrow/blob/main/SECURITY.md) of the repository says how to report it and what counts.
+
+pixi-marrow reads skeleton files and atlas files, and a game can load them from a server. So a file that makes a reader hang counts as a vulnerability. A file that makes a reader use memory without limit counts too. A file that fails with a `MarrowError` does not count. A fuzz job of the repository feeds damaged files to the readers on each pull request and each night.
+
+## How a version comes out
+
+A workflow of the repository publishes each version from a runner of GitHub. The owner starts it by hand and approves the publish. npm trusts that workflow as a trusted publisher, so the repository holds no npm token.
+
+A version from the workflow carries a provenance statement. It names the commit and the workflow run that built the package. This command checks the statements of what a project installed:
+
+```bash
+npm audit signatures
+```
+
+The versions up to 0.4.0 were published by hand and carry no statement. From 0.2.0 on, each version has a git tag: `v` and the version, such as `v0.4.0`.

@@ -8,7 +8,9 @@ The commands use the `gh` command line tool with an account that has admin acces
 
 ## 1. Tell npm to trust the release workflow
 
-The release workflow never published. Its runs of 2026-11-21 and 2026-12-08 failed with `E404 Not Found - PUT https://registry.npmjs.org/pixi-marrow`. npm did not trust the run. The head of `.github/workflows/release.yml` says how that was found.
+Done on 2026-12-14. A run of `release.yml` with `trust-only` then showed that npm trusts the workflow. Do this step again only when a run fails in the step `npm trusts this run`.
+
+Before that, the release workflow never published. Its runs of 2026-11-21 and 2026-12-08 failed with `E404 Not Found - PUT https://registry.npmjs.org/pixi-marrow`. npm did not trust the run. The head of `.github/workflows/release.yml` says how that was found.
 
 1. Sign in to npmjs.com as the owner of the package.
 2. Open `https://www.npmjs.com/package/pixi-marrow/access`.

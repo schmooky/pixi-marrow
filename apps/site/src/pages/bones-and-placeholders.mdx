@@ -32,6 +32,8 @@ With **follow**, the star moves with a bone but stays where it was in Pixi's dis
 
 A slot holds one container, and it shows on an empty slot too. That is what a placeholder slot of a rig is for. `detach` removes the container from the slot.
 
+A container that the game gives another parent, or removes, is detached too. `hero.destroy({ children: true })` destroys the attached containers with the skeleton. `hero.removeChildren()` removes what the game added, and the skeleton still draws.
+
 <Snippet source={more} regions="options" />
 
 `followAttachment` hides the container while the slot shows no attachment. `followColor` tints it with the color of the slot.
@@ -46,11 +48,13 @@ Each attached slot costs one more draw call, plus the draw calls of the containe
 
 The container stays where it is in the display list, and `follow` costs no draw call. `unfollow` ends it. For a container that is not a child of the skeleton, `follow` warns once in the console.
 
+`follow` and `attach` throw a `MarrowError` for the skeleton itself and for a parent of it. They also throw for a container that follows a bone or is attached already, on this skeleton or on another one.
+
 ## Read and write a bone
 
 <Snippet source={source} regions="bone" />
 
-`bone` returns the handle of a bone, the same object at every call. `worldX`, `worldY` and `worldRotation` are read-only. They say where the bone is in the skeleton after the last update, with y pointing down as in Pixi.
+`bone` returns the handle of a bone, the same object at every call. `worldX`, `worldY` and `worldRotation` are read-only. They say where the bone is in the skeleton at the current time of the tracks, with y pointing down as in Pixi. For a hidden skeleton, the handle poses first when the ticker left the pose behind.
 
 <Snippet source={more} regions="write" />
 

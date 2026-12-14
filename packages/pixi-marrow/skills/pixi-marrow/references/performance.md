@@ -6,8 +6,8 @@ A scene with skeletons is slow for one of five reasons: draw calls, CPU work, up
 
 ## What is automatic
 
-- **Skeletons share draw calls.** In the batched mode, skeletons of up to 1024 vertices that follow each other in the display list draw together. 200 instances of a small rig drew in one call in the bench.
-- **A skeleton at rest costs close to nothing.** When its animation ended, or it never played one, no timeline runs and nothing uploads. It wakes with the next `play`.
+- **Skeletons share draw calls.** In the batched mode, skeletons of up to <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices that follow each other in the display list draw together. 200 instances of a small rig drew in one call in the bench.
+- **A skeleton at rest is not posed again.** When its animation ended, or it never played one, no timeline runs and nothing uploads. It wakes with the next `play`.
 - **Slots that add stay in the batch.** Normal and additive slots share one blend state, because the runtime draws with premultiplied alpha.
 
 Three things end the rest of a skeleton. A skeleton with physics constraints simulates until a step changes nothing. In the batched mode, a parent that moves or fades makes the runtime write its vertices again. So does a skeleton that moves or fades itself.
@@ -17,10 +17,10 @@ Three things end the rest of a skeleton. A skeleton with physics constraints sim
 - A Pixi object, such as a sprite, a text or a graphic, between two skeletons in the draw order. A skeleton in the mesh mode also counts.
 - A `zIndex` of another object between those of two skeletons in a sorted container.
 - A slot that multiplies or screens, or a `blendMode` on the skeleton or a parent.
-- More atlas pages than one draw samples: up to 16 in a batch and 8 in a draw of the mesh mode. A device can sample fewer.
+- More atlas pages than one draw samples: up to <!-- fact:batch.pages -->16<!-- /fact --> in a batch and <!-- fact:mesh.pages -->8<!-- /fact --> in a draw of the mesh mode. A device can sample fewer.
 - A skeleton with a dark tint after one without. Keep the two kinds apart in the display list.
 - A container that `attach` put into a skeleton, and a mask or a filter.
-- A skeleton of more than 1024 vertices, which `auto` draws in the mesh mode.
+- A skeleton of more than <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices, which `auto` draws in the mesh mode.
 
 `hero.stats.drawCalls` counts the calls of one skeleton. In the batched mode they are the batches it draws in, which it shares.
 
@@ -55,7 +55,7 @@ Detect it with `hero.stats.transformReplaces` and `hero.stats.tintRewrites`, whi
 | Setting | `exact` | `balanced` | `fast` |
 |---|---|---|---|
 | `offscreen` | `update` | `throttle` | `pause` |
-| `updateRate` | `display` | `display` | `30`, for batched skeletons only |
+| `updateRate` | `display` | `display` | <!-- fact:presets.fast.updateRate -->30<!-- /fact -->, for batched skeletons only |
 | `tightMesh`, `skinning` | `auto` | `auto` | `auto` |
 | `bake`, `idleCache`, `lod`, `instancing` | `off` | `off` | `off` |
 
@@ -76,16 +76,16 @@ Each one is an option of `MarrowSpine.load`, `MarrowSpine.from` and `new MarrowS
 
 | Setting | Values, default first | What it does | What it costs |
 |---|---|---|---|
-| `offscreen` | `update`, `throttle`, `pause` | Off the screen, `throttle` poses 4 times a second. `pause` poses and draws nothing, while tracks, events and `finished` go on. | It reads the bounds in each render. |
+| `offscreen` | `update`, `throttle`, `pause` | Off the screen, `throttle` poses <!-- fact:offscreen.throttleRate -->4<!-- /fact --> times a second. `pause` draws nothing and does not pose an animation that plays alone on track 0. Tracks, events and `finished` go on. | It reads the bounds in each render. |
 | `updateRate` | `display`, or poses per second | Poses at that rate in an even rhythm, with the time that passed. | Motion steps. No memory. |
-| `lod` | `off`, `auto` | Skips physics and deform while the skeleton is smaller than 96 pixels on the stage. Both return at 120 pixels. | Meshes of a small skeleton show their setup shape. |
-| `idleCache` | `off`, `auto` | Draws a skeleton that rested for 30 updates as one image, until it changes. | 4 bytes per pixel of its box. Two instruction builds per image. Often slower for small symbols. |
+| `lod` | `off`, `auto` | Skips physics and deform while the skeleton is smaller than <!-- fact:lod.below -->96<!-- /fact --> pixels on the stage. Both return at <!-- fact:lod.back -->120<!-- /fact --> pixels. | Meshes of a small skeleton show their setup shape. |
+| `idleCache` | `off`, `auto` | Draws a skeleton that rested for <!-- fact:idleCache.waitUpdates -->30<!-- /fact --> updates as one image, until it changes. | 4 bytes per pixel of its box. Two instruction builds per image. Often slower for small symbols. |
 | `tightMesh` | `auto`, `on`, `off` | With outlines, `on` draws each region as a polygon around its visible pixels. | 13 to 94 percent more vertices on the bench rigs. Some pixels move by 1 of 255 levels. |
 | `occlusion` | `auto`, `off` | With outlines, skips a slot behind the opaque part of a later slot. Exact. | A search once in 4 to 64 updates. It is no setting of `perf`. |
-| `bake` | `off`, `auto`, a list of names | Plays an animation that plays alone on track 0 from frames baked at 60 per second. | 23 KB to 0.9 MB per animation and skin. At most 4 MB per skeleton by default. |
+| `bake` | `off`, `auto`, a list of names | Plays an animation that plays alone on track 0 from frames baked at <!-- fact:bake.fps -->60<!-- /fact --> per second. | 23 KB to 0.9 MB per animation and skin. At most 4 MB per skeleton by default. |
 | `skinning` | `auto`, `cpu`, `gpu` | `gpu` places the vertices of the mesh mode in the vertex shader. `auto` is `cpu`. | Two small textures per skeleton. Not on WebGL1. No effect in the batched mode. |
 | `instancing` | `off`, `auto`, `on` | With the mesh mode and `skinning: 'gpu'`, draws instances of one rig that follow each other in one call. | The GPU runs the vertices of every attachment of every slot. |
-| `renderMode` | `auto`, `batched`, `mesh` | `auto` batches up to 1024 vertices and gives a larger skeleton meshes of its own. | `mesh` takes one draw call or more per instance. |
+| `renderMode` | `auto`, `batched`, `mesh` | `auto` batches up to <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices and gives a larger skeleton meshes of its own. | `mesh` takes one draw call or more per instance. |
 
 When each one pays:
 
@@ -150,9 +150,11 @@ An instance plays a clip from `addBakedClips` when its `bake` is `auto` or lists
 | `clips`, `maskDraws` | 0 unless the rig clips. |
 | `coveredSlots`, `tightRanges` | Above 0 once outlines work. |
 
-`await hero.perf.report()` returns one row per decision of the runtime, each with `feature`, `value` and `reason`. The first rows are `perf`, `pacing`, `renderMode`, `instancing`, `motion`, `links`, `drawCalls`, `blend`, `pages` and `clipping`. Then come `tightMesh`, `occlusion`, `outlines`, `darkTint`, `physics`, `bake`, `constraints`, `bones`, `slots`, `vertices`, `uploads` and `layout`. A row about a rule also has `rule` and `docs`. The report reads one instance, so it does not show what a parent costs. Read `transformReplaces`, `tintRewrites` and `frameBytes` for that.
+`await hero.perf.report()` returns one row per decision of the runtime, each with `feature`, `value` and `reason`. The first rows are `perf`, `pacing`, `renderMode`, `instancing`, `motion`, `links`, `drawCalls`, `blend`, `pages` and `clipping`. Then come `tightMesh`, `occlusion`, `outlines`, `darkTint`, `physics`, `bake`, `constraints`, `bones`, `slots`, `vertices`, `uploads` and `layout`. A row about a rule also has `rule` and `docs`.
 
-`await hero.perf.memory()` returns `shared`, `baked`, `bakeBudget`, `instance`, `gpu`, `gpuBuffers` and `gpuTextures` in bytes. The page textures of the atlas are not in it.
+The report reads one instance. Its `motion` row names a parent that moved or faded, which is rule MARROW001 or MARROW002. It does not show what other parents cost. Read `transformReplaces`, `tintRewrites` and `frameBytes` for that.
+
+`await hero.perf.memory()` returns `shared`, `baked`, `bakeBudget`, `instance`, `gpu`, `gpuBuffers` and `gpuTextures` in bytes. `gpuTextures` counts the page textures of the atlas: 4 bytes per pixel for every mip level. All instances of the asset share them, so count it once for each asset.
 
 `hero.pacingStatus()` returns `rate`, `offscreen`, `hidden`, `size` and `reduced`: how often the skeleton updates now, and why.
 
@@ -175,6 +177,7 @@ The entry `pixi-marrow/diagnose` reads every skeleton below a root as plain data
 4. Run `watching.report().hits`. It adds the causes that show over time, such as a parent that moves. Read the `warn` hits first.
 5. Apply each `fix` to the display object that `cause` names. Open `docs` when the fix is not clear.
 6. Run `watching.report()` again after some frames. Each report starts from the one before, so a fixed hit no longer shows.
+7. Run `watching.stop()` when the watch is done. It removes the listeners of the watch.
 
 | Member of a hit | Meaning |
 |---|---|
@@ -235,7 +238,7 @@ The ids are stable. `node_modules/pixi-marrow/perf-rules.json` holds them as dat
 | MARROW025 | warn | two looks | A Spine 4.3 track changes its animation faster than the mix | Let a mix end before the next change, or change with `mix: 0` |
 | MARROW027 | warn | one look | A skeleton draws more than 256 images in a frame on the Canvas renderer | WebGL or WebGPU where the device has one. On Canvas, fewer skeletons with meshes at a time, or rigs of regions |
 
-Version 0.2.0 retired the id MARROW026, and it stays reserved.
+The catalogue has <!-- fact:rules.count -->26<!-- /fact --> rules, from <!-- fact:rules.first -->MARROW001<!-- /fact --> to <!-- fact:rules.last -->MARROW027<!-- /fact -->. Version 0.2.0 retired the id MARROW026, and it stays reserved.
 
 ## Other causes without a rule
 

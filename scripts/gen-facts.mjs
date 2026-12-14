@@ -14,6 +14,10 @@
  *
  *   Skeletons of up to <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices share draw calls.
  *
+ * The targets are README.md, AGENTS.md and the guides for coding agents that ship with the
+ * package: every Markdown file of packages/pixi-marrow/agent and packages/pixi-marrow/skills. So
+ * the version of the package in them moves with a release.
+ *
  * The facts also go to scripts/facts.json, which a page of the site can import. A page that
  * imports a value needs no marker.
  *
@@ -24,13 +28,27 @@
  *
  * usage: pnpm build && node scripts/gen-facts.mjs [--check]
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectFacts, ENTRY_POINTS, presetTable, STATUS } from './facts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const TARGETS = ['README.md', 'AGENTS.md'];
+
+/** Every Markdown file under a folder of the repo, by its path from the root, in a fixed order. */
+function markdownIn(folder) {
+    return readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => `${folder}/${file.replaceAll('\\', '/')}`)
+        .sort();
+}
+
+const TARGETS = [
+    'README.md',
+    'AGENTS.md',
+    ...markdownIn('packages/pixi-marrow/agent'),
+    ...markdownIn('packages/pixi-marrow/skills'),
+];
 const JSON_PATH = 'scripts/facts.json';
 /** Blocks that a file must hold. The others are written where a file has their markers. */
 const REQUIRED = ['status', 'entry-points'];
@@ -132,5 +150,5 @@ if (!existsSync(jsonPath) || readFileSync(jsonPath, 'utf8') !== json) {
 for (const error of errors) console.error(`gen-facts: ${error}`);
 if (errors.length) process.exit(1);
 console.log(
-    `gen-facts: ${[...TARGETS, JSON_PATH].join(', ')} ${check ? 'are current' : 'written'} (${used.size} blocks, ${inline} values in sentences)`,
+    `gen-facts: ${TARGETS.length} Markdown files and ${JSON_PATH} ${check ? 'are current' : 'written'} (${used.size} blocks, ${inline} values in sentences)`,
 );

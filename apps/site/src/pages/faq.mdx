@@ -6,11 +6,13 @@ description: Short answers about pixi-marrow, a Spine runtime for PixiJS v8. Ver
 
 import FaqData from '../components/FaqData.astro';
 import Snippet from '../components/Snippet.astro';
+import Stage from '../components/Stage.astro';
+import facts from '../../../../scripts/facts.json';
 import source from '../snippets/faq.ts?raw';
 
 <FaqData />
 
-Each answer starts with the short form. The links lead to the page with the details. The facts are those of the `main` branch on 15 November 2026.
+Each answer starts with the short form. The links lead to the page with the details. The versions and the sizes come from the `main` branch at each build of the site. The measured times are from 15 November 2026.
 
 ## Is pixi-marrow a drop-in replacement for spine-pixi-v8?
 
@@ -26,11 +28,13 @@ An export of Spine 4.0 or earlier does not load. The runtime reads the version f
 
 ## Which PixiJS versions does pixi-marrow need?
 
-pixi-marrow needs PixiJS 8.23 or later. `pixi.js` is its one required peer dependency.
+pixi-marrow needs PixiJS {facts.floor.pixiShort} or later. `pixi.js` is its one required peer dependency.
+
+[Versions and support](/policy/) lists every supported range: PixiJS, Spine, TypeScript, Node and browsers.
 
 ## Does pixi-marrow work with PixiJS v7?
 
-No. pixi-marrow needs PixiJS 8.23 or later and does not run on PixiJS v7.
+No. pixi-marrow needs PixiJS {facts.floor.pixiShort} or later and does not run on PixiJS v7.
 
 For PixiJS v7 and earlier there is [pixi-spine](https://github.com/pixijs-userland/spine). Its README names Spine 3.7, 3.8, 4.0 and 4.1.
 
@@ -50,7 +54,7 @@ Canvas: yes, in a mode of its own. The 2D context draws one image for each regio
 
 With pixi-marrow, one draw call can hold many skeletons: 200 instances of a small rig drew in 1 draw call in the bench.
 
-A draw call is one command from the CPU to the GPU to draw triangles. The runtime batches a skeleton of up to 1024 vertices with the skeletons next to it in the display list. A larger skeleton gets meshes of its own, which is one draw call per instance or more.
+A draw call is one command from the CPU to the GPU to draw triangles. The runtime batches a skeleton of up to {facts.batch.autoVertices} vertices with the skeletons next to it in the display list. A larger skeleton gets meshes of its own, which is one draw call per instance or more.
 
 `hero.stats.drawCalls` says how many draw calls one skeleton takes. [Benchmarks](/benchmarks/) has the counts for five rigs, next to the official runtime.
 
@@ -60,9 +64,9 @@ Most often because something ends a batch. These are the common causes:
 
 - A Pixi object, such as a sprite or a text, lies between two skeletons in the draw order.
 - A slot multiplies or screens. A slot that adds does not end a batch.
-- The skeletons next to each other use more than 16 atlas pages.
-- `attach` put a container into a skeleton. It costs one draw call.
-- A skeleton has more than 1024 vertices, so it draws in the mesh mode.
+- The skeletons next to each other use more than {facts.batch.pages} atlas pages.
+- `attach` put a container into a skeleton. Each attached slot costs one more draw call, and the container costs its own draw calls.
+- A skeleton has more than {facts.batch.autoVertices} vertices, so it draws in the mesh mode.
 - A skeleton in the mesh mode has a clipping attachment.
 - Skeletons with a dark tint and without one alternate in the draw order.
 
@@ -84,18 +88,22 @@ Pixi applies the transform and the alpha of a render group on the GPU. The skele
 
 ## How big is pixi-marrow?
 
-The import of `MarrowSpine` is 31 kB gzipped, and a game loads about 72 to 74 kB before its first skeleton shows.
+The import of `MarrowSpine` is {facts.size.root} kB gzipped, and a game loads about {facts.size.first.least} to {facts.size.first.most} kB before its first skeleton shows.
 
 The rest loads on demand:
 
 | Code | Gzipped | Loads when |
 |---|---|---|
-| The import of `MarrowSpine` | 31 kB | The game starts |
-| A reader of skeleton files | 8.6 to 9.1 kB | The first file of that format and version loads |
-| The pose engine for 4.1 and 4.2 | 32 kB | The first 4.1 or 4.2 skeleton loads |
-| The pose engine for 4.3 | 34 kB | The first 4.3 skeleton loads |
-| The mesh mode | 18 kB | A skeleton draws in the mesh mode |
-| Clipping | 7.4 kB | A skeleton has a clipping attachment |
+| The import of `MarrowSpine` | {facts.size.root} kB | The game starts |
+| The reader of 4.1 and 4.2 JSON files | {facts.size.readers.json42} kB | The first such file loads |
+| The reader of 4.1 and 4.2 binary files | {facts.size.readers.binary42} kB | The first such file loads |
+| The reader of 4.3 JSON files | {facts.size.readers.json43} kB | The first such file loads |
+| The reader of 4.3 binary files | {facts.size.readers.binary43} kB | The first such file loads |
+| The pose engine for 4.1 and 4.2 | {facts.size.engines.legacy} kB | The first 4.1 or 4.2 skeleton loads |
+| The pose engine for 4.3 | {facts.size.engines.v43} kB | The first 4.3 skeleton loads |
+| The mesh mode | {facts.size.meshMode} kB | A skeleton draws in the mesh mode |
+| Clipping | {facts.size.clipping} kB | A skeleton has a clipping attachment |
+| The canvas mode | {facts.size.canvasMode} kB | A Canvas renderer draws a skeleton |
 
 The package has no dependencies and does not ship `spine-core`. That is more code than the official runtime of one Spine version: [Compare runtimes](/compare/spine-pixi-v8/) has both numbers.
 
@@ -119,17 +127,27 @@ This page does not explain the licence. Read the [README](https://github.com/sch
 
 ## Is pixi-marrow production ready?
 
-Not yet, by its own label: pixi-marrow is version `0.2.0`, before 1.0.
+<Stage is="before-1.0">
+
+Not yet, by its own label: pixi-marrow is version {facts.version.full}, before 1.0.
+
+</Stage>
+<Stage is="stable">
+
+pixi-marrow is version {facts.version.full}, a stable version. Decide with the limits of this list.
+
+</Stage>
 
 What that means today:
 
-- An API can change or go in the next minor version. [Changelog](/changelog/) names each such change.
+- {facts.version.promise} [Changelog](/changelog/) names each change.
 - Only the newest version on npm gets fixes.
 - The numbers for speed come from one desktop machine. Numbers for phones do not exist yet.
-- CI does not run the pixel check against the official runtime, because its runners have no GPU. The maintainer runs it on a local machine.
+- The checks run in Chrome on a desktop only. No check runs on Safari, on Firefox or on a phone.
+- A workflow runs the pixel check against the official runtime on a macOS runner with a GPU, for a pull request that changes the picture.
 - The parity suite runs in CI. It compares each pose with the official `spine-core` of the same Spine version, and they must be equal to the bit.
 
-[Compare runtimes](/compare/spine-pixi-v8/) lists what the official runtime has and pixi-marrow does not.
+[Versions and support](/policy/) says what a version number promises from 1.0.0 on. [Compare runtimes](/compare/spine-pixi-v8/) lists what the official runtime has and pixi-marrow does not.
 
 ## How do I use pixi-marrow with an AI coding agent?
 
@@ -152,3 +170,5 @@ The form asks for these:
 5. The whole text of a `MarrowError`, with its code and its fix.
 
 Report a security problem in private. [SECURITY.md](https://github.com/schmooky/pixi-marrow/blob/main/SECURITY.md) says how.
+
+For a pull request, read [CONTRIBUTING.md](https://github.com/schmooky/pixi-marrow/blob/main/CONTRIBUTING.md) first. It says how to set up the repository and what a pull request must pass.

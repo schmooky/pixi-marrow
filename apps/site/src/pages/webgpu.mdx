@@ -4,10 +4,11 @@ title: Spine on PixiJS WebGPU
 description: pixi-marrow draws Spine skeletons on the WebGPU renderer of PixiJS v8. This page says what works, what differs from WebGL2 and what was measured.
 ---
 
+import facts from '../../../../scripts/facts.json';
 import Snippet from '../components/Snippet.astro';
 import source from '../snippets/webgpu.ts?raw';
 
-pixi-marrow draws Spine 4.1, 4.2 and 4.3 skeletons on the WebGPU renderer of PixiJS v8, from PixiJS 8.23. The game code is the same as on WebGL2. Both render modes, clipping, dark tint, the blend modes and the options work on both renderers.
+pixi-marrow draws Spine 4.1, 4.2 and 4.3 skeletons on the WebGPU renderer of PixiJS v8, from PixiJS {facts.floor.pixiShort}. The game code is the same as on WebGL2. Both render modes, clipping, dark tint, the blend modes and the options work on both renderers.
 
 ## Pick the renderer
 
@@ -34,7 +35,7 @@ With `preference: 'webgpu'`, Pixi uses WebGPU where the browser has it, and WebG
 | The idle cache | Yes | Yes |
 | A lost context comes back | Yes, checked | A lost device is not handled |
 
-The pixel check of the repo draws rigs with pixi-marrow and with the official runtime, on WebGL2 and on WebGPU. It compares the pixels in both render modes. The maintainer runs it on a local machine with `pnpm check:render`, because the CI runners have no GPU.
+The pixel check of the repo draws rigs with pixi-marrow and with the official runtime, on WebGL2 and on WebGPU. It compares the pixels in both render modes. The maintainer runs it on a local machine with `pnpm check:render`. A workflow of the repository runs it on a macOS runner with a GPU, for a pull request that changes the picture.
 
 ## What differs from WebGL2
 

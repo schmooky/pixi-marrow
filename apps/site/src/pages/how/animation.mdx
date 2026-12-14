@@ -55,9 +55,9 @@ During a mix, two animations apply at once. Over the time of the mix, the outgoi
 
 ## What pixi-marrow does
 
-pixi-marrow computes every value with the same arithmetic as the official runtime. Its poses equal the official ones to the bit. It finds keys the same way too, by a scan from the first key. A lookup reads 2.4 keys on average. In the measurements, a cursor that remembered the last key did not pay.
+pixi-marrow computes every value with the same arithmetic as the official runtime. Its poses equal the official ones to the bit. It finds the same keys too. It scans from the first key, and it searches a timeline of more than 32 keys by halves.
 
 What it skips is work that cannot change the picture:
 
 - The runtime skips an animation that would apply the same values as in the update before. That is an animation past its end, or one whose timelines all hold one value, such as `disable`.
-- The runtime poses a bone again only when its own values, its parent or the place of the skeleton changed. So a skeleton at rest costs close to nothing.
+- The runtime poses a bone again only when its own values, its parent or the place of the skeleton changed. So a skeleton at rest costs close to nothing. [Benchmarks](/benchmarks/) has the numbers of the scene `rest`.

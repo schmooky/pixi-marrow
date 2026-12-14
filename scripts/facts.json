@@ -1,4 +1,15 @@
 {
+  "version": {
+    "full": "0.4.0",
+    "short": "0.4",
+    "stage": "before-1.0",
+    "promise": "Before 1.0, a minor version can change an API."
+  },
+  "rules": {
+    "count": 26,
+    "first": "MARROW001",
+    "last": "MARROW027"
+  },
   "batch": {
     "autoVertices": 1024,
     "pages": 16
@@ -28,23 +39,36 @@
     "pixi": "8.23.0",
     "pixiShort": "8.23",
     "pixiSilk": "1.0.1",
-    "node": "24.0"
+    "node": "20",
+    "nodeRepo": "24",
+    "typescript": "5.4"
+  },
+  "official": {
+    "core41": "4.1.56",
+    "core42": "4.2.121",
+    "core43": "4.3.14",
+    "pixi42": "4.2.121",
+    "pixi43": "4.3.14"
   },
   "size": {
     "root": 33,
     "readers": {
-      "json42": 8.9,
-      "binary42": 9.1,
-      "json43": 8.6,
-      "binary43": 8.6
+      "json42": 9.3,
+      "binary42": 9.4,
+      "json43": 9,
+      "binary43": 8.9
     },
     "engines": {
-      "legacy": 32,
+      "legacy": 31,
       "v43": 34
     },
     "meshMode": 18,
-    "clipping": 7.4,
+    "clipping": 7.5,
     "canvasMode": 6.3,
+    "first": {
+      "least": 73,
+      "most": 75
+    },
     "limit": {
       "root": 33,
       "readers": {

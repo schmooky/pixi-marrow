@@ -46,6 +46,8 @@ A render group has a cost of its own. Pixi draws each render group with draw cal
 
 `renderMode: 'mesh'` is the other fix. A skeleton in the mesh mode keeps its vertices in its own space, and a parent moves it on the GPU. It then takes a draw call of its own.
 
+Up to version 0.4.0, a slot that showed again during such a fade kept its old tint in the batched mode. Later versions give it the tint of that moment.
+
 Rules: [MARROW001](/performance/rules/#marrow001) for a parent that moves, [MARROW002](/performance/rules/#marrow002) for a parent that fades.
 
 ## A structure that changes
@@ -220,9 +222,9 @@ Rule: [MARROW023](/performance/rules/#marrow023).
 
 **What you see.** A skeleton that never rests.
 
-**Why.** A physics constraint simulates in every update, also when the animation ended. So a skeleton with physics poses its bones and places its vertices in every frame.
+**Why.** A physics constraint simulates after the animation ended, until a step changes no bit of its state. Wind, gravity or a bone that moves keeps it from rest. Until then the skeleton poses its bones and places its vertices in every frame.
 
-**Detect.** The `physics` row of `perf.report()` lists the constraints and the mode. `stats.skips` does not grow.
+**Detect.** The `physics` row of `perf.report()` lists the constraints and the mode. `stats.skips` does not grow while a constraint moves.
 
 **Fix.** Set `hero.physics = 'none'` for a skeleton whose physics nobody sees. `lod: 'auto'` skips physics for a skeleton smaller than {facts.lod.below} pixels across.
 
@@ -235,12 +237,12 @@ Rule: [MARROW022](/performance/rules/#marrow022).
 **Why.** The ticker places no vertex for a skeleton that Pixi does not draw. That is one without a parent, or with `visible` false or an alpha of 0. Three cases still cost:
 
 - A skeleton that is visible and outside the screen updates in full with the default `offscreen: 'update'`.
-- An `update` that the game calls itself always does the whole work, also for a hidden skeleton.
+- An `update` that the game calls itself does the whole work, also for a hidden skeleton. Only `offscreen: 'pause'` and `'throttle'` hold it back.
 - A hidden skeleton with a mix or with several tracks still runs its timelines. Only one animation that plays alone on track 0 costs no pose work while hidden.
 
 <Snippet source={source} regions="hidden" />
 
-**Detect.** The `pacing` row of `perf.report()` says how often the skeleton updates and why. `pacingStatus().hidden` is true for a skeleton that counts as off the screen.
+**Detect.** The `pacing` row of `perf.report()` says how often the skeleton updates and why. `pacingStatus().hidden` is true for a skeleton that counts as off the screen. The runtime watches for that only with `offscreen: 'throttle'` or `'pause'`, or with `lod: 'auto'`. With the defaults, `hidden` is always false.
 
 **Fix.** Set `perf: 'balanced'` or `perf: 'fast'` for a scene with many skeletons outside the screen. Stop the animations of a skeleton in a pool. With `autoUpdate: false`, do not call `update` for a skeleton that is hidden.
 
@@ -270,7 +272,7 @@ Rule: [MARROW015](/performance/rules/#marrow015).
 
 **Why.** A page image takes its width times its height times 4 bytes on the GPU, whatever the size of its file. A page of 2048 by 2048 takes 16 MB, and one of 4096 by 4096 takes 64 MB. Mipmaps add a third. WebP and AVIF make the download smaller, not the texture.
 
-**Detect.** Add the pages of the atlases that the game holds at one time. `perf.memory()` does not count them: it counts the buffers and the small textures of one instance.
+**Detect.** Add the pages of the atlases that the game holds at one time. `perf.memory().gpuTextures` gives the bytes of the pages of one asset. Count it once for each atlas.
 
 <Snippet source={perf} regions="memory" />
 

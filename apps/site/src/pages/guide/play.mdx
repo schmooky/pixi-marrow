@@ -7,6 +7,7 @@ description: Start an animation, loop it, change its speed, stop it and hold a p
 import Diagram from '../../components/Diagram.astro';
 import Preview from '../../components/Preview.astro';
 import Snippet from '../../components/Snippet.astro';
+import facts from '../../../../../scripts/facts.json';
 import source from '../../snippets/guide-play.ts?raw';
 import life from '../../snippets/lifecycle.ts?raw';
 import names from '../../snippets/names.ts?raw';
@@ -40,7 +41,7 @@ A skeleton usually has one animation per state it can be in. The symbols of Bzzz
 npx pixi-marrow typegen coin.skel --out coin.names.ts --name CoinNames
 ```
 
-`typegen` writes every name of a skeleton as a TypeScript type. Run it at build time, when the animator exports the skeleton again. The command needs Node 24 or later.
+`typegen` writes every name of a skeleton as a TypeScript type. Run it at build time, when the animator exports the skeleton again. The command needs Node {facts.floor.node} or later. The types of the package need TypeScript {facts.floor.typescript} or later.
 
 <Snippet source={names} regions="type typed" />
 
@@ -68,7 +69,7 @@ The first second, all of them move. Then they part:
 
 <Diagram name="play-speed" lanes={3} timeline height={250} rows={0} caption="The same one-second move at speed 1, at speed 0.5, and with only its middle half played." />
 
-`speed` makes the playhead move faster or slower: at 0.5 the move takes two seconds. `start` and `end` play only a part of the animation, and a loop repeats that part only. `reverse` moves the playhead backwards. `timeScale` sets the speed of the whole skeleton, every track at once.
+`speed` makes the playhead move faster or slower: at 0.5 the move takes two seconds. `start` and `end` play only a part of the animation, and a loop repeats that part only. `reverse` moves the playhead backwards. `timeScale` sets the speed of the whole skeleton, every track at once. A speed below 0 throws, because the official runtime plays no time backward: use `reverse`.
 
 <Snippet source={source} regions="speed" />
 
@@ -77,6 +78,8 @@ The first second, all of them move. Then they part:
 <Snippet source={source} regions="stop" />
 
 `stop` removes the animation from a track, or from all tracks when you name none. Without a mix the pose stays as the track left it, because nothing changes it any more. With a mix the track fades out over that time, as an empty animation of the official runtime does. What the track keyed goes back to what the tracks below it give, or to the setup pose where they key nothing.
+
+`track.stop()` stops the whole track of that handle, with what is queued there. It does nothing once another animation took the place of its animation.
 
 ## Know when it ends
 
@@ -93,11 +96,13 @@ The first second, all of them move. Then they part:
 
 <Snippet source={source} regions="finished" />
 
+A call that throws changes nothing. `play`, `queue` and `stop` check each option before they change a track, so the tracks stay as they were.
+
 The promise never rejects. An animation that loops reaches no end by itself, so its `finished` resolves when something else ends it. An animation that another one replaced resolves when its mix out ends.
 
 ## What updates the skeleton
 
-By default a skeleton updates itself from `Ticker.shared` of Pixi, once per frame. Three options change that.
+By default a skeleton updates itself from `Ticker.shared` of Pixi, once per frame. Two options change that.
 
 <Snippet source={life} regions="ticker" />
 
@@ -105,9 +110,9 @@ The `ticker` option names another ticker. With `app.ticker`, the `speed`, the `m
 
 <Snippet source={life} regions="manual" />
 
-With `autoUpdate: false` the game calls `update` itself, with the seconds that passed. Use it for a game with its own clock, and in Node, which has no animation frames. `update` throws for seconds that are not a finite number.
+With `autoUpdate: false` the game calls `update` itself, with the seconds that passed. Use it for a game with its own clock, and in Node, which has no animation frames. `update` throws for a value that is no finite number and for seconds below 0.
 
-The two ways differ for a skeleton that Pixi does not draw. That is a skeleton without a parent, or with `visible` or `renderable` false or an alpha of 0, on itself or on a parent. An update from the ticker places no vertex for it and draws nothing. Its tracks, its events and `finished` go on, and the render that shows it again poses it first. An `update` that you call yourself always does the whole work.
+The two ways differ for a skeleton that Pixi does not draw. That is a skeleton without a parent, or with `visible` or `renderable` false or an alpha of 0, on itself or on a parent. An update from the ticker places no vertex for it and draws nothing. Its tracks, its events and `finished` go on, and the render that shows it again poses it first. An `update` that you call yourself does the whole work. Only `offscreen: 'pause'` and `'throttle'` hold it back.
 
 One detail matters for the cost. With one animation that plays alone on track 0, a hidden skeleton also runs no timeline. With a mix or with several tracks, the pose engine still runs the timelines, and only the vertex work stops.
 

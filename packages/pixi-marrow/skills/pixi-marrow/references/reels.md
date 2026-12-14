@@ -4,15 +4,17 @@ Docs: https://pixi-marrow.schmooky.dev/reels/ and https://pixi-reels.schmooky.de
 
 pixi-reels spins the reels. From version 5, its Spine symbols draw with pixi-marrow. This page covers the pixi-marrow side: the load, the instances, the settings and the cost. For the reel side, use the pixi-reels skill (`npx skills add schmooky/pixi-reels`), or read `node_modules/pixi-reels/dist/spine/`.
 
-The page `/reels/` of the pixi-marrow docs predates pixi-reels 5. It says that the Spine symbol of pixi-reels uses the official runtime, and it shows a symbol class of its own. Today, take `SpineReelSymbol` from `pixi-reels/spine`.
+The example on the page `/reels/` of the pixi-marrow docs has a symbol class of its own, for the beats of one game. For new code, take `SpineReelSymbol` from `pixi-reels/spine`. The names on this page are those of pixi-reels 6.1.
 
 ## Setup
 
 ```bash
-npm install pixi-reels pixi-marrow pixi.js
+npm install pixi-reels gsap pixi-marrow pixi.js
 ```
 
-pixi-reels 5.1 takes `pixi-marrow` `^0.3.1` as an optional peer. Import the Spine classes from `pixi-reels/spine`, so that a game without Spine leaves pixi-marrow out of its bundle.
+pixi-reels needs `gsap` as a peer. It takes `pixi-marrow` as an optional peer, with a range of versions. Read the range of your pixi-reels first: `npm info pixi-reels peerDependencies`. This skill came with pixi-marrow <!-- fact:version.full -->0.4.0<!-- /fact -->. When the range does not hold the installed pixi-marrow, take a pixi-marrow version inside the range or a newer pixi-reels. Tell the user which one you took.
+
+Import the Spine classes from `pixi-reels/spine`, so that a game without Spine leaves pixi-marrow out of its bundle.
 
 ```ts
 import { Assets } from 'pixi.js';
@@ -79,7 +81,7 @@ new SpinePool({ spine: (source) => (source.skeleton === 'boss' ? { renderMode: '
 
 - Leave `idleCache` off for reel symbols. On a Galaxy A05, 120 small resting symbols took more frame time with it than without.
 - `perf: 'balanced'` throttles the updates of a skeleton off the screen, or of one with `visible` false.
-- For a rig of more than 1024 vertices, `renderMode: 'auto'` picks the mesh mode by itself.
+- For a rig of more than <!-- fact:batch.autoVertices -->1024<!-- /fact --> vertices, `renderMode: 'auto'` picks the mesh mode by itself.
 
 ## Outlines
 

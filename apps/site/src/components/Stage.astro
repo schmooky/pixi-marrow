@@ -1,0 +1,23 @@
+---
+import facts from '../../../../scripts/facts.json';
+
+/*
+ * Text that holds at one stage of the package only: before version 1.0, or from 1.0.0 on.
+ * `scripts/facts.json` names the stage, from the version of the package. So the release of 1.0.0
+ * changes the words of a page with no hand edit.
+ *
+ * `atStage` of `src/lib/content.ts` reads the same tag for the Markdown twin of a page and for
+ * the structured data of the questions page. Write the tag as `<Stage is="stable">` at the start
+ * of a line, with an empty line after it and before `</Stage>`.
+ *
+ * A heading stays outside the tag. The page then has its id at both stages, and a link to it
+ * holds.
+ */
+interface Props {
+    /** The stage at which the text shows. */
+    is: 'before-1.0' | 'stable';
+}
+const show = facts.version.stage === Astro.props.is;
+---
+
+{show && <slot />}

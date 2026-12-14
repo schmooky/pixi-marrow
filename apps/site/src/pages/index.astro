@@ -1,4 +1,5 @@
 ---
+import facts from '../../../../scripts/facts.json';
 import CopyCommand from '../components/CopyCommand.astro';
 import Snippet from '../components/Snippet.astro';
 import source from '../landing/bee.ts?raw';
@@ -7,22 +8,18 @@ import { docPage } from '../lib/content';
 import { dayInWords, dayOf, lastCommitDate } from '../lib/git';
 import { routeExists, SITE_ROOT } from '../lib/routes';
 import { INSTALL } from '../lib/seo';
-import { SITE } from '../lib/site';
+import { ENTRY_POINTS, SITE } from '../lib/site';
 
 const arrow = 'M5 12h14M13 6l6 6-6 6';
 /** When the changelog of the package last changed: the day of the release that the page names. */
 const released = lastCommitDate('../../packages/pixi-marrow/CHANGELOG.md', SITE_ROOT);
 const changelog = `${SITE.repository}/blob/main/packages/pixi-marrow/CHANGELOG.md`;
 
-/** The entry points of the package, as AGENTS.md lists them. */
-const ENTRIES = [
-    { name: 'pixi-marrow', holds: 'MarrowSpine, the display object. It needs pixi.js.' },
-    { name: 'pixi-marrow/core', holds: 'The importers and the pose engine, without Pixi. It runs in Node.' },
-    { name: 'pixi-marrow/optimize', holds: 'Typed names, atlas outlines and the command line tool.' },
-    { name: 'pixi-marrow/debug', holds: 'MarrowDebug, the overlays of bones, shapes, clipping and overdraw.' },
-    { name: 'pixi-marrow/bake', holds: 'Animations sampled at a fixed rate, at build time or in a game.' },
-    { name: 'pixi-marrow/perf', holds: 'A probe that times the work of every update of one skeleton.' },
-];
+/** The entry points of the package, each with what it holds as a sentence. */
+const ENTRIES = ENTRY_POINTS.map((entry) => ({
+    name: entry.name,
+    holds: `${entry.holds.charAt(0).toUpperCase()}${entry.holds.slice(1)}.`,
+}));
 
 /** The pages a new reader needs first. Each link says what its page answers. */
 const NEXT = [
@@ -55,7 +52,7 @@ const LATER = [
         <div class="landing-head">
             <h1 class="landing-title">A Spine runtime for PixiJS v8</h1>
             <p class="landing-lead">
-                pixi-marrow is a Spine runtime for PixiJS v8. It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2 and WebGPU. It is an
+                pixi-marrow is a Spine runtime for PixiJS v8. It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU and WebGL1. It is an
                 alternative to <code>@esotericsoftware/spine-pixi-v8</code>, the official runtime. Here is a bee, and the code that draws it.
             </p>
         </div>
@@ -87,7 +84,7 @@ const LATER = [
             <p>
                 The render path has two modes. The batched mode puts small skeletons into the batches of Pixi, so skeletons that follow each
                 other share draw calls. The mesh mode draws a large skeleton as a mesh of its own. The runtime poses a skeleton again only when
-                something changed, so a skeleton at rest costs little CPU time.
+                something changed. In the run on an Apple M4, 200 skeletons at rest took 0.03 to 0.09 ms of CPU time a frame on WebGL2. <a href="/benchmarks/">Benchmarks</a> has the run.
             </p>
             <p>
                 The docs teach readers who have never used Spine or a GPU. Each idea starts with a diagram, then the words, then the call. Many
@@ -102,12 +99,12 @@ const LATER = [
                 <dt>Renderers</dt>
                 <dd>WebGL2, WebGPU and WebGL1. On the Canvas renderer the runtime draws in a mode of its own.</dd>
                 <dt>PixiJS</dt>
-                <dd>Version 8, from 8.23.</dd>
+                <dd>Version 8, from {facts.floor.pixiShort}.</dd>
                 <dt>Install</dt>
                 <dd><code>{INSTALL}</code></dd>
                 <dt>Latest version</dt>
                 <dd>
-                    <a href={SITE.npm}>{SITE.version}</a>. Before 1.0, a minor version can change an API.{' '}
+                    <a href={SITE.npm}>{SITE.version}</a>. {facts.version.promise}{' '}
                     {released && (
                         <span>
                             The <a href={changelog}>changelog</a> last changed on <time datetime={dayOf(released)}>{dayInWords(released)}</time>.

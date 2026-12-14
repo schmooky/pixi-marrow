@@ -7,6 +7,8 @@
  * characters, starts with the answer, and says only what the page shows.
  */
 
+import facts from '../../../../scripts/facts.json';
+
 /** The address of the site, as `astro.config.mjs` has it. */
 export const ORIGIN = 'https://pixi-marrow.schmooky.dev';
 
@@ -38,7 +40,7 @@ const SEO: Readonly<Record<string, SeoEntry>> = {
     '/': {
         seoTitle: 'pixi-marrow: Spine runtime for PixiJS v8, WebGL2 and WebGPU',
         seoDescription:
-            'pixi-marrow is a Spine runtime for PixiJS v8. It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2 and WebGPU, with its own pose core and render path.',
+            'pixi-marrow is a Spine runtime for PixiJS v8. It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas, with its own pose core.',
     },
     '/basics/pixels/': {
         seoTitle: 'Pixels and frames: graphics basics for Spine in PixiJS',
@@ -153,7 +155,12 @@ const SEO: Readonly<Record<string, SeoEntry>> = {
     '/good-to-know/': {
         seoTitle: 'pixi-marrow: Spine versions, PixiJS versions, limits',
         seoDescription:
-            'pixi-marrow plays Spine 4.1, 4.2 and 4.3 in PixiJS 8, from 8.23, on WebGL2 and WebGPU. See what the runtime does on its own, its options and its limits.',
+            'pixi-marrow plays Spine 4.1, 4.2 and 4.3 in PixiJS 8 on WebGL2, WebGPU, WebGL1 and Canvas. See what is automatic, what was tested, its limits and its gaps.',
+    },
+    '/policy/': {
+        seoTitle: 'pixi-marrow versions and support: Spine runtime, PixiJS v8',
+        seoDescription:
+            'What a version of pixi-marrow promises from 1.0.0 on, how an API goes away, and which PixiJS, Spine, TypeScript and Node versions this Spine runtime supports.',
     },
     '/reels/': {
         seoTitle: 'Slot reels example: Spine symbols in PixiJS v8',
@@ -177,23 +184,21 @@ const SEO: Readonly<Record<string, SeoEntry>> = {
     },
     '/faq/': {
         seoTitle: 'pixi-marrow FAQ: a Spine runtime for PixiJS v8, answered',
-        seoDescription:
-            'pixi-marrow plays Spine 4.1 to 4.3 in PixiJS 8.23 or later, on WebGL2 and WebGPU. Short answers on draw calls, size, speed, the licence and readiness.',
+        seoDescription: `pixi-marrow plays Spine 4.1 to 4.3 in PixiJS ${facts.floor.pixiShort} or later, on WebGL2, WebGPU, WebGL1 and Canvas. Short answers on draw calls, size, speed and the licence.`,
     },
     '/webgpu/': {
         seoTitle: 'Spine on PixiJS WebGPU: what works with pixi-marrow',
-        seoDescription:
-            'pixi-marrow draws Spine skeletons on the WebGPU renderer of PixiJS v8, from 8.23. See what differs from WebGL2: uploads, the mesh limit and a lost device.',
+        seoDescription: `pixi-marrow draws Spine skeletons on the WebGPU renderer of PixiJS v8, from ${facts.floor.pixiShort}. See what differs from WebGL2: uploads, the mesh limit and a lost device.`,
     },
     '/api/': {
         seoTitle: 'API reference of pixi-marrow, Spine runtime for PixiJS v8',
         seoDescription:
-            'Every export of pixi-marrow, a Spine runtime for PixiJS v8, by entry point: signature, description and example, made from the declarations at each build.',
+            'Every export of pixi-marrow, a Spine runtime for PixiJS v8, by entry point, with its signature and its description, made from the declarations at each build.',
     },
     '/changelog/': {
         seoTitle: 'Changelog of pixi-marrow, a Spine runtime for PixiJS v8',
         seoDescription:
-            'What each version of pixi-marrow changed, what waits for the next release, and what can still change before 1.0. A Spine runtime for PixiJS v8.',
+            'What each version of pixi-marrow changed, what waits for the next release, and what a version number promises. A Spine runtime for PixiJS v8.',
     },
     '/performance/caveats/': {
         seoTitle: 'Spine performance in PixiJS: draw calls, uploads, overdraw',

@@ -27,6 +27,8 @@ const hidden = noindex || isNoindex(route);
 const fullTitle = seoTitle(route, title);
 const fullDescription = seoDescription(route, description);
 const canonical = new URL(route, Astro.site).href;
+/** The page that the server sends for an unknown address has no address of its own. */
+const missing = route === '/404/' || route === '/404';
 const image = new URL(SHARE_IMAGE.path, Astro.site).href;
 const twin = docPage(route) === undefined ? undefined : new URL(markdownPath(route), Astro.site).href;
 const modified = article ? modifiedOf(route) : undefined;
@@ -52,7 +54,7 @@ const json = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\
 <meta property="og:type" content={article ? 'article' : 'website'} />
 <meta property="og:title" content={fullTitle} />
 <meta property="og:description" content={fullDescription} />
-<meta property="og:url" content={canonical} />
+{!missing && <meta property="og:url" content={canonical} />}
 <meta property="og:locale" content="en_US" />
 <meta property="og:image" content={image} />
 <meta property="og:image:type" content="image/png" />

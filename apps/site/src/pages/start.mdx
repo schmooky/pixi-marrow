@@ -17,7 +17,9 @@ This guide shows how to load, play and control Spine animations in PixiJS with p
 npm install pixi-marrow pixi.js
 ```
 
-`pixi.js` is the peer dependency that pixi-marrow needs, from version {facts.floor.pixiShort}. `pixi-silk` is an optional peer. Only the [debug overlays](/debug/) need it. The package is before version 1.0, so a minor version can change an API.
+`pixi.js` is the peer dependency that pixi-marrow needs, from version {facts.floor.pixiShort}. `pixi-silk` is an optional peer. Only the [debug overlays](/debug/) need it. The types of the package need TypeScript {facts.floor.typescript} or later.
+
+{facts.version.promise} [Versions and support](/policy/) lists the supported versions and says what a version number promises.
 
 The package is ESM only, so a game needs a bundler such as Vite, or a browser that loads modules. [Good to know](/good-to-know/#esm-and-bundlers) says more.
 
@@ -33,7 +35,7 @@ This file is a whole game. It makes a Pixi application, loads a skeleton, puts i
 
 For a name that the skeleton lacks, `play` throws a `MarrowError` that lists the valid names. [Warnings and errors](/warnings/) lists every error code.
 
-The renderer must be WebGL2 or WebGPU. Pixi picks WebGL2 by default, and `preference: 'webgpu'` in `app.init` asks for WebGPU.
+The skeleton draws on WebGL2, WebGPU and WebGL1. On the Canvas renderer it draws in a mode of its own. Pixi picks WebGL2 by default, and `preference: 'webgpu'` in `app.init` asks for WebGPU.
 
 ## What Spine is
 

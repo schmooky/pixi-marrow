@@ -42,16 +42,19 @@ The message has the form `[pixi-marrow:<code>] <cause> <fix>`. Branch on `code` 
 | `not-found` | A skeleton, an atlas, an outlines file or a page image that did not load | Check the URL, or pass the page in `textures` |
 | `not-registered` | `MarrowSpine.from` or `MarrowAsset.get` before `registerMarrowAssets()` | Call `registerMarrowAssets()` before the first load through `Assets` |
 | `not-loaded` | An alias that Pixi `Assets` holds no pixi-marrow file under | Load it with `Assets.load` after `registerMarrowAssets()` |
-| `destroyed` | A call on a destroyed instance, or `new MarrowSpine` with an asset that ended | Make a new instance, or load the asset again |
+| `destroyed` | A call on a destroyed instance, `new MarrowSpine` with an asset that ended, or `diagnose` with a destroyed root | Make a new instance, or load the asset again |
 
 More details that the codes cover:
 
 - `invalid-option` also covers `MarrowAsset.fromData` with a texture count that differs from the page count.
 - `invalid-option` names the fix for the spine-pixi-v8 options `scale`, `darkTint` and `boundsProvider`.
 - `invalid-data` covers a batch that samples fewer textures than one skeleton needs at once. The fix is `renderMode: 'mesh'`.
+- `invalid-option` covers `attach` and `follow` with the skeleton itself, with a parent of it, or with a container that another skeleton holds.
+- `invalid-option` covers a bake of more than 100000 frames. Bake at a lower rate.
+- `invalid-data` covers an image that is larger than `decodePng` reads: 8192 by 8192 pixels, or its `maxPixels`.
 - `unsupported-feature` covers a skeleton of more than 32,767 bones or slots.
 
-The docs page `/warnings/` says that no call throws `not-found`, `not-registered` or `not-loaded`. It says that a file that did not load throws `invalid-data`. The source of 0.3.1 throws all three codes, so handle them.
+A file that did not load throws `not-found`. A call before `registerMarrowAssets()` throws `not-registered`. An alias that Pixi `Assets` does not hold throws `not-loaded`. The docs page `/warnings/` lists the message of each.
 
 ## Console warnings
 
@@ -60,13 +63,15 @@ A warning starts with `pixi-marrow:`. Each one shows once: per renderer, per pag
 | The warning says | Cause | Fix |
 |---|---|---|
 | `the Canvas renderer cannot read the pixels of an atlas page of another origin` | The Canvas renderer, a slot with a dark color, and a page without CORS. The slot shows its light color alone | Load the page with CORS |
-| `skinning: 'gpu' and instancing need WebGL2` | `skinning: 'gpu'` on WebGL1. It draws nothing there | `skinning: 'cpu'` when `app.renderer.context.webGLVersion` is 1 |
+| `skinning: 'gpu' and instancing need WebGL2` | `skinning: 'gpu'` on WebGL1. It draws nothing there | `skinning: 'cpu'` when `'gl' in app.renderer` holds and `app.renderer.context.webGLVersion` is 1 |
 | `this WebGL1 device has no 32-bit indices` | A batch or a mesh of more than 65535 vertices draws nothing there | Fewer skeletons in one batch, or `renderMode: 'mesh'` for a large rig |
-| `has no effect, because the asset has no outlines` | `tightMesh` or `occlusion: 'auto'` by name on an asset without outlines | Load with an outlines file, or `outlines: 'auto'` |
-| `has no effect, because it acts on the mesh mode` | `instancing` without `skinning: 'gpu'` | Set `skinning: 'gpu'` with it |
-| `has no effect, because renderMode` | `skinning: 'gpu'` or `instancing` on a skeleton that draws in a batch | Add `renderMode: 'mesh'` |
+| `no effect, because the asset has no outlines` | `tightMesh` or `occlusion: 'auto'` by name on an asset without outlines | Load with an outlines file, or `outlines: 'auto'` |
+| `no effect, because it acts on the mesh mode` | `instancing` without `skinning: 'gpu'` | Set `skinning: 'gpu'` with it |
+| `no effect, because renderMode` | `skinning: 'gpu'` or `instancing` on a skeleton that draws in a batch | Add `renderMode: 'mesh'` |
 | `got a container that is not a child` | `follow` with a container that stands elsewhere | `hero.addChild(container)` first |
-| `outlines: 'auto' read no page image` or `could not scan the page` | The pixels of a page could not be read, such as an image of another origin | Write the outlines at build time |
+| `could not scan the page` | `outlines: 'auto'` could not read the pixels of a page, such as an image of another origin | Write the outlines at build time |
+| `the outlines were not read` | The code of the scan did not load, or the outlines that the call got are damaged. Every region keeps its quad | Write the outlines again with `pixi-marrow outlines` |
+| `the code of the canvas mode did not load` | The Canvas renderer, and a chunk of the bundle that the server did not give. No skeleton draws. The runtime tries again after 1 to 64 seconds | Check that the server has each chunk of the bundle |
 | `was loaded before with the alpha mode` | The game loaded a page image first, in another alpha mode. Edges look too dark or too bright | Let pixi-marrow load the image first, or load it with `data: { alphaMode }` |
 | `was not unloaded` | Pixi `Assets` could not unload a page image | Read the cause in the text. The game goes on |
 | `pixi.js <version> has no <part>` | A private part of Pixi that the mesh mode reads on WebGPU is missing | Report it upstream with the version of pixi.js |
@@ -96,6 +101,7 @@ debug.destroy();
 - The layers are `bones`, `origin`, `regions`, `meshHulls`, `meshTriangles`, `boundingBoxes`, `clipping`, `paths`, `points`, `events` and `overdraw`.
 - All layers start on but `meshTriangles`, `events` and `overdraw`. `DEBUG_LAYERS` and `DEBUG_COLORS` hold the defaults.
 - A change to `layers`, `colors` or `lineWidth` shows with the next render. A skeleton at rest costs one check per render.
+- An overlay that is not visible does no work. The bounds of the skeleton leave the overlay out. The `events` layer shows 16 labels at most.
 - The `overdraw` layer fills each triangle with a color that adds up. A bright area means many paints of one pixel. It shows the triangles after the overdraw cuts, without clipping.
 
 ## Symptoms
@@ -106,7 +112,6 @@ debug.destroy();
 | The frame rate is low on the Canvas renderer | One image for each triangle of a mesh that bends. Rule MARROW027 | Fewer skeletons with meshes at a time, or rigs of regions |
 | A skeleton draws on one device and not on another | `skinning: 'gpu'` or `instancing` on WebGL1 | `skinning: 'cpu'` on WebGL1 |
 | The skeleton does not move | `autoUpdate: false` with no `update` calls, or no `play` | Call `update(seconds)`, or leave `autoUpdate` on |
-| `bone(name)` of a hidden skeleton reads an old pose | The ticker poses no skeleton that shows no pixel | `hero.update(0)` first. An update you call always poses |
 | The animation freezes on its last frame | It does not loop, and holds its last frame by design | `loop: true`, or `queue` what comes next |
 | After `stop()` the pose stays mid-animation | `stop()` without a mix leaves the pose | `stop({ mix })`, or `setupPose()` after it |
 | Slot tints and attachments reset | A write of other skins resets the slots | Write the skins first, then the slots |

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { apiEntries } from './api-reference';
 import { pageRoutes, SITE_ROOT } from './routes';
 import { INSTALL, ORIGIN } from './seo';
-import { PAGES, SECTIONS, SITE } from './site';
+import { ENTRY_POINTS, PAGES, SECTIONS, SITE } from './site';
 import { snippet } from './snippet';
 
 /*
@@ -157,15 +157,36 @@ function fact(path: string): string {
 
 /** MDX prose as Markdown: no imports, no comments, and each component as its code or its caption. */
 function prose(text: string, file: string, imports: Map<string, string>): string {
-    return text
-        .replace(/^import\s[^\n]*\n?/gm, '')
-        .replace(/^export\s[^\n]*\n?/gm, '')
-        .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-        .replace(/<([A-Z]\w*)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g, (tag, name: string) =>
-            component(tag, name, file, imports),
-        )
-        .replace(/\{facts\.([\w.]+)\}/g, (_, path: string) => fact(path))
-        .replace(/\]\(\/(?!\/)/g, `](${ORIGIN}/`);
+    return (
+        text
+            .replace(/^import\s[^\n]*\n?/gm, '')
+            .replace(/^export\s[^\n]*\n?/gm, '')
+            .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+            .replace(/<([A-Z]\w*)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g, (tag, name: string) =>
+                component(tag, name, file, imports),
+            )
+            .replace(/\{facts\.([\w.]+)\}/g, (_, path: string) => fact(path))
+            // a page writes `<code>` where a code mark must hold a fact, as MDX reads no fact inside a code mark
+            .replace(/<code>([^<]*)<\/code>/g, '`$1`')
+            .replace(/\]\(\/(?!\/)/g, `](${ORIGIN}/`)
+    );
+}
+
+/** Text of a page with each `{facts.a.b}` as its value. For text that goes out without MDX. */
+export const withFacts = (text: string): string =>
+    text.replace(/\{facts\.([\w.]+)\}/g, (_, path: string) => fact(path));
+
+/**
+ * Text of a page as the stage of the package shows it. A `<Stage is="...">` block of this stage
+ * keeps its text and loses its tags. A block of the other stage goes. `Stage.astro` does the
+ * same on the page.
+ */
+export function atStage(text: string): string {
+    const stage = fact('version.stage');
+
+    return text.replace(/^<Stage is="([^"]+)">\n([\s\S]*?)^<\/Stage>\n?/gm, (_, is: string, inner: string) =>
+        is === stage ? inner : '',
+    );
 }
 
 /** The body of a docs page as Markdown, without its title. Links to the site are absolute. */
@@ -177,7 +198,7 @@ function bodyOf(page: DocPage): string {
     }
 
     // a code fence keeps its text as it is: only the prose between two fences changes
-    return page.body
+    return atStage(page.body)
         .split(/(^```[\s\S]*?^```[^\n]*$)/m)
         .map((part) => (part.startsWith('```') ? part : prose(part, page.file, imports)))
         .join('')
@@ -195,16 +216,18 @@ function summary(): string {
     return [
         `# ${SITE.name}`,
         '',
-        '> pixi-marrow is a Spine runtime for PixiJS v8. It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2 and WebGPU, with its own pose core and its own render path. It is an alternative to the official runtime `@esotericsoftware/spine-pixi-v8`, and it does not ship `spine-core`.',
+        '> pixi-marrow is a Spine runtime for PixiJS v8. It plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas, with its own pose core and its own render path. It is an alternative to the official runtime `@esotericsoftware/spine-pixi-v8`, and it does not ship `spine-core`.',
         '',
         '## Key facts',
         '',
-        `- Version: ${SITE.version}. Before 1.0, a minor version can change an API.`,
+        `- Version: ${SITE.version}. ${fact('version.promise')}`,
         `- Install: \`${INSTALL}\``,
         '- Spine versions: 4.1, 4.2 and 4.3, as JSON or binary exports. Spine 3.8 and 4.0 do not load.',
-        '- PixiJS: version 8, from 8.23. `pixi.js` is the one required peer dependency.',
+        `- PixiJS: version 8, from ${fact('floor.pixiShort')}. \`pixi.js\` is the one required peer dependency.`,
+        `- TypeScript: from ${fact('floor.typescript')}, for the types of the package.`,
+        `- Node: from ${fact('floor.node')}, for the command line tool and the entry points that run in Node.`,
         "- Renderers: WebGL2, WebGPU, WebGL1 and Canvas. On WebGL1, skinning: 'gpu' and instancing do not draw. On the Canvas renderer a skeleton draws in the canvas mode: one image for each region and for each triangle of a mesh that bends.",
-        '- Entry points: `pixi-marrow` (the display object `MarrowSpine`), `pixi-marrow/core` (import and pose without Pixi, runs in Node), `pixi-marrow/optimize`, `pixi-marrow/debug`, `pixi-marrow/bake` and `pixi-marrow/perf`.',
+        `- Entry points: ${ENTRY_POINTS.map((entry) => `\`${entry.name}\` (${entry.holds})`).join(', ')}.`,
         '- Licence: the Spine Runtimes License. Each user needs their own Spine Editor licence, as for the official runtimes.',
         `- Repository: ${SITE.repository}`,
         `- Package: ${SITE.npm}`,

@@ -4,7 +4,9 @@ This file ships in the npm package `pixi-marrow`. It tells a coding agent how to
 
 ## What the package is
 
-pixi-marrow is a Spine runtime for PixiJS v8. It plays skeletons that the Spine editor exported as 4.1, 4.2 or 4.3, on WebGL2, WebGPU and WebGL1. On WebGL1, `skinning: 'gpu'` and instancing draw nothing. `MarrowSpine` is a Pixi `Container`. The package needs `pixi.js` 8.23 or later and has no other dependency.
+pixi-marrow is a Spine runtime for PixiJS v8. It plays skeletons that the Spine editor exported as 4.1, 4.2 or 4.3, on WebGL2, WebGPU, WebGL1 and the Canvas renderer of Pixi. On WebGL1, `skinning: 'gpu'` and instancing draw nothing. `MarrowSpine` is a Pixi `Container`.
+
+The package needs `pixi.js` <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. `pixi-marrow/debug` also needs the optional peer `pixi-silk`. The package has no other dependency. Its types need TypeScript <!-- fact:floor.typescript -->5.4<!-- /fact --> or later. The command line tool needs Node <!-- fact:floor.node -->20<!-- /fact --> or later. This guide came with version <!-- fact:version.full -->0.4.0<!-- /fact --> of the package.
 
 ```bash
 npm install pixi-marrow pixi.js
@@ -34,7 +36,7 @@ hero.position.set(400, 500);
 // hero.destroy() also unloads the files when no other copy uses them
 ```
 
-Loads of the same files share one asset. For many copies, load the asset once with `MarrowAsset.load` and call `new MarrowSpine(asset)` for each copy. With Pixi `Assets`, call `registerMarrowAssets()` once, and then `MarrowSpine.from({ skeleton, atlas })` with the aliases.
+Loads of the same files share one asset. For many copies, load the asset once with `MarrowAsset.load` and call `new MarrowSpine(asset)` for each copy. With Pixi `Assets`, call `registerMarrowAssets()` once and load the files with `Assets.load`. Then call `MarrowSpine.from({ skeleton, atlas })` with the aliases.
 
 ## Play
 
@@ -112,11 +114,12 @@ Then run code in the page, through the console or a browser tool.
 __PIXI_MARROW__.diagnose(app.stage).hits; // the causes that one look finds
 const watching = __PIXI_MARROW__.watch(app.stage); // note the counters
 watching.report().hits; // after some frames: also the causes that show over time
+watching.stop(); // when the watch is done: it removes its listeners
 __PIXI_MARROW__.inspect(); // each skeleton as plain data
 JSON.stringify(__PIXI_MARROW__.tree()); // save it, then run: npx pixi-marrow diagnose tree.json
 ```
 
-Each hit has `id`, `node`, `cause`, `cost`, `measured`, `message`, `fix` and `docs`. `node` is the path of the skeleton in the tree, and `cause` is the path of the display object to change. Apply the `fix` to the `cause`, then call `report()` again to check that the hit is gone.
+Each hit has `id`, `node`, `cause`, `cost`, `measured`, `message`, `fix` and `docs`. `node` is the path of the skeleton in the tree, and `cause` is the path of the display object to change. `cause` is empty when the skeleton itself is the cause. Apply the `fix` to the `cause`, then call `report()` again to check that the hit is gone.
 
 Without the hook, find skeletons by the field `isMarrowSpine` and read `hero.stats`. The functions `diagnose(root)` and `inspect(hero)` of `pixi-marrow/diagnose` do the same work as the hook.
 

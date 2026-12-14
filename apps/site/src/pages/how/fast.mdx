@@ -69,7 +69,7 @@ Outlines are off by default. A game passes them with the `outlines` option of th
 
 ## What it does not trade
 
-The poses equal the official runtime to the bit. The parity suite checks that on every fixture. The picture matches the official Pixi runtime within the tolerance of the pixel check, which runs on a developer machine and not in CI. The runtime skips only work that cannot change the picture.
+The poses equal the official runtime to the bit. The parity suite checks that on every fixture. The picture matches the official Pixi runtime within the tolerance of the pixel check. It runs on a developer machine and on a macOS runner of CI. The runtime skips only work that cannot change the picture.
 
 Some optimizations do trade something: memory, vertices or draw calls, in a way that depends on the device and the scene. The idle cache, baked animations, instancing, GPU skinning, tight meshes and level of detail are all off until a game names them. [Performance](/performance/) says what each costs and when it pays.
 
@@ -77,7 +77,7 @@ Some optimizations do trade something: memory, vertices or draw calls, in a way 
 
 The previews of this part show where the time goes, so they also show what costs it:
 
-- **Many moving skeletons.** The update grows with every skeleton that moves. A skeleton with physics keeps moving at rest.
+- **Many moving skeletons.** The update grows with every skeleton that moves. A skeleton with physics keeps moving after its animation ended, until the physics settles.
 - **Big weighted meshes.** A vertex costs work for every bone it follows, in every frame its bones move.
 - **Breaks in the batch.** A Pixi object between skeletons, a slot that multiplies or screens, or more than {facts.batch.pages} atlas pages each cost a draw call.
 - **A parent that moves or fades.** In the batched mode it makes the runtime write every vertex below it again, in every frame.

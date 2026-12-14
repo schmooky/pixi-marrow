@@ -1,16 +1,17 @@
 ---
 layout: ../../layouts/Docs.astro
 title: API reference
-description: Every export of pixi-marrow, by entry point, with its signature, its description and its example. The build makes these pages from the declarations of the package.
+description: Every export of pixi-marrow, by entry point, with its signature and its description. The build makes these pages from the declarations of the package.
 ---
 
+import facts from '../../../../../scripts/facts.json';
 import ApiEntries from '../../components/ApiEntries.astro';
 
-The API reference lists every export of every entry point of pixi-marrow. Each export has its signature, its description and its example. Start with [`pixi-marrow`](/api/pixi-marrow/), the entry point with `MarrowSpine`.
+The API reference lists every export of every entry point that has declarations. Each export has its signature and its description. A class and a function also have an example. Start with [`pixi-marrow`](/api/pixi-marrow/), the entry point with `MarrowSpine`.
 
 ## Entry points
 
-An entry point is a path that a game imports from, such as `pixi-marrow` or `pixi-marrow/core`. Each one has a page:
+An entry point is a path that a game imports from, such as `pixi-marrow` or `pixi-marrow/core`. Each one with declarations has a page. `pixi-marrow/perf-rules.json` is a JSON file, and [Performance rules](/performance/rules/) shows what it holds.
 
 <ApiEntries />
 
@@ -39,4 +40,4 @@ Each page has a Markdown twin for tools, such as [/api/pixi-marrow.md](/api/pixi
 
 ## What is stable
 
-pixi-marrow is before version 1.0. An export can change or go in the next minor version. [Changelog](/changelog/) names each such change.
+{facts.version.promise} [Changelog](/changelog/) names each change. [Versions and support](/policy/) says which exports are experimental and what a version number promises.

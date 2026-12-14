@@ -4,7 +4,7 @@ Instructions for AI coding agents and for people working in this repo. Read it b
 
 ## 1. What this repo is
 
-pixi-marrow is a Spine runtime for PixiJS v8. It has its own pose core and its own render path, and it plays Spine 4.1, 4.2 and 4.3 skeletons. The plan, the classes and the milestones are in `docs/DESIGN.md`.
+pixi-marrow is a Spine runtime for PixiJS v8. It has its own pose core and its own render path, and it plays Spine 4.1, 4.2 and 4.3 skeletons. The design and the reason for each choice are in `docs/DESIGN.md`.
 
 <!-- facts:status -->
 Version 0.4, published as `pixi-marrow`. Before 1.0, a minor version can change an API. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
@@ -29,7 +29,7 @@ fixtures/bzzz/          the symbol rigs of a real slot game, committed
 .changeset/             one file per change to the library, until a release takes them
 .github/workflows/      ci.yml, pr.yml, render.yml, fuzz.yml, pixi-next.yml and release.yml
 .github/rulesets/       the ruleset of main, for the owner to import
-docs/DESIGN.md          the design and its history
+docs/DESIGN.md          the design and the reason for each choice
 docs/EXPLAINING.md      how the docs explain: the standard for every page of the site
 docs/OWNER-CHECKLIST.md the steps that only the owner of the repository and of the npm package can do
 CONTRIBUTING.md         how to send a change
@@ -73,9 +73,9 @@ A file imports only from its own layer or the layers above it in this table. `pn
 | geometry | `src/geometry` | Vertex positions and UVs, region outlines, opaque rectangles, the triangulator, the clip kernel |
 | render | `src/render` | The view: the batched and the mesh mode, shaders, clipping, overdraw cuts |
 | api | `src/api` | The display object and handles |
-| features | `src/bake`, `src/debug`, `src/perf`, `src/optimize` | Optional entry points |
+| features | `src/bake`, `src/debug`, `src/perf`, `src/optimize`, `src/diagnose` | Optional entry points |
 
-Every folder of the table has files. Each entry point also has one file in `src`: `index.ts`, `core.ts`, `optimize.ts`, `debug.ts`, `bake.ts` and `perf.ts`.
+Every folder of the table has files. Each entry point also has one file in `src`: `index.ts`, `core.ts`, `optimize.ts`, `debug.ts`, `bake.ts`, `perf.ts` and `diagnose.ts`.
 
 `src/render` turns a pose into a picture (`SkeletonView`) in one of two modes. The batched mode feeds Pixi's batch pipe through batchers of our own, so skeletons share draw calls. The mesh mode draws Pixi meshes with our shader, for large rigs. `src/api` is the public display object (`MarrowSpine`) on top of a pose engine and a view.
 
@@ -99,7 +99,7 @@ The engines solve every constraint: IK, transform, path, physics and sliders. A 
 - Speed and memory are goals of equal weight. Pose data lives in typed arrays.
 - After warm-up, an update that reports no event allocates nothing. An update with events allocates the list and one object for each event. `tests/pose/heap.test.ts` measures the heap of playing engines of both kinds.
 - The runtime stores once what all instances can share. State of a feature exists only for a skeleton that uses the feature.
-- Code that most games never call loads on demand, not with the root import. The size check guards the root and each chunk that loads on demand.
+- Code that most games never call loads on demand, not with the root import. The size check guards the root and the chunks with a limit of their own. They are the readers, the pose engines, the mesh mode, the clip code, the canvas mode and the diagnose entry.
 - An optimization that is on by default must be exact. It needs a test that runs it on and off.
 - An optimization that is not exact to the bit is an option. Its doc states what changes in the picture, and the pixel check bounds it. `tightMesh: 'on'` is the first one.
 - The two render modes each pass the pixel check against the official runtime. They are not equal to each other to the bit, and the pixel check bounds their difference.
@@ -110,7 +110,7 @@ The engines solve every constraint: IK, transform, path, physics and sliders. A 
 - Code skips no work because nobody looks at its result. It may skip work only where we know that the result is the same bits.
 - Never fail silently. Unsupported data throws `MarrowError` with a code, the cause and the fix.
 - Source files stay under 500 lines. No `as any`, no double casts, no TypeScript suppression comments.
-- Public symbols have TSDoc with a one-line summary and an `@example`.
+- Public symbols have TSDoc with a one-line summary. A class and a function also have an `@example`. `pnpm check:api` checks both.
 - Text is plain ASCII, without filler words, in short sentences. The docs follow ASD-STE100, Simplified Technical English, as `docs/EXPLAINING.md` says. `pnpm lint:prose` checks it.
 
 ## 5. Common tasks
@@ -121,7 +121,7 @@ The engines solve every constraint: IK, transform, path, physics and sliders. A 
 | Change the public API | Change the code, run `pnpm build` and `pnpm api:update`, and commit `packages/pixi-marrow/api.md`. |
 | Change the model | Change the types in `src/model`, the reference in `tests/parity/model41.ts`, `model42.ts` and `model43.ts`, and every reader. `tests/parity/model.test.ts` decides when it is right. |
 | Add an official fixture | Add the rig name to `rigs` in `fixtures/manifest.json`, then run `pnpm fixtures:refresh`. |
-| Add your own fixture | Put the skeleton and its atlas into `fixtures/local/`. |
+| Add your own fixture | Put the skeleton, its atlas and the page images of the atlas into `fixtures/local/`. The parity suite runs on it, and `pnpm check:render --only=local/` draws it against the official runtime. Git ignores the folder. |
 | Add an error code | Extend `MarrowErrorCode` in `src/base/errors.ts` and throw it with a `fix`. |
 | Accept a size change | Run `pnpm size:update`, which writes `ci/size-baseline.json`. `pnpm size:check` fails when an import grew more than 10 percent over that baseline. It also fails above the fixed limits of `scripts/size-limit.mjs`. The root import is <!-- fact:size.root -->33<!-- /fact --> kB gzipped, and its limit is <!-- fact:size.limit.root -->33<!-- /fact --> kB. The readers, the pose engines, the mesh mode and the clip code load on demand, and each has a limit of its own. Raise a limit only in a commit of its own that says why. |
 | Add a docs page | Add an `.mdx` file under `apps/site/src/pages` with `layout`, `title` and `description` in its frontmatter. Add an entry to `PAGES` in `apps/site/src/lib/site.ts` for the navigation, and one to `SEO` in `apps/site/src/lib/seo.ts`. A code sample is a region of a file in `apps/site/src/snippets`, shown with `<Snippet>`. A number comes from `scripts/facts.json` by an import. The build writes the sitemap, `llms.txt`, `llms-full.txt` and the `.md` twin of the page. |
@@ -196,7 +196,7 @@ A change to `src/render`, `src/api` or the shaders also needs the pixel check. I
 pnpm check:render
 ```
 
-It draws rigs with pixi-marrow and with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU, and compares the pixels. `--renderer=webgl1` asks Pixi for a WebGL1 context. It also compares pixi-marrow with its overdraw cuts on and off. Images of failing cases land in `.shots/render/`.
+It draws rigs with pixi-marrow and with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU, and compares the pixels. The rigs are the official examples, the rigs of `fixtures/bzzz` and the rigs of `fixtures/local`. `--renderer=webgl1` asks Pixi for a WebGL1 context. It also compares pixi-marrow with its overdraw cuts on and off. Images of failing cases land in `.shots/render/`.
 
 CI runs it in the job `gpu` of `render.yml`, on macOS runners, where Chrome draws with the GPU through Metal. One leg runs for each renderer. This job is the judge, and the gate `pixels` requires it. A pull request that changes nothing of the picture skips it, and the gate passes. A failing leg uploads `.shots/render/` as an artifact.
 
@@ -218,7 +218,7 @@ Its last step is for the Canvas renderer. It draws rigs with `preference: 'canva
 
 `apps/site` is the docs site: `pnpm site:dev`, `pnpm site:build`. It is the one real bundle in the repo. Build it after a change to what loads on demand.
 
-`fixtures/bzzz` holds the symbol rigs of a real slot game: they run in the parity suite like the official examples.
+`fixtures/bzzz` holds the symbol rigs of a real slot game: they run in the parity suite and in the pixel check like the official examples.
 
 Measure every change that may cost or save time. `pnpm bench:ab` runs pixi-marrow against the official Pixi runtime in headless Chrome: CPU time, frame time, draw calls and heap per instance. `--scene=rest`, `little`, `mixed` and `moved` measure skeletons that stand still or move little. `pnpm bench:ab --mode=overdraw` compares tight meshes on and off. It prints the spread between runs: a difference inside the spread is not a result. It measures this one machine, not phones.
 
@@ -235,11 +235,12 @@ The package supports Node 20 and later, TypeScript 5.4 and later, and `pixi.js` 
 - Write the test first when the official core defines the answer.
 - A performance claim in the docs names its measurement and its machine. Numbers for phones wait for spine-benchmark.
 - In code that runs every update, pass indices into typed arrays, not numbers. V8 puts a double on the heap when it crosses a call that is not inlined.
+- Read an element as `+(array[i] as number)`, not as `Number(array[i])`. V8's Maglev tier calls `Number` with the double on the heap, so a warm function allocates at each read. `pnpm check:source` refuses the call.
 - Commit messages follow Conventional Commits.
 
 ## 8. Releases
 
-A stable release is a version `x.y.z` under the npm tag `latest`. A pre-release is a version with a pre-release part, as `1.0.0-rc.0`, under the npm tag `next`. The version alone decides the tag: `scripts/release-meta.mjs` reads it. A pre-release never moves `latest`. Before 1.0, a minor version can change an API.
+A stable release is a version `x.y.z` under the npm tag `latest`. A pre-release is a version with a pre-release part, as `1.0.0-rc.0`, under the npm tag `next`. The version alone decides the tag: `scripts/release-meta.mjs` reads it. A pre-release never moves `latest`. <!-- fact:version.promise -->Before 1.0, a minor version can change an API.<!-- /fact -->
 
 The workflow `.github/workflows/release.yml` publishes from a runner, with provenance. It starts by hand only, and no push starts it. npm trusts the workflow as a trusted publisher, so the repo holds no npm token. The owner enters these values once on npmjs.com, in the settings of the package, under Trusted Publisher:
 

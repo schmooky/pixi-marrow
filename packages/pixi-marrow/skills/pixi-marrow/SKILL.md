@@ -1,6 +1,6 @@
 ---
 name: pixi-marrow
-description: "Load, play and tune Spine 4.1, 4.2 and 4.3 skeletons in PixiJS v8 with pixi-marrow (MarrowSpine, MarrowAsset, Track), and find why a scene with skeletons is slow. Covers loading with Pixi Assets and AssetPack, play, queue, mix, tracks, events, skins, slots, bones, follow and attach, physics, typed names, render modes, batching, render groups, perf presets, outlines, baking, the diagnose hook and the rules MARROW001 to MARROW025, migration from spine-pixi-v8 and pixi-spine, and Spine symbols in pixi-reels. Triggers on: Spine, skeleton, .skel, .atlas, Spine .json export, MarrowSpine, MarrowAsset, registerMarrowAssets, pixi-marrow, spine-pixi-v8, @esotericsoftware/spine-pixi-v8, pixi-spine, spine.state, setAnimation, addAnimation, skin, slot, bone, attachment, placeholder, Spine physics, draw calls, batching, isRenderGroup, overdraw, AssetPack, __PIXI_MARROW__, MARROW001, a slow scene with Spine, Spine slot symbols."
+description: "Load, play and tune Spine 4.1, 4.2 and 4.3 skeletons in PixiJS v8 with pixi-marrow (MarrowSpine, MarrowAsset, Track), and find why a scene with skeletons is slow. Covers loading with Pixi Assets and AssetPack, play, queue, mix, tracks, events, skins, slots, bones, follow and attach, physics, typed names, render modes, batching, render groups, perf presets, outlines, baking, the diagnose hook and the performance rules with their MARROW ids, migration from spine-pixi-v8 and pixi-spine, and Spine symbols in pixi-reels. Triggers on: Spine, skeleton, .skel, .atlas, Spine .json export, MarrowSpine, MarrowAsset, registerMarrowAssets, pixi-marrow, spine-pixi-v8, @esotericsoftware/spine-pixi-v8, pixi-spine, spine.state, setAnimation, addAnimation, skin, slot, bone, attachment, placeholder, Spine physics, draw calls, batching, isRenderGroup, overdraw, AssetPack, __PIXI_MARROW__, MARROW001, a slow scene with Spine, Spine slot symbols."
 metadata:
   homepage: https://pixi-marrow.schmooky.dev
   repository: https://github.com/schmooky/pixi-marrow
@@ -25,7 +25,7 @@ pixi-marrow does not cover the Spine editor, exports of Spine 4.0 or older or Pi
 
 ## Workflow for any pixi-marrow task
 
-1. **Check the version.** Run `npm ls pixi-marrow pixi.js`. This skill targets pixi-marrow 0.3.x on pixi.js 8.23 or later. Before 1.0 a minor version can change an API, so read the `CHANGELOG.md` of a newer package.
+1. **Check the version.** Run `npm ls pixi-marrow pixi.js`. This skill is for pixi-marrow <!-- fact:version.short -->0.4<!-- /fact --> on pixi.js <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. <!-- fact:version.promise -->Before 1.0, a minor version can change an API.<!-- /fact --> Read the `CHANGELOG.md` of a package with another version.
 2. **Find the ask in the [goal map](#goal-map).** It names the call and the docs page. Read the page, or its Markdown twin, before you write code.
 3. **Check every signature.** Grep the installed types: `node_modules/pixi-marrow/dist/index.d.ts`, and `dist/diagnose.d.ts`, `dist/bake.d.ts`, `dist/debug.d.ts`, `dist/core.d.ts`. `node_modules/pixi-marrow/AGENTS.md` is the short guide of the package. Inside the pixi-marrow repo, read `packages/pixi-marrow/src/` and `packages/pixi-marrow/api.md`. Never write an API from memory.
 4. **Write it to the [house rules](#house-rules).**
@@ -49,7 +49,7 @@ MarrowAsset              loaded once per skeleton file: model, atlas, page textu
     slot(name)           a handle on one slot: attachment, tint, alpha, darkTint
     skin / skins         the active skins, combined in order
     stats, perf          what this instance costs, and why
-render: batched (default up to 1024 vertices, skeletons share draw calls) or mesh (large rigs)
+render: batched (the default for small skeletons, which share draw calls) or mesh (large rigs)
 ```
 
 | Import | Holds |
@@ -69,7 +69,7 @@ render: batched (default up to 1024 vertices, skeletons share draw calls) or mes
 npm install pixi-marrow pixi.js
 ```
 
-The package is ESM only and loads code on demand. So a game needs a bundler with code splitting on, such as Vite. The command line tool needs Node 24 or later.
+The package is ESM only and loads code on demand. So a game needs a bundler with code splitting on, such as Vite. The command line tool needs Node <!-- fact:floor.node -->20<!-- /fact --> or later. The types need TypeScript <!-- fact:floor.typescript -->5.4<!-- /fact --> or later.
 
 ```ts
 import { Application } from 'pixi.js';
@@ -141,7 +141,7 @@ A docs page is at `https://pixi-marrow.schmooky.dev/<page>/`, and its Markdown a
 | Play B after A | `hero.play('landing')`, then `hero.queue('idle', { loop: true })` | `guide/mix` |
 | Blend into the next animation | `mix` in the options, `hero.setMix(from, to, seconds)`, `hero.defaultMix` | `guide/mix` |
 | An overlay over the base animation | `hero.play('aim', { track: 1, alpha: 0.5 })` or `additive: true` | `guide/mix` |
-| Set any official `TrackEntry` field | `entry: { mixDrawOrderThreshold: 0.5 }` in the options, or `track.configure(...)` | `guide/mix` |
+| Set any official `TrackEntry` field | `entry: { mixDrawOrderThreshold: 0.5 }` in the options, or `track.configure(...)` | `guide/mix`, and `migrate` for the calls |
 | React to a key of the animator | `hero.on('event', (event, track) => ...)` | `guide/events` |
 | Know when a track starts, loops or ends | `hero.on('start')`, `'complete'`, `'interrupt'`, `'end'`, `'dispose'` | `guide/events` |
 | Pose now, not at the next frame | `hero.update(0)` | `performance` |
@@ -177,7 +177,7 @@ A docs page is at `https://pixi-marrow.schmooky.dev/<page>/`, and its Markdown a
 | Bake animations at build time | `bakeAnimations`, `encodeBakedClips`, then `addBakedClips` in the game | `performance` |
 | See bones, shapes and overdraw | `new MarrowDebug(hero, { layers: { overdraw: true } })` | `debug` |
 | Handle an error | `error instanceof MarrowError`, then `code`, `fix`, `closest` | `warnings` |
-| Spine symbols on slot reels | `SpineReelSymbol` and `SpinePool` from `pixi-reels/spine` | `references/reels.md`. The page `reels` predates pixi-reels 5 |
+| Spine symbols on slot reels | `SpineReelSymbol` and `SpinePool` from `pixi-reels/spine` | `references/reels.md`, and the page `reels` |
 | Port code from spine-pixi-v8 or pixi-spine | The mapping table of the page | `migrate` |
 
 ## House rules
@@ -216,7 +216,6 @@ Good pixi-marrow code:
 | An additive animation on track 0 of a 4.1 or 4.2 rig | Track 0 never adds there | Play it on track 1 or higher |
 | A 4.3 track changed faster than its mix, again and again | Each update costs more: rule MARROW025 | Let the mix end first, or change with `mix: 0` |
 | The default ticker while the app caps `app.ticker` | The cap does not reach the skeleton | `ticker: app.ticker` in the options |
-| `MarrowAsset.from(...)` | A deprecated name that goes away | `MarrowAsset.fromData(...)` |
 
 ## When the library lacks something
 
@@ -226,11 +225,12 @@ Work down this ladder, and tell the user which rung you landed on.
 2. **Use what Pixi and pixi-marrow give.** Many gaps have a plain stand-in:
    - No `getCurrent(track)`: keep the `Track` that `play` returned.
    - No `Track.duration`: read `hero.info.animations`.
+   - No setter on `track.time`: `track.configure({ trackTime: seconds })`.
    - No listener on one track entry: compare `track` in the listener, or await `finished`.
    - No bounds provider: `getBounds()`, or the box of the setup pose measured once.
    - No hit test on bounding box attachments: a `hitArea` on the container.
    - No skin built from single attachments in code: `attach` a Pixi object to a slot.
-3. **A workaround, labelled as one.** The last resort is `hero.engine`, a private field, or a patch of a prototype. Put it in one small module, with a comment that says what it works around and why. Tell the user that it can break in any minor release before 1.0.
+3. **A workaround, labelled as one.** The last resort is `hero.engine`, a private field, or a patch of a prototype. Put it in one small module, with a comment that says what it works around and why. Tell the user that it can break in a minor version or in a patch. `hero.engine` is experimental, and a private field has no promise. The docs page `/policy/` says what that means.
 4. **A real gap: take it upstream.** Say plainly what the library lacks and why the workaround is fragile. Then offer the user both of these:
    - **A feature request**, which you can draft: https://github.com/schmooky/pixi-marrow/issues/new?template=feature.yml
    - **A bug report** when the runtime differs from the official one: https://github.com/schmooky/pixi-marrow/issues/new?template=bug.yml

@@ -185,10 +185,14 @@ The GPU paints every pixel of every triangle, also where the image is transparen
 
 ```bash
 npx pixi-marrow outlines hero.atlas
-npx pixi-marrow outlines hero.atlas --out build/hero.outlines.json --pages art/pages
+npx pixi-marrow outlines hero.webp.atlas --out build/hero.outlines.json --pages art/pages
 ```
 
-The command writes `hero.outlines.json` next to the atlas, at build time. It reads PNG pages. For an atlas with WebP or AVIF pages, `--pages` names the folder with the PNG sources of the pages. The command needs Node 24 or later.
+Run the command at build time. The first line writes `hero.outlines.json` next to the atlas. With `--out`, the command writes the file to that path: the second line writes `build/hero.outlines.json`.
+
+The command reads PNG pages. For an atlas with WebP or AVIF pages, `--pages` names the folder with the PNG sources of the pages. The command needs Node {facts.floor.node} or later.
+
+The file states the pixel size of each page. The runtime refuses a file whose page sizes are not those of the atlas. So run the command again after each export.
 
 <Snippet source={outlines} regions="import load" />
 
@@ -245,7 +249,7 @@ The cost is at run time. The scan draws a page into a canvas and reads its pixel
 | `uploads` | `1 position, 0.45 color, 0 uv per update` | How often an update handed data on. | Fewer moving skeletons. |
 | `layout` | `1 layout` | How often the runtime laid the vertex ranges out. It grows with each skin change. | Set skins once. |
 
-The report reads the instance when you ask for it. It does not show what a parent costs. For that, read the three fields `transformReplaces`, `tintRewrites` and `frameBytes` of `stats`.
+The report reads the instance when you ask for it. Its `motion` row names a parent that moved or faded since the last report, with rule MARROW001 or MARROW002. For the numbers, read the three fields `transformReplaces`, `tintRewrites` and `frameBytes` of `stats`.
 
 `pacingStatus()` returns the `pacing` row as an object: the rate, the `offscreen` mode, and whether the skeleton counts as hidden.
 
@@ -253,11 +257,11 @@ The report reads the instance when you ask for it. It does not show what a paren
 
 <Snippet source={source} regions="stats" />
 
-`stats` is a plain object that the runtime keeps up to date. A read costs nothing and allocates nothing. Where the table does not say "now", a field only grows.
+`stats` is a plain object that the runtime keeps up to date. A read costs nothing and allocates nothing. `placedSlots`, `coloredSlots` and `frameBytes` start again with each update. Each other field without "now" only grows.
 
 | Field | What it counts |
 |---|---|
-| `renderMode` | The mode in use now: `batched` or `mesh`. |
+| `renderMode` | The mode in use now: `batched`, `mesh`, or `canvas` on the Canvas renderer. |
 | `drawCalls` | Draw calls per frame now. In the batched mode they are the batches it draws in, which it shares. |
 | `vertices` | Vertices in the buffers now. |
 | `indices` | Indices that the instance draws now. |
@@ -297,12 +301,14 @@ An instance that draws instanced counts no uploads of its own. The pool of its r
 | `baked` | The bytes of the baked clips, which count in `shared` too. |
 | `bakeBudget` | The most bytes that clips baked in the game may hold. |
 | `instance` | What this instance holds in typed arrays: its pose and the arrays of its view. |
-| `gpu` | The bytes of this instance on the GPU: `gpuBuffers` plus `gpuTextures`. |
+| `gpu` | What is on the GPU: `gpuBuffers` plus `gpuTextures`. |
+| `gpuBuffers` | The bytes of the buffers of this instance on the GPU. |
+| `gpuTextures` | The bytes of the page textures of the atlas. All instances of the asset share them. |
 
-The page textures of the atlas are not in these numbers. A page takes its width times its height times 4 bytes on the GPU. [Performance caveats](/performance/caveats/#atlas-pages-and-gpu-memory) says more.
+So add `gpuTextures` once for each asset, not once for each instance. A page takes its width times its height times 4 bytes on the GPU, and each mip level adds its own. [Performance caveats](/performance/caveats/#atlas-pages-and-gpu-memory) says more.
 
 ## Not measured yet
 
-The numbers for the presets come from one desktop machine. The only phone measured so far is the Galaxy A05, for the idle cache above. GPU skinning has no numbers for phones. So `skinning: 'auto'` stays on the CPU, and no preset changes it.
+This page has no frame time for a preset. The desktop numbers are on [Benchmarks](/benchmarks/), from one Apple M4 in Chrome. The only phone measured so far is the Galaxy A05, for the idle cache above. GPU skinning has no numbers for phones. So `skinning: 'auto'` stays on the CPU, and no preset changes it.
 
 The [lab](/lab/) shows how pixi-marrow plays on the device that opens it, with the settings a game gets when it sets none. Each test plays a scene at the rate of the screen and shows the frame rate and the time per frame. The [How many](/lab/how-many/) test finds the number of symbols that the device plays at its full rate.

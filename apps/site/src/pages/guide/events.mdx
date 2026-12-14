@@ -20,7 +20,7 @@ In the first pass both keys fire. In the second, another animation replaces this
 
 The coin of Bzzz fires `onCollect` 0.23 seconds into its `collect`, and `onSound` 0.53 seconds into its `second_chance`. The bee fires `onBeeWow` 0.33 seconds into its `win`.
 
-An event carries a name and the values the animator set: `int`, `float`, `string`, and `volume` and `balance` for an event with audio. It also carries `time`, where it sits in the animation. The listener gets the `Track` of the animation as well.
+An event carries a name and the values the animator set: `int`, `float` and `string`. For an event with audio it also carries `audioPath`, `volume` and `balance`. `audioPath` is `null` when the event has no audio file. It also carries `time`, where it sits in the animation. The listener gets the `Track` of the animation as well.
 
 An event fires in the update in which the playhead passes it. At 60 frames a second the playhead moves about 0.017 seconds a frame, so an event fires within one frame of its time.
 

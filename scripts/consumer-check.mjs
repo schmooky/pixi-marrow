@@ -46,8 +46,12 @@ import { gunzipSync } from 'node:zlib';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const pkgDir = join(root, 'packages/pixi-marrow');
 const windows = process.platform === 'win32';
-/** The lowest TypeScript the package supports, and the newest one. A value is a version or a dist-tag. */
-const TYPESCRIPT = ['5.4', 'latest'];
+/**
+ * The lowest TypeScript the package supports, and the newest one. A value is a version or a
+ * dist-tag. The lowest one is the fact `floor.typescript` that the docs repeat, so the docs name
+ * the version that this check compiles with.
+ */
+const TYPESCRIPT = [JSON.parse(readFileSync(join(root, 'scripts/facts.json'), 'utf8')).floor.typescript, 'latest'];
 const PARTS = ['types', 'bundle', 'node', 'cli'];
 /** A committed skeleton, so the check needs no download of the official examples. */
 const FIXTURE = 'fixtures/bzzz/animation_coin.skel';

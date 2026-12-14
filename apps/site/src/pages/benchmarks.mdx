@@ -5,6 +5,7 @@ description: Frame time, CPU time and draw calls of pixi-marrow against spine-pi
 ---
 
 import BenchTable from '../components/BenchTable.astro';
+import facts from '../../../../scripts/facts.json';
 
 On an Apple M4 in Chrome 157, 200 instances of five official Spine example rigs took 0.23 to 0.77 times the CPU time of `@esotericsoftware/spine-pixi-v8`. The run is from 15 November 2026, on PixiJS 8.23.0, on WebGL2 and WebGPU. This page holds every row of that run, also the rows where pixi-marrow is slower.
 
@@ -103,7 +104,7 @@ One instance of pixi-marrow took 0.49 to 0.84 times the heap of the official run
 
 ## Reproduce it
 
-The bench needs Node 24 or later, pnpm 10 and an installed Google Chrome.
+The bench runs in a clone of the repo. The repo needs Node {facts.floor.nodeRepo} or later, pnpm 10 and an installed Google Chrome.
 
 ```bash
 git clone https://github.com/schmooky/pixi-marrow

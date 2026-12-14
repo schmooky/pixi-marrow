@@ -47,7 +47,7 @@ Keys are not the only thing that moves a bone. A constraint changes bones during
 
 The animator sets the order in which bones and constraints update. From that order, the runtime makes one list for each skin, the update cache of the official runtime. In pixi-marrow, each skin gets that list once, and every instance that wears the skin shares it.
 
-The Bzzz symbols have no constraints. Characters and props with hair, chains or cloth often do. A physics constraint keeps moving while the skeleton rests. Also, it does not see a change of the Pixi position by itself. [Good to know](/good-to-know/) shows how to tell it.
+The Bzzz symbols have no constraints. Characters and props with hair, chains or cloth often do. A physics constraint keeps moving after the animation ended, until its state settles. Also, it does not see a change of the Pixi position by itself. [Good to know](/good-to-know/) shows how to tell it.
 
 ## What pixi-marrow skips
 

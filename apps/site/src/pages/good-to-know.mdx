@@ -11,7 +11,7 @@ import source from '../snippets/good-to-know.ts?raw';
 ## What is automatic
 
 - **Skeletons share draw calls.** The runtime batches skeletons of up to {facts.batch.autoVertices} vertices: 200 instances of a small rig draw in one call. A Pixi object between two skeletons in the draw order ends a batch. So keep skeletons next to each other in the display list.
-- **A skeleton at rest costs close to nothing.** When its animation ended, or it never played one, no timeline runs and the runtime uploads nothing. It wakes with the next `play`. This holds for skeletons of Spine 4.1, 4.2 and 4.3, on one track or on several.
+- **A skeleton at rest is not posed again.** When its animation ended, or it never played one, no timeline runs and the runtime uploads nothing. In the run on an Apple M4, 200 skeletons at rest took 0.03 to 0.09 ms of CPU time a frame on WebGL2. [Benchmarks](/benchmarks/) has the run. It wakes with the next `play`. This holds for skeletons of Spine 4.1, 4.2 and 4.3, on one track or on several.
 - **Less overdraw, once you pass outlines.** Outlines are off by default. Write the outlines of an atlas at build time with `pixi-marrow outlines`, and pass the file as `outlines`. The runtime then skips a region without a visible pixel, and a slot behind the opaque part of a later slot. The picture stays the same. [Performance](/performance/#less-overdraw-with-outlines) shows the steps.
 
 Two things end the rest of a skeleton. A skeleton with physics constraints simulates until a step changes nothing in its physics. In the batched mode, a parent that moves or fades makes the runtime write the vertices of a resting skeleton again. [Performance caveats](/performance/caveats/#a-parent-that-moves-or-fades) shows the fix.
@@ -36,19 +36,31 @@ In both modes the CPU places the vertices. Only `skinning: 'gpu'` moves that wor
 
 The report lists what the runtime decided for this instance and why: draw calls, blend ranges, clipping, physics and more. [Performance](/performance/#the-perf-report) explains every row, and [Performance caveats](/performance/caveats/) every cause.
 
-## Compatibility
+## Versions
 
 "Tested" means that a check of the repository runs on it. "Expected" means that nothing known prevents it, and no check runs on it.
 
 | What | Tested | Expected | Not supported |
 |---|---|---|---|
-| Spine export | 4.1.17 and 4.1.20, 4.2.22 and 4.2.43, 4.3.75-beta, each as `.json` and `.skel` | Other exports of 4.1, 4.2 and 4.3 | 3.8, 4.0 and older |
-| pixi.js | {facts.floor.pixi} | Later versions of 8 from {facts.floor.pixiShort} | Below {facts.floor.pixiShort}, and version 7 |
+| Spine export | 4.1.17 and 4.1.20, 4.2.22 and 4.3.75-beta, each as `.json` and `.skel`. 4.2.43 as `.skel` only | Other exports of 4.1, 4.2 and 4.3 | 3.8, 4.0 and older |
+| pixi.js | {facts.floor.pixi} in each run of CI, and the newest version 8 once a week | Each version of 8 from {facts.floor.pixiShort} | Below {facts.floor.pixiShort}, and version 7 |
 | Renderer | WebGL2, WebGPU, WebGL1 and Canvas | | On WebGL1, `skinning: 'gpu'` and instancing |
-| Browser | Chrome, on a desktop | Safari, Firefox and browsers on phones | Browsers without WebGL |
-| Node, for `pixi-marrow/core`, `bake`, `optimize` and the command line tool | {facts.floor.node} and 24 | Versions between and later | Below {facts.floor.node} |
+| Browser | Chrome on a desktop | Safari, Firefox and browsers on phones | |
+| TypeScript, for the types of the package | {facts.floor.typescript} and the newest version | The versions between | Below {facts.floor.typescript} |
+| Node, for `pixi-marrow/core`, `bake`, `optimize` and the command line tool | 20, 22 and 24 | Later versions | Below {facts.floor.node} |
 
-The parity suite compares the poses with the official `spine-core` of each version, on every fixture. The fixtures of 4.3 all come from one beta export, 4.3.75-beta. The pixel check compares the picture with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU. For the Canvas renderer it compares the picture with the picture of pixi-marrow on WebGL2. It runs on a developer machine and not in CI.
+The parity suite compares the poses with the official `spine-core` of each version, on every fixture. The fixtures of 4.3 all come from one beta export, 4.3.75-beta.
+
+The pixel check compares the picture with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU. No official Pixi v8 runtime plays Spine 4.1 files. For those, the check compares the `.json` export with the `.skel` export. For the Canvas renderer it compares the picture with the picture of pixi-marrow on WebGL2. It runs on a developer machine, and a workflow runs it on a macOS runner with a GPU.
+
+The table is honest about its narrow columns:
+
+- **Browser.** Every check runs in Chrome on a desktop: on an Apple M4 and on a macOS runner of CI. No check runs on Safari, on Firefox or on a phone.
+- **pixi.js.** The repository develops on {facts.floor.pixi}. Once a week a workflow runs the tests and the pixel check on the newest pixi.js 8. The runtime reads some private fields of Pixi, and a new minor version of Pixi can move them.
+- **TypeScript.** CI compiles the declarations of the packed package with TypeScript {facts.floor.typescript} and with the newest version. With a TypeScript before 5.7, set `skipLibCheck`, because the declarations of pixi.js {facts.floor.pixi} need 5.7.
+- **Node.** CI runs the packed package on Node 20, 22 and 24, and the command line tool on Linux and on Windows. Work on the repository needs Node {facts.floor.nodeRepo}.
+
+[Versions and support](/policy/) says what the project promises for these ranges, and what a version number means.
 
 The runtime solves every constraint: IK, transform, path, physics and sliders. Clipping works.
 
@@ -58,20 +70,20 @@ Pixi uses WebGL1 where a browser has no WebGL2. The batched mode, the mesh mode 
 
 The Canvas renderer of Pixi draws with the 2D context of the browser. It uses no GPU program. Pixi takes it with `preference: 'canvas'`, or where a browser has no WebGL and no WebGPU.
 
-pixi-marrow draws a skeleton there in the canvas mode, and `stats.renderMode` is then `canvas`. No option asks for the mode: the renderer that draws the skeleton decides. The code of the mode loads on demand, so a game on WebGL or WebGPU never loads it. The first frames on a Canvas renderer draw no skeleton until the code is there.
+pixi-marrow draws a skeleton there in the canvas mode, and `stats.renderMode` is then `canvas`. No option asks for the mode: the renderer that draws the skeleton decides. The code of the mode loads on demand, so a game on WebGL or WebGPU never loads it. The first frames on a Canvas renderer draw no skeleton until the code is there. When the code does not load, the console warns once, and the runtime tries again after 1 to 64 seconds.
 
 The pose is the same as on WebGL, to the bit. The picture is close and not equal, because a 2D context smooths every edge.
 
 | Feature | On Canvas | What happens |
 |---|---|---|
 | Regions | Works | One image for each region. A region that the atlas holds rotated draws too. |
-| Meshes | Works | A mesh that no bone bends is one image. A mesh that bends is one image for each triangle. The runtime draws each triangle 0.5 pixels larger, so no seam shows. |
+| Meshes | Degrades | A mesh that no bone bends is one image. A mesh that bends is one image for each triangle. The runtime draws each triangle 0.5 pixels larger, so an opaque mesh shows no seam. The triangles then overlap by about one pixel. So a mesh that bends shows the edges of its triangles as lines when it is not opaque. That is the case with an alpha below 1 and with an additive, multiply or screen blend. |
 | Alpha | Works | The alpha of a slot and of the display object is the alpha of the 2D context. It costs nothing. |
 | Blend modes | Works | Additive, multiply and screen use the blend modes of the 2D context. |
 | Clipping | Works | A clipping attachment is a clip path. The inverse clips of Spine 4.3 work. |
 | `attach` | Works | A Pixi object draws between two slots, as on WebGL. |
 | Atlas with premultiplied alpha | Works | The runtime makes one copy of each page with straight alpha. The copy takes 4 bytes for each pixel of the page. |
-| Tint | Degrades | A tinted slot draws from a tinted copy of its region. The runtime rounds a color to 65 steps for each channel. All copies together hold at most 8 million pixels, which is 32 MB. The runtime also keeps the pixels of the tinted regions to make copies from, at most 16 MB. |
+| Tint | Degrades | A tinted slot draws from a tinted copy of its region. The runtime rounds a color to 65 steps for each channel. The runtime keeps at most 4,096 copies, and all copies together hold at most 8 million pixels, which is 32 MB. It empties the cache when the Canvas renderer is destroyed. The runtime also keeps the pixels of the tinted regions to make copies from, at most 16 MB. |
 | Dark color (tint black) | Degrades | The copy holds both colors. A page from another origin without CORS shows the light color alone, and the console warns once. |
 | Draw calls | Degrades | Skeletons share nothing. Each skeleton draws its own images. |
 | `tightMesh` and `occlusion` | Off | The cuts of overdraw need exact edges. They stay off for a skeleton that a Canvas renderer drew. |
@@ -98,12 +110,14 @@ In that run, a frame held 11,000 to 15,000 images with the GPU of the machine. W
 
 - A batch samples up to {facts.batch.pages} atlas pages, and one draw of the mesh mode up to {facts.mesh.pages}. More pages cost more draw calls.
 - A skeleton has at most 32,767 bones and 32,767 slots.
-- An `update` takes a finite number of seconds. `update(Infinity)` throws.
+- An `update` takes a finite number of seconds from 0. `update(Infinity)` and `update(-1)` throw.
+- A skeleton has the tracks 0 to 1023. A higher track index throws.
 - On a skeleton of Spine 4.1 or 4.2, track 0 never adds. Put an additive animation on track 1 or higher.
 - On a skeleton of Spine 4.3, a track that changes its animation faster than its mix time costs more with each change. [Mix and queue](/guide/mix/#what-a-mix-costs) says why.
 - The runtime plays skeletons. To edit them, use the Spine editor.
-- On the Canvas renderer, a mesh that bends costs one image for each triangle, and skeletons share no draw call. [Canvas](#canvas) lists what else differs.
-- On WebGL1, `skinning: 'gpu'` and instancing draw nothing, clip masks included. The runtime does not change them to `skinning: 'cpu'` by itself. Set `skinning: 'cpu'` when `app.renderer.context.webGLVersion` is 1.
+- On the Canvas renderer, a mesh that bends costs one image for each triangle, and skeletons share no draw call. A mesh that bends and is not opaque shows lines at its triangle edges. [Canvas](#canvas) lists what else differs.
+- In the mesh mode, an inverse clip of Spine 4.3 does not obey a mask of a parent. When a display object above the skeleton has a stencil mask, the clipped slots draw outside that mask too. The cause is in the stencil masks of PixiJS. The batched mode and the canvas mode are not affected.
+- On WebGL1, `skinning: 'gpu'` and instancing draw nothing, clip masks included. The runtime does not change them to `skinning: 'cpu'` by itself. Set `skinning: 'cpu'` when `'gl' in app.renderer` holds and `app.renderer.context.webGLVersion` is 1.
 - On a WebGL1 device without the extension `OES_element_index_uint`, a batch or a mesh of more than 65535 vertices draws nothing. The console warns once.
 - The pixel check of WebGL1 runs in headless Chrome on a desktop. The old phones that use WebGL1 in the field are not measured.
 - The numbers for speed come from one desktop machine. The only phone measured so far is a Galaxy A05, for the idle cache. See [Performance caveats](/performance/caveats/#budgets-by-device-class).
@@ -111,21 +125,38 @@ In that run, a frame held 11,000 to 15,000 images with the GPU of the machine. W
 
 ## Not in pixi-marrow
 
-The official Pixi runtime has these, and pixi-marrow does not. Each line says what to use.
+pixi-marrow has no call for these. Most are in the official Pixi runtime. Each line says what to use.
 
 | Missing | Use this |
 |---|---|
+| The `spine-core` objects, `spine.skeleton` and `spine.state` | The API of pixi-marrow. [Migrate](/migrate/) maps each call. |
 | A scale at load time, the `scale` option | Scale the container. [Size and units](/guide/size/) shows how. |
-| A bounds provider, the `boundsProvider` option | `getBounds()` measures what the skeleton draws. Measure the setup pose once, as [Size and units](/guide/size/) shows. |
+| A bounds provider, the `boundsProvider` option | `getBounds()` measures what the skeleton draws now, so the box changes while an animation plays. Measure the setup pose once, as [Size and units](/guide/size/) shows. |
 | Hit tests against bounding box attachments | Set a `hitArea` on the container. `pixi-marrow/core` gives the data of the attachments. |
+| A read of a point attachment | `hero.bone(name).localToWorld(point)` gives a point on a bone. `pixi-marrow/core` gives the data of the attachments. |
+| A hook between the animation and the world transforms | Write a bone with `hero.bone(name)` before the update. An animation that keys the bone writes it again in each update, and no call prevents that. |
 | Listeners on one track entry | Listen on the display object. Each listener gets the `Track` of the event. |
 | `Track.duration` | `hero.info.animations` lists the length of each animation. |
+| A setter on `Track.time`, to move the playhead | `track.configure({ trackTime: 1.5 })` sets the official field. |
 | A read of the track that plays now | Keep the `Track` that `play` returned. |
-| An API for constraints, such as the mix of an IK constraint | None. `hero.engine` is not stable. |
-| Skins and attachments built in code from textures | `skins` combines the skins of the export. `attach` puts a Pixi object into a slot. |
+| An API for constraints, such as the mix of an IK constraint | None. `hero.engine` gives the pose engine, and it is experimental. [Versions and support](/policy/#outside-the-promise) says what that means. |
+| Skins and attachments built in code from textures | `skins` combines the skins of the export. `hero.slot(name).attachment` takes the name of an attachment of the active skins. `attach` puts a Pixi object into a slot. |
+| Progress of a load, and a way to stop a load | `MarrowSpine.load` and `MarrowAsset.load` report no progress and take no `AbortSignal`. `Assets.load` of Pixi takes a progress callback. |
+| A change of a performance option after the constructor | `renderMode` and `autoUpdate` have setters. The other options do not: `tightMesh`, `occlusion`, `skinning`, `instancing`, `bake`, `idleCache`, `offscreen`, `updateRate`, `lod` and `ticker`. Make a new instance. |
 | The `darkTint` option | Leave it out. A slot with a dark tint draws with it. |
+| The `allowMissingRegions` option | None. A skeleton that names a region that the atlas lacks throws a `MarrowError`. |
+| Alpha from an additive slot on a transparent target | None. [Migrate](/migrate/#additive-slots-on-a-transparent-target) shows what differs and what to do. |
+| A single-file build for a script tag | A bundler, see [ESM and bundlers](#esm-and-bundlers). |
+| Spine 3.8 and 4.0 exports | Export the project again from Spine 4.1, 4.2 or 4.3. |
 
 The names differ too. `play` is the official `setAnimation`, `queue` is `addAnimation`, `attach` is `addSlotObject`, and `skin` is `setSkinByName`.
+
+Not measured and not handled, as of version {facts.version.full}:
+
+- No check runs on Safari, on Firefox or on a phone.
+- No phone ran the benchmarks. The only phone measured so far is a Galaxy A05, for the idle cache.
+- The runtime does not watch for a lost device of WebGPU. [Context loss](#context-loss) says what it does for WebGL.
+- All fixtures of Spine 4.3 come from one beta export. [Versions and support](/policy/#spine-data) says what happens when the format of 4.3 moves.
 
 ## ESM and bundlers
 

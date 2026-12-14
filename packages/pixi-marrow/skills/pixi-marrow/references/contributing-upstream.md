@@ -1,12 +1,12 @@
 # Report a bug, ask for a feature, or send a fix
 
-Repo: https://github.com/schmooky/pixi-marrow. Read `AGENTS.md` of the repo before you change code there.
+Repo: https://github.com/schmooky/pixi-marrow. Read `AGENTS.md` and `CONTRIBUTING.md` of the repo before you change code there.
 
 Ask the user before you file an issue or open a pull request. Show the draft first. An issue or a pull request is public, and it carries the name of the user.
 
 ## Before you file
 
-1. Update to the newest `0.x` version. Only the newest version gets fixes.
+1. Update to the newest version on npm. Only the newest version gets fixes. This skill came with version <!-- fact:version.full -->0.4.0<!-- /fact -->.
 2. Read the `fix` and the `code` of the `MarrowError`. Most errors name the change that makes the call work.
 3. Search the open and the closed issues for the code, the warning or the feature.
 4. For a slow scene, run the diagnose hook first. A rule that fires has a fix of its own. See [performance.md](performance.md).
@@ -21,7 +21,7 @@ A bug is a wrong result, or a difference from the official Spine runtime. Open h
 |---|---|
 | What happens, and what did you expect | Which animation and which frame shows it. Name the official runtime when it does otherwise |
 | Steps that show it | The smallest code, as TypeScript. Attach the skeleton and the atlas if the user may share them |
-| Versions | pixi-marrow, pixi.js and the Spine editor that exported the skeleton, such as `pixi-marrow 0.3.1, pixi.js 8.23.0, Spine 4.2.43` |
+| Versions | pixi-marrow, pixi.js and the Spine editor that exported the skeleton, such as pixi-marrow <!-- fact:version.full -->0.4.0<!-- /fact -->, pixi.js <!-- fact:floor.pixi -->8.23.0<!-- /fact --> and Spine 4.2.43 |
 | Renderer | `WebGL2`, `WebGPU`, `Both`, or `No renderer, pixi-marrow/core in Node` |
 | Browser and device | Such as `Chrome 142 on a Pixel 8` |
 | Error message | The whole text of the `MarrowError`, with its code and its fix |
@@ -71,12 +71,12 @@ Do not open a public issue. Report it in private at https://github.com/schmooky/
 
 ## A pull request
 
-The repo needs Node 24 or later and pnpm 10.32.1.
+The repo needs Node <!-- fact:floor.nodeRepo -->24<!-- /fact --> or later and pnpm 10.32.1. That is for work on the repo. A game that uses the package needs Node <!-- fact:floor.node -->20<!-- /fact --> or later for the command line tool.
 
 1. Fork the repo and make a branch.
 2. Run `pnpm install`, then make the change.
-3. Run `pnpm check`. It runs every gate: lint, the prose check, the typecheck, the tests with coverage and the build. Then it checks the facts, the API snapshot, the publish contents, the size, the site and dead code.
-4. For a change to `src/render`, `src/api` or a shader, also run `pnpm check:render`. It needs Google Chrome, and CI does not run it.
+3. Run `pnpm check`. It runs every gate: lint, the prose check, the typecheck, the source rules, the tests with coverage and the build. Then it checks the facts, the rules catalogue, the API snapshot, the publish contents, the size, the site and dead code.
+4. For a change to `src/render`, `src/api` or a shader, also run `pnpm check:render`. It needs Google Chrome. A workflow runs it too for a pull request that changes the picture.
 5. For a change that can cost or save time, run `pnpm bench:ab` and put the numbers and the machine in the pull request.
 6. For a change to the published package, add a changeset with `pnpm changeset`. That includes `src`, `bin`, `perf-rules.json`, `agent/` and `skills/`. A change that needs no release gets the label `skip-changeset`.
 7. Open the pull request with the template: What changes, How you checked it, Changeset.

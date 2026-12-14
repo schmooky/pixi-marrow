@@ -32,8 +32,8 @@ A file that fails with a `MarrowError` is not a vulnerability. That is the answe
 
 ## Supported versions
 
-Only the newest version on npm gets fixes. Before 1.0 that is the newest `0.x` version under the tag `latest`. A pre-release under the tag `next` gets its fixes in the next pre-release.
+Only the newest version on npm gets fixes: the version under the tag `latest`. A pre-release under the tag `next` gets its fixes in the next pre-release.
 
-After 1.0.0, the `0.x` versions get no fixes. That includes security problems. Move to the newest version.
+From 1.0.0 on, the `0.x` versions get no fixes. That includes security problems. Move to the newest version.
 
 The package supports Node 20 and later for its command line tool and its Node entry points, TypeScript 5.4 and later, and `pixi.js` from 8.23.0. A fault that shows only below these versions gets no fix.

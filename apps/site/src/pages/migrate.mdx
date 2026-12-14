@@ -5,22 +5,25 @@ description: pixi-marrow is not a drop-in replacement. This page maps each call 
 ---
 
 import Snippet from '../components/Snippet.astro';
+import facts from '../../../../scripts/facts.json';
 import source from '../snippets/migrate.ts?raw';
 
 pixi-marrow is not a drop-in replacement for `@esotericsoftware/spine-pixi-v8` or for pixi-spine. The Spine files of a game stay as they are. The import, the load and each call on `spine.state` and `spine.skeleton` change. This page maps them one by one.
 
-The official names on this page come from the declarations of `@esotericsoftware/spine-pixi-v8` 4.2.120 and 4.3.13. The names of pixi-marrow come from its [API reference](/api/pixi-marrow/).
+The official names on this page come from the declarations of `@esotericsoftware/spine-pixi-v8` {facts.official.pixi42} and {facts.official.pixi43}. The names of pixi-marrow come from its [API reference](/api/pixi-marrow/).
 
 This page describes the code on the `main` branch. The newest release on npm can lack some of it. [Changelog](/changelog/) lists what waits for the next release.
 
 ## Before you start
 
-Check these four points first:
+Check these six points first:
 
 1. **The Spine version of your files.** pixi-marrow plays exports of Spine 4.1, 4.2 and 4.3. An export of 4.0 or earlier does not load. Export such a project again from a newer Spine editor.
-2. **The PixiJS version.** pixi-marrow needs PixiJS 8.23 or later. A game on pixi-spine is on PixiJS v7 or earlier, so it must move to v8 first.
+2. **The PixiJS version.** pixi-marrow needs PixiJS {facts.floor.pixiShort} or later. A game on pixi-spine is on PixiJS v7 or earlier, so it must move to v8 first.
 3. **The renderer.** pixi-marrow draws on WebGL2, WebGPU, WebGL1 and Canvas. On WebGL1, `skinning: 'gpu'` and instancing draw no skeleton. On the Canvas renderer it draws in a mode of its own, see [Good to know](/good-to-know/#canvas).
 4. **What your code uses.** Read [what is not there](#what-is-not-there). When your game needs one of those, stay with the official runtime.
+5. **Where your skeletons draw.** A skeleton with additive slots looks different on a transparent target. Read [Additive slots on a transparent target](#additive-slots-on-a-transparent-target).
+6. **Your tools.** The types need TypeScript {facts.floor.typescript} or later. The command line tool needs Node {facts.floor.node} or later. [Versions and support](/policy/) lists every range.
 
 ## Install
 
@@ -156,13 +159,13 @@ After:
 
 <Snippet source={source} regions="attach" />
 
-`attach` draws a container at the place of a slot in the draw order. It costs one draw call. `follow` moves a child with a bone and leaves the draw order as it is. [Bones and attachments](/bones-and-placeholders/) shows both.
+`attach` draws a container at the place of a slot in the draw order. It costs one more draw call for each attached slot, and the draw calls of the container. `follow` moves a child with a bone and leaves the draw order as it is. [Bones and attachments](/bones-and-placeholders/) shows both.
 
 ## Update, ticker and bounds
 
 <Snippet source={source} regions="update" />
 
-`autoUpdate`, `ticker` and `update(seconds)` have the same names as in the official runtime. The default ticker is `Ticker.shared`.
+`autoUpdate`, `ticker` and `update(seconds)` have the same names as in the official runtime. The default ticker is `Ticker.shared`. `ticker` is an option of the constructor and a property to read. It has no setter.
 
 `getBounds()` of Pixi measures what the skeleton draws. There are no bounds providers. The option `boundsProvider` throws an error that says so.
 
@@ -193,12 +196,12 @@ An asset counts its users. `MarrowSpine.load` gives its hold on the asset to the
 | `entry.mixDuration` | `mix` in the options |
 | `entry.animationStart`, `entry.animationEnd` | `start` and `end` in the options |
 | `entry.alpha`, `entry.loop`, `entry.reverse` | `alpha`, `loop` and `reverse` in the options |
-| `entry.trackTime` | `track.time` |
+| `entry.trackTime` | `track.time` to read, `track.configure({ trackTime })` to set |
 | Other fields of `TrackEntry` | `entry: { ... }` in the options, or `track.configure({ ... })` |
 | `skeleton.setSkinByName(name)` in 4.2, `skeleton.setSkin(name)` in 4.3 | `hero.skin = name` |
 | A `Skin` with `addSkin` | `hero.skins = [...]` |
 | `skeleton.setToSetupPose()` in 4.2, `skeleton.setupPose()` in 4.3 | `hero.setupPose()` |
-| `skeleton.setSlotsToSetupPose()`, `skeleton.setBonesToSetupPose()` | `hero.setupPose('slots')`, `hero.setupPose('bones')` |
+| `skeleton.setSlotsToSetupPose()`, `skeleton.setBonesToSetupPose()` in 4.2, `skeleton.setupPoseSlots()`, `skeleton.setupPoseBones()` in 4.3 | `hero.setupPose('slots')`, `hero.setupPose('bones')` |
 | `skeleton.findBone(name)` | `hero.bone(name)` |
 | `skeleton.findSlot(name)` | `hero.slot(name)` |
 | `skeleton.setAttachment(slot, name)` | `hero.slot(slot).attachment = name` |
@@ -206,7 +209,7 @@ An asset counts its users. `MarrowSpine.load` gives its hold on the asset to the
 | `spine.addSlotObject(slot, container)` | `hero.attach(slot, container)` |
 | `followAttachmentTimeline`, `followSlotColor` | `followAttachment`, `followColor` |
 | `spine.removeSlotObject(container)` | `hero.detach(container)` |
-| `spine.autoUpdate`, `spine.ticker`, `spine.update(seconds)` | The same names |
+| `spine.autoUpdate`, `spine.ticker`, `spine.update(seconds)` | The same names. `hero.ticker` has no setter: pass `ticker` in the options |
 | `spine.debug = new SpineDebugRenderer()` | `new MarrowDebug(hero)` from `pixi-marrow/debug` |
 | `spine.destroy()` | `hero.destroy()` |
 
@@ -215,11 +218,51 @@ An asset counts its users. `MarrowSpine.load` gives its hold on the asset to the
 - **Options are checked.** A key that is no option throws a `MarrowError` with the code `invalid-option` and the closest name. So a `scale`, `darkTint` or `boundsProvider` that stayed in the code fails at once, with the fix in the message.
 - **Names are checked.** An animation, skin, bone or slot that the skeleton lacks throws an error with the closest name.
 - **`finished` tells why.** `await track.finished` gives `'complete'`, `'interrupted'`, `'stopped'` or `'destroyed'`. It never rejects.
-- **After `destroy()`, calls throw.** `play`, `queue`, `bone`, `slot` and others throw a `MarrowError` with the code `destroyed`.
-- **A hidden skeleton is not posed.** On the ticker, a skeleton that Pixi does not draw keeps its time, its events and `finished`. The runtime poses it when it shows again. A manual `update` always poses.
+- **After `destroy()`, calls throw.** `play`, `queue`, `bone`, `slot` and each other call that changes the object throw a `MarrowError` with the code `destroyed`. `update` does nothing.
+- **Time does not run backward.** A value below 0 throws for `speed`, `timeScale`, `mix` and `update`. Use `reverse` to play an animation backward. A `delay` below 0 stays valid.
+- **A call that throws changes nothing.** `play`, `queue` and `stop` check each option before they change a track.
+- **A hidden skeleton places no vertex.** On the ticker, a skeleton that Pixi does not draw keeps its time, its events and `finished`. An animation that plays alone on track 0 is not posed then. The runtime poses it when it shows again. A manual `update` poses, unless `offscreen` is `'pause'` or `'throttle'`.
 - **Physics does not follow the Pixi position.** Tell it with `physicsTranslate` and `physicsRotate`.
 - **Assets have owners.** See [Destroy and unload](#destroy-and-unload).
 - **Nothing is registered at import.** A game that loads through Pixi `Assets` calls `registerMarrowAssets()` once.
+- **An additive slot adds no alpha.** On a transparent target the picture can differ. The next section shows where.
+
+## Additive slots on a transparent target
+
+An additive slot adds its color to what is below it. Animators use such slots for glows, sparks and light.
+
+On an opaque target, the two runtimes draw the same picture. A canvas with a background color is an opaque target, and that is the default of Pixi. A game that draws only there sees no difference.
+
+On a transparent target, the alpha channel differs. There, pixi-marrow adds the color of an additive slot and leaves the alpha of the target as it is. The official runtime adds the alpha too. This holds on WebGL2, WebGL1 and WebGPU, in both render modes.
+
+The pixel check of the repo measures it on the official rig coin-pro. There the colors are equal, and the alpha differs by up to 240 of 255 levels. The run is from 14 December 2026, on WebGL2, with PixiJS 8.23.0.
+
+pixi-marrow does this on purpose. Normal slots and additive slots then use one blend state, so they stay in one draw call. No option changes it.
+
+A target is transparent in these cases:
+
+- The canvas has `backgroundAlpha: 0`, and the web page shows through it.
+- Pixi draws the skeleton into a texture first: under a filter, below `cacheAsTexture`, or into a `RenderTexture` of the game.
+- The game reads the pixels back, for a screenshot or an export.
+
+What a team sees in each case:
+
+| Where | With the official runtime | With pixi-marrow |
+|---|---|---|
+| A transparent canvas over a web page | The glow also covers the page behind it. | The glow adds its light to the page. Over a light page the glow is fainter. |
+| A texture that Pixi draws back into the scene | The glow covers a part of what is behind the texture. | The glow adds to what is behind the texture, as it does without a texture. |
+| Pixels that the game reads back | The glow has color and alpha. | The glow has color and no alpha. A PNG file can lose it, because a PNG keeps no color where the alpha is 0. |
+| Code that reads the alpha, such as a shadow filter | It finds the glow. | It does not find the glow. |
+
+The pixel check reads pixels back from a transparent texture, so it measures the third row. The other rows follow from the blend rule, and no check of the repo draws them.
+
+What to do:
+
+1. Find the skeletons with additive slots. `hero.info.features` holds `'additiveBlend'` for such a skeleton, and `npx pixi-marrow info hero.skel` prints the same list.
+2. Find where those skeletons draw on a transparent target. The list above names the cases.
+3. Compare the old build with the new build there.
+4. Where the difference matters, draw an opaque background below the skeleton in the same target. The target is then opaque, and the two runtimes draw the same picture.
+5. Where the game needs the alpha itself, pixi-marrow has no stand-in today. Open an issue with the case.
 
 ## Typed names
 
@@ -235,14 +278,20 @@ pixi-marrow has no call for these today:
 - A `Skin` that the game builds from single attachments. `skins` combines whole skins of the file.
 - Constraints that the game reads or changes at run time. `hero.info.constraints` lists their names and types.
 - A listener on one track entry.
-- `getCurrent(track)`. Keep the `Track` that `play` returned.
+- `getCurrent(track)` of 4.2, which is `getTrack(track)` in 4.3. Keep the `Track` that `play` returned.
 - The duration on a `Track`. `hero.info.animations` has the duration of each animation.
+- A setter on `track.time`. `track.configure({ trackTime: 1.5 })` sets the time of a track.
 - Bounds providers and `skeletonBounds`, for hit tests against bounding box attachments.
-- `allowMissingRegions`.
+- A read of a point attachment from the display object.
+- `allowMissingRegions`, a load option of 4.3.
 - The hooks `beforeUpdateWorldTransforms` and `afterUpdateWorldTransforms`.
+- Progress of a load and a way to stop it, in `MarrowSpine.load` and `MarrowAsset.load`.
+- Alpha from an additive slot on a transparent target.
 - On WebGL1, `skinning: 'gpu'` and instancing. On the Canvas renderer, shared draw calls and the cuts of overdraw.
 - Spine 4.0 and earlier.
 - A single-file build. The package is ES modules that load on demand.
+
+[Good to know](/good-to-know/#not-in-pixi-marrow) names what to use for each of these.
 
 ## From pixi-spine
 
@@ -256,4 +305,4 @@ pixi-spine is for PixiJS v5 to v7 and Spine 3.7 to 4.1, as its README says. So a
 
 1. Run the game with the browser console open. An option or a name that did not migrate throws a `MarrowError` with its fix.
 2. Read `hero.stats.drawCalls` and `await hero.perf.report()` in your scene.
-3. Compare the picture with the old build. The pixel check of the repo compares pixi-marrow with the official runtime on the official example rigs, on WebGL2, WebGL1 and WebGPU.
+3. Compare the picture with the old build. The pixel check of the repo compares pixi-marrow with the official runtime on WebGL2, WebGL1 and WebGPU. It draws the official example rigs and the symbol rigs of a released slot game. No official Pixi v8 runtime plays Spine 4.1 files. For those, the check compares the `.json` export with the `.skel` export.

@@ -527,6 +527,7 @@ Then ask the hook in the console of the browser. A coding agent that can run cod
 __PIXI_MARROW__.diagnose().hits; // the causes that one look finds
 const watching = __PIXI_MARROW__.watch(); // note the counters now
 watching.report().hits; // some frames later: also the causes that show over time
+watching.stop(); // when you are done: the watch lets go of the scene
 __PIXI_MARROW__.inspect(); // each skeleton as plain data
 JSON.stringify(__PIXI_MARROW__.tree()); // the tree, to diagnose somewhere else
 \`\`\`

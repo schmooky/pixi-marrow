@@ -42,10 +42,10 @@ hero.stop({ track: 1, mix: 0.2 });
 
 | Option of `play` and `queue` | Default | Meaning |
 |---|---|---|
-| `track` | `0` | The track. A higher track applies over the lower ones. |
+| `track` | `0` | The track, a whole number from 0 to 1023. A higher track applies over the lower ones. |
 | `loop` | `false` | Repeat until something else plays. |
 | `mix` | The mix of the pair, else `defaultMix` | Seconds to blend from what played before. |
-| `speed` | `1` | The official `timeScale` of the entry. |
+| `speed` | `1` | The official `timeScale` of the entry. A value below 0 throws: use `reverse`. |
 | `alpha` | `1` | How much the track applies over the tracks below. |
 | `additive` | `false` | The track adds its change from the setup pose. On 4.1 and 4.2, track 0 never adds. |
 | `start`, `end` | The whole animation | Play only a part. A loop repeats that part. |
@@ -59,7 +59,9 @@ The mix of a change comes from three places, and the most specific wins. `mix` o
 
 `hero.stop(options?)` with no options clears every track. `{ track }` clears one. Without `mix`, the pose stays where the track left it. With `mix`, the track fades out to what the tracks below give, or to the setup pose.
 
-`hero.timeScale` sets the speed of every track at once. A value that is no finite number throws `invalid-option`.
+`hero.timeScale` sets the speed of every track at once. A value that is no finite number, or is below 0, throws `invalid-option`.
+
+`play`, `queue` and `stop` check each option before they change a track. So a call that throws leaves the tracks as they were. A `mix` below 0 throws, and a `delay` below 0 is valid.
 
 ## Track
 
@@ -71,7 +73,7 @@ The mix of a change comes from three places, and the most specific wins. `mix` o
 | `additive` | Read-only. |
 | `time` | The time of the playhead, the official `trackTime`. Read-only. |
 | `finished` | A `Promise` of `'complete'`, `'interrupted'`, `'stopped'` or `'destroyed'`. It never rejects. |
-| `stop({ mix? })` | Stops this animation. |
+| `stop({ mix? })` | Stops the whole track, with what is queued there. Does nothing once another animation took the place of this one. |
 | `configure(fields)` | Sets fields of the official `TrackEntry` by their official names. |
 
 `finished` resolves when an animation that does not loop reaches its end, or when it leaves the track for another reason. A loop resolves only when something else ends it. A replaced animation that reaches its end during its mix out resolves with `'complete'`.
@@ -100,7 +102,7 @@ hero.off('complete');
 | `dispose` | `(track)` | The runtime drops it, after `end`. |
 | `event` | `(event, track)` | The playhead passes an event key of the animator. |
 
-The event comes first and the track second. The official runtime has the order the other way round. A `MarrowEvent` has `name`, `int`, `float`, `string`, `volume`, `balance` and `time`.
+The event comes first and the track second. The official runtime has the order the other way round. A `MarrowEvent` has `name`, `int`, `float`, `string`, `audioPath`, `volume`, `balance` and `time`. `audioPath` is `null` for an event without an audio file.
 
 `stop()` without a mix reports `end` with no `interrupt`. `destroy()` reports nothing, and `finished` resolves with `'destroyed'`. An animation that mixes out fires no event key, unless its `eventThreshold` allows it.
 
@@ -117,12 +119,12 @@ The runtime emits the reports of an update after the update, so a listener can c
 | Member | Meaning |
 |---|---|
 | `x`, `y`, `rotation`, `scaleX`, `scaleY` | The pose next to the parent bone, as the Spine editor shows it. Read and write. Rotation is in degrees. |
-| `worldX`, `worldY`, `worldRotation` | The place in the skeleton after the last update. Read-only. Y points down, as in Pixi. |
+| `worldX`, `worldY`, `worldRotation` | The place in the skeleton at the current time of the tracks. Read-only. Y points down, as in Pixi. |
 | `active` | False while no active skin lists the bone. Such a bone is not posed, and its world values are old. |
 | `worldMatrix(out?)` | The world transform as a Pixi `Matrix`. |
 | `localToWorld(point)`, `worldToLocal(point)` | A point next to the bone to the space of the skeleton, and back. |
 
-A write takes effect with the next update, or now with `hero.update(0)`. It stays until an animation that keys the bone writes it again. The values are in skeleton units, in the space of the display object. `hero.toGlobal(...)` turns them into stage points.
+A write takes effect with the next update, or now with `hero.update(0)`. It stays until an animation that keys the bone writes it again. A read of a hidden skeleton gives the pose at the current time of the tracks. The handle poses first when the ticker left the pose behind. The values are in skeleton units, in the space of the display object. `hero.toGlobal(...)` turns them into stage points.
 
 ## Slots
 
@@ -176,7 +178,10 @@ hero.detach(badge);
 - A slot holds one container. It shows on an empty slot too, which is what a placeholder slot is for.
 - `followAttachment: true` hides the container while the slot shows no attachment. `followColor: true` tints it with the color of the slot.
 - A clipping attachment does not clip an attached container. An attached container also stops instancing for its skeleton. See rule MARROW012.
-- A container that follows a bone or sits on a slot already throws `invalid-option`. Call `unfollow` or `detach` first.
+- A container that follows a bone or sits on a slot already throws `invalid-option`, also when another skeleton holds it. Call `unfollow` or `detach` first.
+- The skeleton itself and a parent of it throw `invalid-option` in `follow` and `attach`.
+- An attached container that the game gives another parent, or removes, is detached. `hero.destroy({ children: true })` destroys the attached containers too.
+- `hero.removeChildren()` removes what the game added. The children that draw the skeleton stay. Their labels start with `marrow-`.
 
 ## Physics
 
@@ -192,10 +197,10 @@ Physics does not follow the Pixi position by itself. A skeleton moved 20 pixels 
 ## Updates and the ticker
 
 - By default a skeleton updates from `Ticker.shared` in every frame. `ticker` names another one, and `hero.ticker` reads it.
-- `hero.autoUpdate = false` takes it off the ticker. Then `hero.update(seconds)` moves it. A value that is no finite number throws.
+- `hero.autoUpdate = false` takes it off the ticker. Then `hero.update(seconds)` moves it. A value that is no finite number, or is below 0, throws.
 - `hero.update(0)` poses and draws at once. Use it after `setupPose()`, after a bone write, or before you read the bounds.
 - The ticker places no vertex for a skeleton that Pixi does not draw. That is one with no parent, with `visible` or `renderable` false, or an alpha of 0 up the chain. Its tracks, events and `finished` go on.
-- An `update` that the game calls itself always does the whole work, also for a hidden skeleton.
+- An `update` that the game calls itself poses and draws a hidden skeleton too. Only `offscreen: 'pause'`, `offscreen: 'throttle'` and a number as `updateRate` hold it back. `update(0)` always poses and draws.
 
 ## What it costs
 
@@ -203,7 +208,7 @@ Physics does not follow the Pixi position by itself. A skeleton moved 20 pixels 
 
 ## Destroy
 
-`hero.destroy()` frees the instance. After it, `play`, `queue`, `stop`, `bone`, `slot` and the other calls that change it throw `destroyed`. `update` and a second `destroy` do nothing. Who unloads the asset is in [assets.md](assets.md).
+`hero.destroy()` frees the instance. After it, `play`, `queue`, `stop`, `bone`, `slot` and the other calls that change it throw `destroyed`. So do the setters of `timeScale`, `defaultMix`, `physics` and `renderMode`. `update`, `unfollow`, `detach` and a second `destroy` do nothing. A `Bone` or a `Slot` that the game kept reads and writes the last pose, and nothing draws it. Who unloads the asset is in [assets.md](assets.md).
 
 ## Errors
 

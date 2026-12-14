@@ -7,7 +7,7 @@ pixi-marrow is not a drop-in replacement for `@esotericsoftware/spine-pixi-v8` o
 ## Before you start
 
 1. **The Spine version of the files.** pixi-marrow plays exports of Spine 4.1, 4.2 and 4.3. Export older projects again from a newer editor.
-2. **The PixiJS version.** pixi-marrow needs PixiJS 8.23 or later. A game on pixi-spine is on PixiJS v7 or older, so it moves to v8 first.
+2. **The PixiJS version.** pixi-marrow needs PixiJS <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. A game on pixi-spine is on PixiJS v7 or older, so it moves to v8 first.
 3. **The renderer.** pixi-marrow draws on WebGL2, WebGPU, WebGL1 and Canvas. On the Canvas renderer skeletons share no draw call, and `stats.renderMode` is `canvas`.
 4. **What the code uses.** Read [What is not there](#what-is-not-there). When the game needs one of those, stay with the official runtime, or ask the user.
 
@@ -112,7 +112,7 @@ hero.on('event', (event, track) => console.log(event.name, event.string, track.a
 | `spine.addSlotObject(slot, container)` | `hero.attach(slot, container)` |
 | `followAttachmentTimeline`, `followSlotColor` | `followAttachment`, `followColor` |
 | `spine.removeSlotObject(container)` | `hero.detach(container)` |
-| `spine.autoUpdate`, `spine.ticker`, `spine.update(seconds)` | The same names |
+| `spine.autoUpdate`, `spine.ticker`, `spine.update(seconds)` | The same names. `hero.ticker` has no setter: pass `ticker` in the options |
 | `spine.debug = new SpineDebugRenderer()` | `new MarrowDebug(hero)` from `pixi-marrow/debug` |
 | `spine.destroy()` | `hero.destroy()` |
 
@@ -126,10 +126,11 @@ The 4.3 names `setSkin`, `setupPoseSlots` and `setupPose` map to the same calls 
 - **`bone` and `slot` return handles**, not `spine-core` objects. A bone handle reads and writes the pose next to its parent, and reads the place in the skeleton.
 - **`finished` tells why.** `await track.finished` gives `'complete'`, `'interrupted'`, `'stopped'` or `'destroyed'`. It never rejects.
 - **After `destroy()`, calls throw** `destroyed`.
-- **A hidden skeleton is not posed on the ticker.** Its time, events and `finished` go on. A render that shows it poses it first. A call of `update` always poses.
+- **A hidden skeleton is not posed on the ticker.** Its time, events and `finished` go on. A render that shows it poses it first. A call of `update` poses, unless `offscreen` or a number as `updateRate` holds it back. `update(0)` always poses.
 - **Physics does not follow the Pixi position.** Tell it with `physicsTranslate` and `physicsRotate`.
 - **Assets have owners.** The last `destroy()` of an instance from `MarrowSpine.load` unloads the asset. See [assets.md](assets.md).
 - **`getBounds()` measures what the skeleton draws.** There are no bounds providers.
+- **An additive slot adds no alpha.** On an opaque target the picture equals the official one. On a transparent target the alpha differs: a canvas with `backgroundAlpha: 0`, a filter, `cacheAsTexture`, a `RenderTexture` or pixels read back. The docs page `/migrate/#additive-slots-on-a-transparent-target` shows each case. `hero.info.features` holds `'additiveBlend'` for a skeleton with such slots.
 
 ## What is not there
 
@@ -143,13 +144,18 @@ pixi-marrow has no call for these. Say so to the user, and use the stand-in when
 | A listener on one entry | Compare `track` in the listener, or `await track.finished` |
 | `getCurrent(track)` | Keep the `Track` that `play` returned |
 | The duration on a track | `hero.info.animations` holds the duration of each animation |
+| A setter on the time of a track | `track.configure({ trackTime: seconds })`. `track.time` reads it |
+| A read of a point attachment | `hero.bone(name).localToWorld(point)`, with the data of the attachment from `hero.asset.model` |
+| Progress of a load, or a way to stop it | `MarrowSpine.load` has neither. `Assets.load` of Pixi takes a progress callback |
+| A change of `updateRate`, `offscreen`, `idleCache` or another performance option after the constructor | A new instance. Only `renderMode` and `autoUpdate` have setters |
+| Alpha from an additive slot on a transparent target | None. An opaque background below the skeleton makes the pictures equal |
 | Bounds providers | `getBounds()`. For a stable box, measure the setup pose once. See [assets.md](assets.md) |
 | `skeletonBounds` for hit tests on bounding box attachments | A Pixi `hitArea`, or a container on a bone with `follow` |
 | `allowMissingRegions` | Fix the atlas. A missing region throws `invalid-data` |
 | `beforeUpdateWorldTransforms`, `afterUpdateWorldTransforms` | None inside an update. A write through `hero.bone(name)` takes effect with the next update, until an animation that keys the bone writes it again |
 | Spine 4.0 and older | Export again from Spine 4.1 or newer |
 | A single-file build | None. The package is ES modules that load on demand |
-| PixiJS before 8.23 | Update Pixi to 8.23 or later |
+| PixiJS before <!-- fact:floor.pixiShort -->8.23<!-- /fact --> | Update Pixi to <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later |
 
 When the gap blocks the game, follow the ladder in [SKILL.md](../SKILL.md#when-the-library-lacks-something).
 

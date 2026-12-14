@@ -5,17 +5,35 @@ description: What each version of pixi-marrow changed, and what waits for the ne
 ---
 
 import Changelog from '../components/Changelog.astro';
+import Stage from '../components/Stage.astro';
+import facts from '../../../../scripts/facts.json';
 
-pixi-marrow is before version 1.0. Its versions are `0.x`, on the npm tag `latest`. The first two were `0.1.0-next.N`, on the tag `next`. This page lists what each one changed. The build reads it from `packages/pixi-marrow/CHANGELOG.md` in the repo.
+This page lists what each version of pixi-marrow changed. The build reads it from `packages/pixi-marrow/CHANGELOG.md` in the repo. The versions are on the npm tag `latest`. The first two were `0.1.0-next.N`, on the tag `next`.
 
-## What can change before 1.0
+## What a version can change
 
-A minor version before 1.0 can change or remove an API. This is what the repo says about the versions before 1.0:
+<Stage is="before-1.0">
 
-- A minor version can break code. The changelog lists such changes under the words "Breaking changes".
+pixi-marrow is before version 1.0. A minor version before 1.0 can change or remove an API:
+
+- A minor version can break code. The entry of the change says what code must change.
 - Only the newest version on npm gets fixes. Before 1.0 that is the newest `0.x` version.
 
-Install a fixed version when a game must not change under you: `npm install pixi-marrow@0.2.0`.
+</Stage>
+<Stage is="stable">
+
+From 1.0.0 on, pixi-marrow follows semantic versioning:
+
+- A patch holds fixes. A minor version adds API and can deprecate an API. Only a major version changes or removes one.
+- The experimental API is outside that promise. The entry of a change to it says what code must change.
+- Only the newest version on npm gets fixes. The versions `0.x` get none.
+- The versions before 1.0.0 had another rule: a minor version `0.x` could change or remove an API.
+
+</Stage>
+
+Install a fixed version when a game must not change under you: <code>npm install pixi-marrow@{facts.version.full}</code>.
+
+[Versions and support](/policy/) says what a version number promises from 1.0.0 on, and how an API goes away.
 
 ## Not released yet
 

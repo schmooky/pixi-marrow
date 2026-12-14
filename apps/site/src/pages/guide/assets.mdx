@@ -40,6 +40,8 @@ A second load of the same files with the same options returns the same asset. So
 
 An atlas named like `hero@0.5x.webp.atlas` counts as resolution 0.5 in WebP, so `texturePreference` picks among its variants. Do not register another Spine runtime in the same game: both claim the same file extensions.
 
+`MarrowSpine.load` and `MarrowAsset.load` reject with a `MarrowError`, also for a wrong option. Pixi wraps what fails inside `Assets.load`. So that promise rejects with a plain `Error`, which has no `code`. Its message holds the text of the `MarrowError`.
+
 ## Destroy and unload
 
 An asset counts who holds it. It unloads its page images when nobody holds it any more. There are two kinds of holders:
@@ -59,9 +61,9 @@ Three more rules hold:
 
 - pixi-marrow never unloads an image that the game loaded through Pixi `Assets` itself.
 - Pixi `Assets` owns an asset of `MarrowAsset.get` and `MarrowSpine.from`. Unload the atlas or the skeleton with `Assets.unload` to let it go. The pages stay until the last instance is destroyed.
-- Textures that you pass in `textures`, or to `MarrowAsset.from`, stay yours. No `destroy` call touches them.
+- Textures that you pass in `textures`, or to `MarrowAsset.fromData`, stay yours. No `destroy` call touches them.
 
-After `destroy()`, an instance throws a `MarrowError` with the code `destroyed` for `play`, `queue`, `stop`, `bone`, `slot` and the other calls that change it. `update` and a second `destroy` do nothing.
+After `destroy()`, an instance throws a `MarrowError` with the code `destroyed` for `play`, `queue`, `stop`, `bone`, `slot` and the other calls that change it. The setters of `timeScale`, `defaultMix`, `physics` and `renderMode` throw it too. `update` and a second `destroy` do nothing. A `Bone` or a `Slot` that the game kept reads and writes the last pose, and nothing draws it.
 
 <Snippet source={life} regions="finished" />
 
@@ -71,7 +73,7 @@ Code that waits for an animation does not hang. `finished` of every track of a d
 
 <Diagram name="assets-pool" height={210} rows={1} caption="A reel whose symbols scroll down. A symbol that leaves at the bottom goes into the pool, and one that enters at the top comes from it. Turn the pool off to see every symbol made new." />
 
-With the pool, the counter of made symbols stops after a few. Every later symbol comes from the pool. Without it, the game makes a new instance for every symbol that enters. The old one waits for the garbage collector, which can cost a frame on a phone.
+With the pool, the counter of made symbols stops after a few. Every later symbol comes from the pool. Without it, the game makes a new instance for every symbol that enters. The old one waits for the garbage collector.
 
 A new instance allocates its pose and its buffers. So a pool helps a scene that shows and hides instances often. An instance from the pool still holds its last pose. Stop it and set its setup pose before it shows again.
 

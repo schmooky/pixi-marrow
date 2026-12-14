@@ -51,9 +51,36 @@ const API_ENTRIES: readonly { name: string; slug: string; href: string }[] = Obj
 const API_PAGES: DocsPage[] = API_ENTRIES.map((entry) => ({
     href: entry.href,
     title: `API: ${entry.name}`,
-    description: `Every export of ${entry.name}, with its signature and its example.`,
+    description: `Every export of ${entry.name}, with its signature and its description.`,
     section: 'Reference',
 }));
+
+/** What each entry point holds, in a few words, for the home page and for `llms.txt`. */
+const HOLDS: Record<string, string> = {
+    'pixi-marrow': 'MarrowSpine, the display object. It needs pixi.js',
+    'pixi-marrow/core': 'the importers and the pose engine, without Pixi. It runs in Node',
+    'pixi-marrow/optimize': 'typed names, atlas outlines and the command line tool',
+    'pixi-marrow/debug': 'MarrowDebug, the overlays of bones, shapes, clipping and overdraw',
+    'pixi-marrow/bake': 'animations sampled at a fixed rate, at build time or in a game',
+    'pixi-marrow/diagnose': 'every skeleton of a Pixi scene as plain data, with a rule id for each cause of cost',
+    'pixi-marrow/perf-rules.json': 'the catalogue of the performance rules as JSON',
+    'pixi-marrow/perf': 'a probe that times the work of every update of one skeleton',
+};
+
+/**
+ * Every entry point of the package, in the order of the `exports` of its `package.json`, with
+ * what it holds. A new entry point needs a line in `HOLDS`: the build fails without it.
+ */
+export const ENTRY_POINTS: readonly { name: string; holds: string }[] = Object.keys(packageExports)
+    .filter((key) => key !== './package.json')
+    .map((key) => {
+        const name = key === '.' ? 'pixi-marrow' : `pixi-marrow/${key.slice(2)}`;
+        const holds = HOLDS[name];
+
+        if (holds === undefined) throw new Error(`src/lib/site.ts: HOLDS has no line for the entry point ${name}.`);
+
+        return { name, holds };
+    });
 
 /**
  * The pages of the docs, in reading order. Some are listed before their file exists, because
@@ -223,6 +250,12 @@ const LISTED: readonly DocsPage[] = [
         section: 'Reference',
     },
     {
+        href: '/policy/',
+        title: 'Versions and support',
+        description: 'What a version number promises, how an API goes away, and what the package supports.',
+        section: 'Reference',
+    },
+    {
         href: '/api/',
         title: 'API reference',
         description: 'Every export of every entry point, from the built declarations.',
@@ -256,7 +289,7 @@ const LISTED: readonly DocsPage[] = [
     {
         href: '/changelog/',
         title: 'Changelog',
-        description: 'What each version changed, and what can still change before 1.0.',
+        description: 'What each version changed, and what a version number promises.',
         section: 'Reference',
     },
     {
