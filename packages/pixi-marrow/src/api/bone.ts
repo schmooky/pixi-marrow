@@ -91,11 +91,11 @@ export class Bone<N extends MarrowNames = MarrowNames> {
 
     /** Where the bone is in the display object at the current time of the tracks. */
     get worldX(): number {
-        return Number(this.#pose().world[this.#world + 4]);
+        return +(this.#pose().world[this.#world + 4] as number);
     }
 
     get worldY(): number {
-        return Number(this.#pose().world[this.#world + 5]);
+        return +(this.#pose().world[this.#world + 5] as number);
     }
 
     /** The direction of the x axis of the bone in the display object, in degrees, clockwise on the screen as a Pixi `angle`. */
@@ -192,7 +192,7 @@ export class Bone<N extends MarrowNames = MarrowNames> {
     }
 
     #read(field: number): number {
-        return Number(this.#pose().local[this.#local + field]);
+        return +(this.#pose().local[this.#local + field] as number);
     }
 
     /** Writes one number of the local pose and marks the pose, so that the engine poses the skeleton with it. */

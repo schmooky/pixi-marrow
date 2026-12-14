@@ -118,7 +118,7 @@ export class Slot<N extends MarrowNames = MarrowNames> {
 
     /** The alpha of the slot, from 0 to 1. A slot at 0 is not drawn. */
     get alpha(): number {
-        return Number(this.#engine.slotPose.colors[this.#index * 4 + 3]);
+        return +(this.#engine.slotPose.colors[this.#index * 4 + 3] as number);
     }
 
     /** Sets the alpha of the slot and keeps its color. Clamped to 0 and 1. */

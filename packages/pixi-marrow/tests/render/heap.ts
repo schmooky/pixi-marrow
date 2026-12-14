@@ -46,3 +46,32 @@ export function settle(run: (i: number) => void, limit = 150): number {
 
     return -1;
 }
+
+/**
+ * Keeps V8 from optimizing `settle` itself. An optimized `settle` inlines `run`, and it decides on
+ * its own which callees of `run` it inlines too. A callee that it calls out of line returns a
+ * double as an object, so the windows of that code never get quiet. Which code V8 makes first
+ * depends on the load of the machine: a busy runner gets the noisy one now and then. An
+ * unoptimized `settle` calls `run` as a function of its own. So the windows measure `run` as V8
+ * optimizes it alone, which is the code that a game calls. The config of this package allows the
+ * intrinsic with `--allow-natives-syntax`. On CI a missing intrinsic is an error, as `gc` is.
+ */
+function neverOptimize(target: (...args: never[]) => unknown): void {
+    let intrinsic: (target: unknown) => void;
+
+    try {
+        intrinsic = new Function('target', '%NeverOptimizeFunction(target);') as (target: unknown) => void;
+    } catch {
+        if (process.env.CI) {
+            throw new Error(
+                'settle: V8 intrinsics are not allowed, so an optimized settle can measure code that a game never runs. ' +
+                    'Run the tests with the config of the package, whose execArgv has --allow-natives-syntax.',
+            );
+        }
+
+        return;
+    }
+    intrinsic(target);
+}
+
+neverOptimize(settle);

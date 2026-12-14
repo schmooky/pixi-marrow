@@ -43,8 +43,12 @@ const CASTS = [
     [/\bas\s+unknown\s+as\b/, 'a double cast through unknown'],
     [/@ts-(ignore|nocheck|expect-error)/, 'a TypeScript suppression comment'],
 ];
-/** `Number(name[index])` with a plain name: see the rule of element reads in the head of this file. */
-const NUMBER_READ = /(?<![\w.$])Number\(\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\[[^\]\n]+\]\s*\)/g;
+/**
+ * `Number(...)` whose argument ends with an element read: `Number(name[index])`, and also
+ * `Number(this.#pose().world[at])`, with private fields and calls on the way to the array. See the
+ * rule of element reads in the head of this file.
+ */
+const NUMBER_READ = /(?<![\w.$])Number\((?:[^()\n]|\([^()\n]*\))*\]\s*\)/g;
 /** An `import(` that is not followed by one string literal and the closing parenthesis. */
 const OPAQUE_IMPORT = /\bimport\s*\((?!\s*(?:'[^'\n]+'|"[^"\n]+")\s*\))/g;
 /** A call of `require`, not of a method of that name: `names.require(key)` is not CommonJS. */

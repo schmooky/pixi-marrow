@@ -11,8 +11,9 @@ export default defineConfig({
         testTimeout: 60_000,
         hookTimeout: 60_000,
         // the heap checks of tests/render/heap.ts collect garbage before each window they measure,
-        // so that a collection that a busy runner happens to make cannot spoil a window
-        execArgv: ['--expose-gc'],
+        // so that a collection that a busy runner happens to make cannot spoil a window. They also
+        // keep V8 from optimizing the loop that measures: see neverOptimize there.
+        execArgv: ['--expose-gc', '--allow-natives-syntax'],
         coverage: {
             provider: 'v8',
             include: ['src/**/*.ts'],
