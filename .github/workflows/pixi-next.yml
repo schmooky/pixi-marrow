@@ -1,0 +1,118 @@
+name: PixiJS versions
+
+# Runs the tests and the pixel check on the newest pixi.js, so that a release of PixiJS that
+# breaks the runtime shows here and not in a game.
+#
+# The lockfile pins the pixi.js that the package is developed on. Its peer range allows every
+# later version of the same major, and the runtime reads private fields of Pixi. So each week
+# this workflow installs two versions over the pinned one: `latest`, and the newest pre-release
+# that is ahead of `latest`. scripts/pixi-versions.mjs picks them. When no pre-release is ahead,
+# `latest` runs alone.
+#
+# The install changes package.json and the lockfile in the checkout of the runner only. No job
+# commits or pushes, and `contents: read` would refuse a push. The lockfile of the repository
+# stays as it is.
+#
+# A run that fails says that the named pixi.js breaks a test or the picture. Then either the
+# runtime gets a fix, or the peer range of packages/pixi-marrow/package.json gets an upper limit.
+#
+# By hand: Actions, PixiJS versions, Run workflow, with a version or a dist-tag as `pixi`.
+on:
+  schedule:
+    # every Monday at 04:41 UTC
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      pixi:
+        description: One version or dist-tag of pixi.js to test, as 8.24.0 or dev. Empty for latest and the newest pre-release.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixi-next
+  cancel-in-progress: false
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.find.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: The versions to test
+        id: find
+        env:
+          ASKED: ${{ inputs.pixi }}
+        run: |
+          if [ -n "$ASKED" ]; then
+            node scripts/pixi-versions.mjs --only="$ASKED"
+          else
+            node scripts/pixi-versions.mjs
+          fi
+
+  tests:
+    name: tests (pixi.js ${{ matrix.pixi }})
+    needs: versions
+    if: needs.versions.outputs.list != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        pixi: ${{ fromJSON(needs.versions.outputs.list) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install this pixi.js over the pinned one
+        env:
+          PIXI: ${{ matrix.pixi }}
+        run: |
+          pnpm --filter pixi-marrow add --save-dev "pixi.js@$PIXI"
+          node -p "'pixi.js ' + require('./packages/pixi-marrow/node_modules/pixi.js/package.json').version"
+
+      - name: Fixture cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fixtures/.cache
+          key: fixtures-${{ hashFiles('fixtures/manifest.json') }}
+
+      - name: Typecheck
+        # the declarations of this pixi.js against the source of the runtime
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build library
+        run: pnpm build
+
+      - name: Bundle size
+        # the root import bundles nothing of Pixi, so a change here says that an import moved
+        run: pnpm size:check
+
+  pixels:
+    name: pixels (pixi.js ${{ matrix.pixi }})
+    needs: versions
+    if: needs.versions.outputs.list != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        pixi: ${{ fromJSON(needs.versions.outputs.list) }}
+    uses: ./.github/workflows/render.yml
+    with:
+      pixi: ${{ matrix.pixi }}

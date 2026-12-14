@@ -22,13 +22,17 @@ apps/site/              the docs site: Astro and MDX, with diagrams, live previe
 scripts/                repo checks and generators. facts.json holds the numbers that the docs repeat
 scripts/bench/          the A/B bench against the official Pixi runtime
 scripts/render/         the parts of the pixel check
+scripts/fuzz/           the fuzz of the file readers
 ci/                     the size baseline and the memory baseline
 fixtures/               manifest of the official example exports. Downloads are not committed
 fixtures/bzzz/          the symbol rigs of a real slot game, committed
 .changeset/             one file per change to the library, until a release takes them
-.github/workflows/      ci.yml, pr.yml and release.yml
+.github/workflows/      ci.yml, pr.yml, render.yml, fuzz.yml, pixi-next.yml and release.yml
+.github/rulesets/       the ruleset of main, for the owner to import
 docs/DESIGN.md          the design and its history
 docs/EXPLAINING.md      how the docs explain: the standard for every page of the site
+docs/OWNER-CHECKLIST.md the steps that only the owner of the repository and of the npm package can do
+CONTRIBUTING.md         how to send a change
 ```
 
 Entry points:
@@ -122,6 +126,10 @@ The engines solve every constraint: IK, transform, path, physics and sliders. A 
 | Accept a size change | Run `pnpm size:update`, which writes `ci/size-baseline.json`. `pnpm size:check` fails when an import grew more than 10 percent over that baseline. It also fails above the fixed limits of `scripts/size-limit.mjs`. The root import is <!-- fact:size.root -->33<!-- /fact --> kB gzipped, and its limit is <!-- fact:size.limit.root -->33<!-- /fact --> kB. The readers, the pose engines, the mesh mode and the clip code load on demand, and each has a limit of its own. Raise a limit only in a commit of its own that says why. |
 | Add a docs page | Add an `.mdx` file under `apps/site/src/pages` with `layout`, `title` and `description` in its frontmatter. Add an entry to `PAGES` in `apps/site/src/lib/site.ts` for the navigation, and one to `SEO` in `apps/site/src/lib/seo.ts`. A code sample is a region of a file in `apps/site/src/snippets`, shown with `<Snippet>`. A number comes from `scripts/facts.json` by an import. The build writes the sitemap, `llms.txt`, `llms-full.txt` and the `.md` twin of the page. |
 | Accept a change in bytes per instance | Run `pnpm memory:update`. |
+| Change a number that the docs repeat | A fact has its source in `scripts/facts.mjs`, and a marker `fact:` holds each copy. The markers are in `README.md`, `AGENTS.md`, `packages/pixi-marrow/agent/**` and `packages/pixi-marrow/skills/**`. Run `pnpm facts`, which builds and writes every copy and `scripts/facts.json`. |
+| Add a gate | Add the script to `pnpm check` in the root `package.json`. Add a step to the job `ci` of `.github/workflows/ci.yml` at the same place, and a line to section 6. |
+| Add a required check | Add the name of the job to `.github/rulesets/main.json` and to step 5 of `docs/OWNER-CHECKLIST.md`. The owner imports the file again. |
+| Change what the package supports | The lowest versions are in `packages/pixi-marrow/package.json`: `engines` for Node and `peerDependencies` for `pixi.js`. `scripts/consumer-check.mjs` and the job `consumer-node` hold the tarball to them. Change `CONTRIBUTING.md` and `SECURITY.md` too. |
 | Release a version | Follow section 8. |
 
 ## 6. Before you say done
@@ -138,18 +146,49 @@ It runs every gate, in this order:
 4. Tests with coverage.
 5. The build.
 6. The facts check, which reads the build.
-7. The API snapshot.
-8. The publish contents check.
-9. The size check.
-10. The typecheck of the site.
-11. The dead code check.
+7. The check of the performance rules.
+8. The API snapshot.
+9. The publish contents check.
+10. The size check.
+11. The typecheck of the site.
+12. The dead code check.
 
-CI is in `.github/workflows`. `ci.yml` has two jobs:
+The facts check compares each marked copy of a fact with the source and the build. The markers are in `README.md`, `AGENTS.md`, `packages/pixi-marrow/agent/**` and `packages/pixi-marrow/skills/**`. The version of the package is a fact too. `pnpm facts` writes the copies.
+
+CI is in `.github/workflows`. Every check of the repository runs on a runner. `ci.yml` has these jobs:
 
 - `ci` runs the steps above without the typecheck of the site. It also lints the commit messages of a pull request.
-- `site` builds the library, then it type-checks and builds the site.
+- `site` builds the library, then it type-checks and builds the site. Then it runs the link check.
+- `pack`, `consumer-node` and `consumer-windows` run the consumer check, see below. The job `consumer` is their gate.
+- `changes` and `render` run the pixel check, see below. The job `pixels` is their gate.
 
-`pr.yml` has two jobs. `changeset-gate` fails a pull request that changes the published package without a changeset. `pr-title` lints the title of the pull request with commitlint. `release.yml` publishes, see section 8.
+A gate is a job that always runs and reads the results of other jobs. The ruleset names the gate, because a job of a matrix has one name for each leg.
+
+`pr.yml` has two jobs. `changeset-gate` fails a pull request that changes the published package without a changeset. `pr-title` lints the title of the pull request with commitlint.
+
+`fuzz.yml` builds the library and runs `pnpm fuzz`. It feeds damaged files to the readers and fails on a hang, a raw error or too much memory. A pull request runs 120 seconds from the seed 1. A night run takes 30 minutes from a seed of its own. The files that failed land in `.shots/fuzz/`, and the run uploads them.
+
+`pixi-next.yml` runs each week. It installs the newest `pixi.js` and the newest pre-release ahead of it over the pinned version, on the runner only. Then it runs the tests and the pixel check. It changes no lockfile in the repository.
+
+`render.yml` holds the jobs of the pixel check. `ci.yml`, `release.yml` and `pixi-next.yml` call it. `release.yml` publishes, see section 8.
+
+`.github/rulesets/main.json` is the ruleset of `main`. It requires a pull request and the checks `ci`, `site`, `consumer`, `pixels`, `fuzz`, `changeset-gate` and `pr-title`. Only the owner can import it: `docs/OWNER-CHECKLIST.md` says how.
+
+The link check is not part of `pnpm check`, because it reads the built site. Run `pnpm site:build` first:
+
+```bash
+pnpm check:links
+```
+
+It checks every internal link and anchor of the built site, and every address of the site that the repository ships. It fails for a dead one.
+
+The consumer check is not part of `pnpm check`, because it installs packages from npm:
+
+```bash
+pnpm check:consumer
+```
+
+It packs the package as a release does and installs the tarball into a project of its own, with `pixi.js` at the floor. There it type-checks an import of every entry point with TypeScript 5.4 and with the newest TypeScript, with `skipLibCheck` on and off. It bundles the imports with esbuild, imports every entry point in Node and runs the command line tool. CI runs it on Node 20, 22 and 24, and the command line tool on Windows. `--part=cli` runs one part, and `--tarball=<file>` checks a tarball that exists.
 
 A change to `src/render`, `src/api` or the shaders also needs the pixel check. It is not part of `pnpm check`, because it needs Google Chrome:
 
@@ -157,7 +196,15 @@ A change to `src/render`, `src/api` or the shaders also needs the pixel check. I
 pnpm check:render
 ```
 
-It draws rigs with pixi-marrow and with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU, and compares the pixels. `--renderer=webgl1` asks Pixi for a WebGL1 context. It also compares pixi-marrow with its overdraw cuts on and off. Images of failing cases land in `.shots/render/`. CI does not run it, because its runners have no GPU. Run it on your own machine.
+It draws rigs with pixi-marrow and with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU, and compares the pixels. `--renderer=webgl1` asks Pixi for a WebGL1 context. It also compares pixi-marrow with its overdraw cuts on and off. Images of failing cases land in `.shots/render/`.
+
+CI runs it in the job `gpu` of `render.yml`, on macOS runners, where Chrome draws with the GPU through Metal. One leg runs for each renderer. This job is the judge, and the gate `pixels` requires it. A pull request that changes nothing of the picture skips it, and the gate passes. A failing leg uploads `.shots/render/` as an artifact.
+
+`pnpm check:render --software` starts Chrome with SwiftShader, which draws on the CPU. The job `software` runs it on Linux runners, and it reports only: it fails no pull request.
+
+SwiftShader places a vertex on a grid of 1/16 pixel, and a GPU on a finer grid. So the kinds that compare two geometries get limits of their own in `SOFTWARE_TOLERANCE` of `scripts/check-render.mjs`. The kinds that draw the same geometry twice keep the limits of the GPU, and every proof must still be rejected. The polygon kinds and the comparison of JSON with binary are measured and not judged. The step with AssetPack does not run in software.
+
+`CHROME_EXTRA_ARGS` adds flags to the Chrome that the check starts. `CHROME_ARGS` replaces the flags, and `CHROME_PATH` names another Chrome. Without `--software`, the check fails when Chrome draws with a software rasterizer. A run that lost its GPU must not pass as a run with one.
 
 When a frame fails against the official runtime, the check draws it again, moved by a fraction of a pixel. The frame fails only when it fails at both places. The two runtimes place vertices in different code, so a vertex on a subpixel boundary can round two ways. A defect stays wrong after the move.
 
@@ -179,6 +226,8 @@ Measure every change that may cost or save time. `pnpm bench:ab` runs pixi-marro
 
 Library changes need a changeset. Run `pnpm changeset`.
 
+The package supports Node 20 and later, TypeScript 5.4 and later, and `pixi.js` from the floor of the peer range. The repository itself needs Node 24.
+
 ## 7. How to work here
 
 - Read `docs/DESIGN.md` before you design anything. Update it when a decision changes.
@@ -190,15 +239,35 @@ Library changes need a changeset. Run `pnpm changeset`.
 
 ## 8. Releases
 
-A release is a version `0.x.y` under the npm tag `latest`. Before 1.0, a minor version can change an API. The owner can publish from a terminal with `pnpm --filter pixi-marrow publish`, or from the workflow. The workflow `.github/workflows/release.yml` publishes from a runner, with provenance. It starts by hand only, and no push starts it. npm trusts the workflow as a trusted publisher, so the repo holds no npm token. The header of the workflow file says how the owner sets that up once.
+A stable release is a version `x.y.z` under the npm tag `latest`. A pre-release is a version with a pre-release part, as `1.0.0-rc.0`, under the npm tag `next`. The version alone decides the tag: `scripts/release-meta.mjs` reads it. A pre-release never moves `latest`. Before 1.0, a minor version can change an API.
+
+The workflow `.github/workflows/release.yml` publishes from a runner, with provenance. It starts by hand only, and no push starts it. npm trusts the workflow as a trusted publisher, so the repo holds no npm token. The owner enters these values once on npmjs.com, in the settings of the package, under Trusted Publisher:
+
+| Field | Value |
+|---|---|
+| Organization or user | `schmooky` |
+| Repository | `pixi-marrow` |
+| Workflow filename | `release.yml` |
+| Environment name | `npm` |
+
+`docs/OWNER-CHECKLIST.md` has each click. The versions up to 0.4.0 were published from a terminal, without provenance. Until 2026-12-14 no run of the workflow published: npm did not trust the run. The header of the workflow file says how that was found.
+
+The git tag of a release is `v<version>`, as `v0.4.0` or `v1.0.0-rc.0`. The title of the GitHub Release is `pixi-marrow <version>`. The workflow makes both. The changelog tooling reads no tag.
+
+The workflow has three jobs. `gates` checks the version and the changelog, then runs `pnpm check` and `pnpm check:consumer`. `pixels` runs the pixel check of `render.yml` on the commit. `publish` waits for both and for the approval of the owner in the environment `npm`.
 
 1. Merge the pull requests of the release. Each change to the library brings its changeset in `.changeset/`.
-2. On a branch from an up-to-date `main`, run `GITHUB_TOKEN="$(gh auth token)" pnpm version-packages`. The changelog plugin needs the token to link pull requests and authors.
-3. Read the new section of `packages/pixi-marrow/CHANGELOG.md`. The version in `packages/pixi-marrow/package.json` moved, and the changesets are gone from `.changeset/`. Name the branch `changeset-release/main`, which the changeset gate lets pass.
-4. Commit it as `chore: release pixi-marrow <version>` and open the release pull request. Merge it when CI passes. Then wait for the CI run of the merge commit.
-5. Run the workflow Release on `main` with the version as `version`, and leave `dry-run` set. The run checks that the version and the changelog agree, runs `pnpm check` and packs the tarball. It publishes nothing.
-6. Run it again with `dry-run` off. The run waits for the approval of the owner in the environment `npm`. Then it publishes with the tag `latest`, makes the git tag and makes the GitHub Release.
-7. `prepublishOnly` of the package runs `pnpm build` before the package manager makes the tarball. So the tarball never holds an old `dist`. `prepack` copies README and LICENSE into the package, and `postpack` removes them.
-8. A new version can take some minutes to show in `npm view pixi-marrow dist-tags`.
+2. For a pre-release, run `pnpm changeset pre enter rc` first, on the branch of step 3. For the stable release that follows, run `pnpm changeset pre exit` first.
+3. On a branch from an up-to-date `main`, run `GITHUB_TOKEN="$(gh auth token)" pnpm version-packages`. The changelog plugin needs the token to link pull requests and authors. The script moves the version, writes the changelog and updates the lockfile. Then it runs `pnpm facts`: the version is a fact that the docs repeat, and `pnpm check:facts` fails a release pull request with an old copy.
+4. Read the new section of `packages/pixi-marrow/CHANGELOG.md`. The version in `packages/pixi-marrow/package.json` moved, and so did its copies in the docs. Outside the pre-release mode, the changesets are gone from `.changeset/`. Name the branch `changeset-release/main`, which the changeset gate lets pass.
+5. Commit it as `chore: release pixi-marrow <version>` and open the release pull request. Merge it when CI passes. Then wait for the CI run of the merge commit.
+6. Run the workflow Release on `main` with the version as `version`, and leave `dry-run` set. The run does every job, asks npm if it trusts the run and packs the tarball. It publishes nothing.
+7. Run it again with `dry-run` off. The run waits for the approval of the owner. Then it publishes under the tag that the version asks for, makes the git tag and makes the GitHub Release.
+8. `prepublishOnly` of the package runs `pnpm build` before npm makes the tarball. So the tarball never holds an old `dist`. `prepack` copies README and LICENSE into the package, and `postpack` removes them.
+9. A new version can take some minutes to show in `npm view pixi-marrow dist-tags`.
 
 A run that failed after the publish can run again. It sees the version on npm, skips the publish, and makes the tag and the Release.
+
+The step `npm trusts this run` fails when npm refuses the run. It prints the answer of npm and the four values that npm compares. Correct the Trusted Publisher entry and run again.
+
+After a stable release that follows pre-releases, `next` is behind `latest`. The owner moves it with `npm dist-tag add pixi-marrow@<version> next`.

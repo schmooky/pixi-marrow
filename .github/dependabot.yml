@@ -8,7 +8,11 @@
 #
 # A pull request for npm changes dev dependencies only: the library has no runtime dependencies.
 # So it takes the label `skip-changeset`, which the job changeset-gate reads. Dependabot sets a
-# label only when the repository has it.
+# label only when the repository has it, and the repository has `skip-changeset`.
+#
+# No block names the label `dependencies`: the repository has no such label, so Dependabot never
+# set it. To get it, make the label, then add `- dependencies` to both lists of labels. See
+# docs/OWNER-CHECKLIST.md.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -20,7 +24,6 @@ updates:
       prefix: chore
       include: scope
     labels:
-      - dependencies
       - skip-changeset
     groups:
       npm-minor-and-patch:
@@ -39,8 +42,8 @@ updates:
     commit-message:
       prefix: ci
       include: scope
-    labels:
-      - dependencies
+    # an empty list: without it Dependabot falls back to labels of its own choice
+    labels: []
     groups:
       actions:
         patterns:

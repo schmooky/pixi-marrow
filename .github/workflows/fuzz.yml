@@ -1,0 +1,84 @@
+name: Fuzz
+
+# Feeds damaged skeleton, atlas, clip and image files to the readers of the built package:
+# `pnpm fuzz`, see scripts/fuzz/run.mjs. SECURITY.md promises that such a file gives a
+# `MarrowError`: no hang, no memory without limit and no raw error. This job is the gate of that
+# promise. The run fails on a hang, on a raw error and on too much memory, and writes the files
+# that did it to `.shots/fuzz/`, which the artifact of the run holds.
+#
+# - A pull request runs 120 seconds from one fixed seed. The same files come in the same order
+#   each time, so a failure is a change of the pull request, or a fault that main has too. To see
+#   it on your machine: `pnpm build && pnpm fuzz --seconds=120 --seed=1`.
+# - A night run takes 30 minutes from a seed of its own, the number of the run, and so finds what
+#   the fixed seed never reaches. The log names the seed.
+# - By hand: Actions, Fuzz, Run workflow, with the seconds and the seed you want.
+on:
+  pull_request:
+  schedule:
+    # every night at 03:17 UTC
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long the run feeds files, in seconds.
+        required: true
+        type: string
+        default: '600'
+      seed:
+        description: The seed of the run. The same seed gives the same files.
+        required: true
+        type: string
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fixture cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fixtures/.cache
+          key: fixtures-${{ hashFiles('fixtures/manifest.json') }}
+
+      - name: Fixtures
+        # the official example exports, for a fuzzer that starts from real files
+        run: pnpm fixtures
+
+      - name: Build library
+        # the fuzzer reads `dist`, which is what a game gets
+        run: pnpm build
+
+      - name: Fuzz
+        env:
+          # a pull request: 120 seconds from the seed 1. A night run: 1800 seconds from the number of the run
+          FUZZ_SECONDS: ${{ inputs.seconds || (github.event_name == 'schedule' && '1800' || '120') }}
+          FUZZ_SEED: ${{ inputs.seed || (github.event_name == 'schedule' && github.run_number || '1') }}
+        # no `--` before the flags: pnpm hands a `--` on to the script as an argument
+        run: pnpm fuzz --seconds="$FUZZ_SECONDS" --seed="$FUZZ_SEED"
+
+      - name: The files that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: .shots/fuzz/
+          # `.shots` starts with a dot, and the action leaves such folders out unless it is told
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30

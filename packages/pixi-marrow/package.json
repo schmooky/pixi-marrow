@@ -1,7 +1,7 @@
 {
   "name": "pixi-marrow",
   "version": "0.4.0",
-  "description": "A fast Spine runtime for PixiJS v8 with its own pose core. Plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU and WebGL1.",
+  "description": "A fast Spine runtime for PixiJS v8 with its own pose core. Plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas.",
   "license": "LicenseRef-LICENSE",
   "type": "module",
   "sideEffects": false,
@@ -41,6 +41,9 @@
   },
   "bin": {
     "pixi-marrow": "bin/pixi-marrow.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "files": [
     "dist",

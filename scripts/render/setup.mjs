@@ -1,6 +1,7 @@
 /**
  * What the render check and the bench do before a page opens. They build the package when its
- * sources are newer than its build, and start the installed Google Chrome with the GPU switched on.
+ * sources are newer than its build, and start the installed Google Chrome with the GPU switched
+ * on, or on a software rasterizer where a machine has no GPU.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -8,6 +9,41 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const GPU_FLAGS = ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist'];
+/**
+ * The flags that make Chrome draw without a GPU: WebGL through ANGLE on SwiftShader, and WebGPU on
+ * the SwiftShader adapter of Dawn. A runner without a GPU starts Chrome so. On Linux, WebGPU also
+ * needs Vulkan switched on, with SwiftShader as its driver and no window surface.
+ */
+const SOFTWARE_FLAGS = [
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--enable-unsafe-webgpu',
+    '--use-webgpu-adapter=swiftshader',
+    '--ignore-gpu-blocklist',
+    ...(process.platform === 'linux'
+        ? ['--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface']
+        : []),
+];
+
+/**
+ * Makes every Chrome that this process starts later draw in software. A value of CHROME_ARGS
+ * stays as it is: the person who set it chose the flags.
+ *
+ * @returns The flags that Chrome starts with.
+ * @example
+ * if (args.software === 'true') console.log(`Chrome starts with ${useSoftwareChrome().join(' ')}`);
+ */
+export function useSoftwareChrome() {
+    process.env.CHROME_ARGS ||= SOFTWARE_FLAGS.join(' ');
+
+    return splitFlags(process.env.CHROME_ARGS);
+}
+
+/** The flags in a value of the environment, which separates them with spaces. */
+function splitFlags(value) {
+    return (value ?? '').split(/\s+/).filter(Boolean);
+}
 
 /** The value of every `--key=value` argument of the command line. A bare `--key` is `true`. */
 export function parseArgs(argv = process.argv.slice(2)) {
@@ -112,20 +148,24 @@ export function pixiPackage(root, version, name) {
 }
 
 /**
- * Starts headless Chrome on the real GPU. CHROME_PATH names another binary and CHROME_ARGS
- * replaces the GPU flags.
+ * Starts headless Chrome on the real GPU. Three values of the environment change that, so that
+ * a runner and the machine of a person can differ:
+ *
+ * - CHROME_PATH names another binary than the installed Google Chrome.
+ * - CHROME_ARGS replaces the GPU flags, for example with the flags of a software rasterizer.
+ * - CHROME_EXTRA_ARGS adds flags to either set, for example `--no-sandbox` in a container.
  *
  * @param extra Flags a tool needs on top, which CHROME_ARGS does not replace.
  */
 export function launchChrome(extra = []) {
     const flags = process.env.CHROME_ARGS
-        ? process.env.CHROME_ARGS.split(/\s+/).filter(Boolean)
+        ? splitFlags(process.env.CHROME_ARGS)
         : [...GPU_FLAGS, ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])];
 
     return chromium.launch({
         ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
         headless: true,
-        args: [...flags, ...extra],
+        args: [...flags, ...splitFlags(process.env.CHROME_EXTRA_ARGS), ...extra],
     });
 }
 

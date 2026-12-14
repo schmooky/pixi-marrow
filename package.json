@@ -31,6 +31,9 @@
     "check:publish-contents": "node scripts/check-publish-contents.mjs",
     "check:dead": "knip",
     "check:render": "node scripts/fixtures.mjs && node scripts/check-render.mjs",
+    "check:consumer": "node scripts/consumer-check.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "fuzz": "node scripts/fuzz/run.mjs",
     "bench:ab": "node scripts/fixtures.mjs && node scripts/bench/ab.mjs",
     "bench:canvas": "node scripts/fixtures.mjs && node scripts/bench/canvas.mjs",
     "site:dev": "pnpm build && pnpm --filter @pixi-marrow/site dev",
@@ -42,7 +45,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm check:source && pnpm test:coverage && pnpm build && pnpm check:facts && pnpm check:rules && pnpm check:api && pnpm check:publish-contents && pnpm size:check && pnpm site:typecheck && pnpm check:dead",
     "changeset": "changeset",
     "changeset:status": "changeset status",
-    "version-packages": "changeset version && pnpm install --lockfile-only",
+    "version-packages": "changeset version && pnpm install --lockfile-only && pnpm facts",
     "commitlint": "commitlint --edit",
     "prepare": "husky || test \"$CI\" = true"
   },

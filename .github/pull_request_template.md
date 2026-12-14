@@ -5,7 +5,7 @@
 ## How you checked it
 
 - [ ] `pnpm check` passes.
-- [ ] A change to `src/render`, `src/api` or a shader: `pnpm check:render` passes on your machine. CI has no GPU.
+- [ ] A change to `src/render`, `src/api` or a shader: `pnpm check:render` passes on your machine. CI runs it too, in the check `pixels`.
 - [ ] A change that can cost or save time: the numbers of `pnpm bench:ab`, with the machine.
 
 ## Changeset

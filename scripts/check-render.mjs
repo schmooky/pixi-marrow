@@ -8,7 +8,7 @@
  *                          [--render-mode=both|mesh|batched] [--strict-rebuilds] [--trust-mode]
  *                          [--strict-clipping] [--self-test] [--verbose] [--shots=4]
  *                          [--out=.shots/render] [--size=512] [--dist=<folder>] [--pixi=<version>]
- *                          [--skinning=gpu]
+ *                          [--skinning=gpu] [--software]
  *
  * The rigs are the entries of fixtures/manifest.json that have page images. For each one a few
  * animations play on both sides with the same time steps. Both sides run as they ship and solve
@@ -228,8 +228,13 @@
  * objects between them, see scripts/render/scene-plan-instances.mjs.
  * Without --renderer both run. A renderer the browser does not have is skipped with a line that
  * says so, and fails the check only when it was asked for by name.
- * Runs the installed Google Chrome. CHROME_PATH names another binary and CHROME_ARGS replaces the
- * launch flags. The package is built first when it has no build or the sources are newer.
+ * Runs the installed Google Chrome. CHROME_PATH names another binary, CHROME_ARGS replaces the
+ * launch flags and CHROME_EXTRA_ARGS adds flags. The package is built first when it has no build
+ * or the sources are newer.
+ * --software is for a machine without a GPU, as a runner of GitHub Actions on Linux. Chrome then
+ * draws on SwiftShader, a rasterizer that runs on the CPU, and the check judges by
+ * SOFTWARE_TOLERANCE, which says what such a run can prove and what it cannot. The step with
+ * AssetPack does not run there. A run on a GPU stays the judge of the picture.
  */
 import { rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -244,7 +249,7 @@ import { describeHead, describeRig, describeScene, strayPixi } from './render/re
 import { checkRestore } from './render/restore-check.mjs';
 import { planScenes } from './render/scene-plan.mjs';
 import { bundlePage, serve } from './render/serve.mjs';
-import { builtPackage, inTime, launchChrome, parseArgs, pixiPackage } from './render/setup.mjs';
+import { builtPackage, inTime, launchChrome, parseArgs, pixiPackage, useSoftwareChrome } from './render/setup.mjs';
 
 /**
  * The pass criteria, each as tight as the pictures of this repo support. The numbers they rest on
@@ -326,6 +331,54 @@ const TOLERANCE = {
     // the official runtime draws another picture on that pixi.js. It is a finding, not a failure.
     pixi: { max: 4, over1: 0.0005, over8: 0 },
 };
+/**
+ * The pass criteria of a run with `--software`, where Chrome draws on SwiftShader. The numbers
+ * they rest on are from Chrome 158 on Apple silicon, and WebGL2, WebGL1 and WebGPU agree there.
+ *
+ * SwiftShader places a vertex on a grid of 1/16 of a pixel. A GPU has 1/256. Two pictures whose
+ * vertices come from other arithmetic, or whose triangles are other triangles, therefore differ
+ * in more pixels than on a GPU, and by more. So a software run cannot hold a picture to the
+ * limits above. It still proves what does not rest on that grid:
+ *
+ * - Every page runs: no shader fails to compile, and no page logs an error or stops.
+ * - What is exact stays exact. Measured with no pixel of difference: the official runtime
+ *   twice, the cuts of overdraw on and off, `auto` against its mode, and the batched mode
+ *   against the official runtime, where both sides place the vertices on the CPU.
+ * - Every proof is rejected, by the limits of this run. A limit that lets a wrong picture pass
+ *   fails the check.
+ *
+ * `match` and the kinds that are judged like it limit the number of pixels and not the largest
+ * difference: a pixel whose center lies on an edge falls to one side or the other and then
+ * differs by all it shows. How many such pixels a frame has changes with the place of its
+ * vertices on the coarse grid, so the second placement decides more often than on a GPU.
+ * Measured for the mesh mode against the official runtime, over 780 frames of rigs and 244 of
+ * scenes: the worst frame that passes at its first placement has 0.54% of the pixels over 1 and
+ * 0.027% over 8. Two frames of rigs pass at the second placement only. A run with limits of
+ * half the size sent more frames to the second placement, and each of them passed there. The
+ * weakest proof, a hidden slot, has 1.08% and 0.74%.
+ * Polygons are measured and not judged: other triangles give up to 38% of the pixels over 1
+ * here, and a missing polygon would hide in that.
+ */
+const SOFTWARE_TOLERANCE = {
+    ...TOLERANCE,
+    match: { max: 255, over1: 0.006, over8: 0.001 },
+    polygons: null,
+    polygonsOfficial: null,
+    modes: { max: 255, over1: 0.006, over8: 0.001 },
+    own: { max: 255, over1: 0.006, over8: 0.001 },
+    idle: { max: 255, over1: 0.006, over8: 0.001, few1: 8, few8: 2 },
+    idleOfficial: { max: 255, over1: 0.006, over8: 0.001, few1: 8, few8: 2 },
+};
+/**
+ * The kinds that a software run measures and does not judge, where the judge cannot be told so
+ * with a null in the tolerance. `formats` is the JSON and the binary export of one runtime: on
+ * SwiftShader a displacement does not explain 0.52% of the pixels of spineboy, for the official
+ * runtime as for ours, and the limit is 0.1%. The proofs of the same rig must be rejected by
+ * that limit at 0.22%, so the limit stays and the comparison itself fails nothing.
+ */
+const SOFTWARE_MEASURED = ['formats'];
+/** How the name of a GPU reads when it is a rasterizer on the CPU. */
+const SOFTWARE_GPU = /swiftshader|llvmpipe|softpipe/i;
 /** Failing cases per rig that get their images saved. */
 const SHOTS_PER_RIG = 4;
 const RIG_TIMEOUT = 180_000;
@@ -336,6 +389,9 @@ const args = parseArgs();
 const asked = ['webgl', 'webgl1', 'webgpu'].includes(args.renderer) ? [args.renderer] : ['webgl', 'webgl1', 'webgpu'];
 const outDir = resolve(root, args.out ?? '.shots/render');
 const selfTest = args['self-test'] === 'true';
+/** True when Chrome draws without a GPU. The limits are then those of SOFTWARE_TOLERANCE. */
+const software = args.software === 'true';
+const tolerance = software ? SOFTWARE_TOLERANCE : TOLERANCE;
 /** The `skinning` option of every instance of ours, or null for the default. */
 const skinning = ['cpu', 'gpu', 'auto'].includes(args.skinning) ? args.skinning : null;
 /**
@@ -345,7 +401,7 @@ const skinning = ['cpu', 'gpu', 'auto'].includes(args.skinning) ? args.skinning 
 const wanted = skinning === 'gpu' ? asked.filter((name) => name !== 'webgl1') : asked;
 /** What a page draws of ours and how it judges, the same for every rig and scene. */
 const pageOptions = {
-    tolerance: TOLERANCE,
+    tolerance,
     shots: Number(args.shots ?? SHOTS_PER_RIG),
     renderMode: ['mesh', 'batched'].includes(args['render-mode']) ? args['render-mode'] : 'both',
     trustMode: args['trust-mode'] === 'true',
@@ -479,6 +535,13 @@ async function main() {
 
     if (wanted.length < asked.length)
         console.log("check-render: skinning: 'gpu' draws nothing on WebGL1 by design, so webgl1 does not run");
+    if (software) {
+        console.log(`check-render: --software, Chrome starts with ${useSoftwareChrome().join(' ')}`);
+        console.log(
+            'check-render: a software rasterizer has a coarse subpixel grid. This run judges by SOFTWARE_TOLERANCE: ' +
+                'polygons and the two exports of a rig are measured and not judged, and the step with AssetPack does not run',
+        );
+    }
 
     try {
         const jobs = await planJobs(bundle.made, pkg);
@@ -491,7 +554,7 @@ async function main() {
                 root,
                 dir,
                 verbose: args.verbose === 'true',
-                modesJudged: TOLERANCE.modes !== null,
+                modesJudged: tolerance.modes !== null,
             });
             const started = Date.now();
             const seconds = { run: 0, scene: 0 };
@@ -513,6 +576,16 @@ async function main() {
                     break;
                 }
                 if (!announced) console.log(`check-render: ${describeHead(renderer, state, versions)}`);
+                // a GPU that Chrome could not use leaves SwiftShader, without a word. The limits of a GPU
+                // then fail a thousand frames for no fault of the runtime, so the run stops here
+                if (!announced && !software && SOFTWARE_GPU.test(state.gpu ?? '')) {
+                    console.log(
+                        `check-render: ${renderer} draws on a software rasterizer here, and the limits of this run ` +
+                            'are for a GPU. Give Chrome its GPU, or run with --software',
+                    );
+                    failed++;
+                    break;
+                }
                 if (!announced && skinning)
                     console.log(`check-render: every instance of ours has skinning: '${skinning}'`);
                 // every runtime must run on the pixi.js the head names for it
@@ -529,6 +602,9 @@ async function main() {
                 }
                 if (report) {
                     if (job.plan.lazy) report.cases.push(meshChunkCase(job.plan, ran.requested, mesh));
+                    // what a software run measures and does not judge keeps its numbers and loses its verdict
+                    for (const entry of software ? report.cases : [])
+                        if (SOFTWARE_MEASURED.includes(entry.kind)) entry.reasons = [];
                     failed += reporter.rig(job.plan, report);
                     missing ||= report.missing;
                 }
@@ -577,15 +653,16 @@ async function main() {
             renderer,
         });
     }
-    // the files of AssetPack through a Pixi manifest, drawn on WebGL
-    if (!selfTest && wanted.includes('webgl'))
+    // The files of AssetPack through a Pixi manifest, drawn on WebGL. Not in software: SwiftShader
+    // logs a warning for each read of the pixels, and that step fails a page that logs a warning
+    if (!selfTest && !software && wanted.includes('webgl'))
         failed += await checkAssets({
             root,
             pkg,
             pixi,
             outDir: join(outDir, 'assets'),
             only: args.only ?? null,
-            tolerance: TOLERANCE.match,
+            tolerance: tolerance.match,
         });
     // the Canvas renderer of Pixi against WebGL, which the steps above hold to the official runtime
     if (!selfTest && wanted.includes('webgl'))

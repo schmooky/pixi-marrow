@@ -17,8 +17,21 @@ concurrency:
 # Each action is pinned to a commit, with its version in a comment. A tag can move to other code,
 # and a commit cannot. Dependabot moves the pins, see .github/dependabot.yml.
 #
-# No job draws pixels. The runners have no GPU, so the pixel check runs on a machine of a person:
-# pnpm check:render.
+# The jobs, and the checks that the ruleset of main requires (.github/rulesets/main.json):
+#
+#   ci         required   every gate of `pnpm check` but the typecheck of the site
+#   site       required   the typecheck, the build and the link check of the docs site
+#   consumer   required   the tarball in a project of its own, on Node 20, 22 and 24, and its
+#                         command line tool on Windows. It is the gate of the jobs `pack`,
+#                         `consumer-node` and `consumer-windows`
+#   pixels     required   the pixel check on a runner with a GPU. It is the gate of the jobs
+#                         `changes` and `render`. `render` calls render.yml, whose software legs
+#                         report and fail nothing
+#
+# A gate is a job that always runs and reads the results of other jobs. The ruleset names the
+# gate: a job of a matrix has a name per leg, and a job that is skipped reports no leg at all.
+#
+# fuzz.yml holds the fuzz job and pr.yml the checks of the pull request itself.
 
 jobs:
   ci:
@@ -34,6 +47,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # The steps below are the gates of `pnpm check`, in its order. The typecheck of the site
+      # is in the job `site`. A gate that is added to `pnpm check` gets a step here.
 
       - name: Lint and format (Biome)
         # lint rules, formatting and import order. Annotates the PR diff.
@@ -74,6 +90,10 @@ jobs:
         # reads the numbers of the docs from the source and the build, so it runs after the build
         run: pnpm check:facts
 
+      - name: Performance rules are current
+        # the catalogue of the rules as JSON, and the files that are written from it
+        run: pnpm check:rules
+
       - name: Public API snapshot
         run: pnpm check:api
 
@@ -110,3 +130,146 @@ jobs:
 
       - name: Build the site
         run: pnpm site:build
+
+      - name: Links of the site
+        # every internal link and anchor of the built site, and every address of the site that
+        # the repository ships. It reads the built site, so it is no gate of `pnpm check`
+        run: pnpm check:links
+
+  pack:
+    # Builds and packs the package as `npm publish` does. The consumer jobs install this tarball.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pack
+        run: node scripts/consumer-check.mjs --pack=tarball
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: tarball/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  consumer-node:
+    # The tarball in a project of its own, on every Node version that the package supports: the
+    # types on TypeScript 5.4 and on the newest, a bundle, the imports in Node and the command
+    # line tool. The repo develops on Node 24 alone, so this job installs nothing of the repo: the
+    # check needs npm and the built-in modules of Node only.
+    name: consumer (node ${{ matrix.node }})
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          # the repo is not installed here, so there is nothing to cache
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: tarball
+
+      - name: Consumer check
+        run: node scripts/consumer-check.mjs --tarball="$(ls tarball/*.tgz)"
+
+  consumer-windows:
+    # The command line tool through the shim that npm writes on Windows, on the lowest Node.
+    name: consumer (cli, windows)
+    needs: pack
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: tarball
+
+      - name: Consumer check, the command line tool
+        shell: bash
+        run: node scripts/consumer-check.mjs --tarball="$(ls tarball/*.tgz)" --part=cli
+
+  consumer:
+    # The gate of the consumer jobs, see the head of this file.
+    needs: [pack, consumer-node, consumer-windows]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every consumer job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "pack, consumer-node, consumer-windows: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then exit 1; fi
+          done
+
+  changes:
+    # Says if a pull request changes what the picture is made from. A push to main always does.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      render: ${{ steps.paths.outputs.render }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Paths of the picture
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          render=true
+          if [ "$EVENT" = "pull_request" ]; then
+            # the library, its build, the check itself, the rigs, the dependencies and these workflows
+            paths='^(packages/pixi-marrow/(src|bin)/|packages/pixi-marrow/[^/]+\.(json|mjs)$|scripts/render/|scripts/(check-render|fixtures)\.mjs$|fixtures/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/(ci|render)\.yml$)'
+            if ! git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE "$paths"; then render=false; fi
+          fi
+          echo "render=$render" >> "$GITHUB_OUTPUT"
+          echo "The pixel check runs: $render"
+
+  render:
+    needs: changes
+    if: needs.changes.outputs.render == 'true'
+    uses: ./.github/workflows/render.yml
+
+  pixels:
+    # The gate of the pixel check, see the head of this file. It passes when the legs with a GPU
+    # passed, and when the pull request changes nothing that the picture is made from.
+    needs: [changes, render]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The pixel check passed, or had nothing to check
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WANTED: ${{ needs.changes.outputs.render }}
+          RENDER: ${{ needs.render.result }}
+        run: |
+          echo "changes: $CHANGES, the pixel check was wanted: $WANTED, render: $RENDER"
+          if [ "$CHANGES" != "success" ]; then exit 1; fi
+          if [ "$WANTED" = "true" ] && [ "$RENDER" != "success" ]; then exit 1; fi
+          if [ "$WANTED" != "true" ] && [ "$RENDER" != "skipped" ]; then exit 1; fi

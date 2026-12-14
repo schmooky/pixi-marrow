@@ -1,0 +1,190 @@
+name: Pixel check
+
+# Draws rigs and scenes with pixi-marrow and with the official Pixi runtime in headless Chrome and
+# compares the pixels: `pnpm check:render`, see the head of scripts/check-render.mjs.
+#
+# Other workflows call this one: ci.yml for a pull request and for main, release.yml before a
+# publish, pixi-next.yml on a newer pixi.js. It also starts by hand: Actions, Pixel check, Run
+# workflow.
+#
+# Two jobs, and they do not weigh the same.
+#
+#   gpu        On macOS. Chrome draws through Metal there, on the GPU that the runner gives to its
+#              virtual machine. This job is the judge: it holds the picture to the limits of
+#              scripts/check-render.mjs, which were measured on Apple silicon. A leg that fails
+#              fails the workflow, and so the pull request or the release that called it.
+#   software   On Linux, without a GPU. Chrome draws on SwiftShader, and the check runs with
+#              `--software`. It proves that every page runs on a second implementation of WebGL
+#              and WebGPU, that what is exact stays exact and that every proof is rejected. It
+#              cannot hold a picture to the limits of a GPU: SOFTWARE_TOLERANCE of the check says
+#              why. This job reports and fails nothing, until it has passed on these runners for
+#              some weeks. Then remove `continue-on-error`.
+#
+# Each job has a leg per renderer, so a renderer that Chrome does not bring up fails its leg: the
+# check skips a missing renderer only when it was not asked for by name.
+#
+#   webgl    WebGL2, then the game bundle, the lost context, AssetPack and the Canvas renderer
+#   webgl1   WebGL1, then the lost context on WebGL1
+#   webgpu   WebGPU, then the game bundle on WebGPU
+#
+# The pictures of failing cases are in the artifact of the leg.
+on:
+  workflow_call:
+    inputs:
+      pixi:
+        description: A version or a dist-tag of pixi.js to install in place of the one of the lockfile. Empty for the lockfile.
+        required: false
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      pixi:
+        description: A version or a dist-tag of pixi.js to install in place of the one of the lockfile. Empty for the lockfile.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  gpu:
+    name: gpu (${{ matrix.renderer }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [webgl, webgl1, webgpu]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Another pixi.js
+        # in the checkout of the runner only: nothing is committed, so the lockfile of the repository stays
+        if: inputs.pixi != ''
+        env:
+          PIXI: ${{ inputs.pixi }}
+        run: |
+          pnpm --filter pixi-marrow add --save-dev "pixi.js@$PIXI"
+          node -p "'pixi.js ' + require('./packages/pixi-marrow/node_modules/pixi.js/package.json').version"
+
+      - name: Fixture cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fixtures/.cache
+          key: fixtures-${{ hashFiles('fixtures/manifest.json') }}
+
+      - name: Build library
+        run: pnpm build
+
+      - name: What draws
+        # the GPU of the runner and the Chrome it has, for the record of this run
+        run: |
+          system_profiler SPDisplaysDataType || true
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
+
+      - name: Pixel check
+        env:
+          RENDERER: ${{ matrix.renderer }}
+        run: |
+          set -o pipefail
+          pnpm check:render --renderer="$RENDERER" 2>&1 | tee render.log
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '```'
+            grep -E '^check-render|^[a-z]+-check|FAIL|FOUND' render.log | cut -c1-400 | tail -n 80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pictures of the failing cases
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-gpu-${{ matrix.renderer }}${{ inputs.pixi != '' && format('-pixi-{0}', inputs.pixi) || '' }}
+          path: |
+            .shots/render/
+            render.log
+          # `.shots` starts with a dot, and the action leaves such folders out unless it is told
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  software:
+    name: software (${{ matrix.renderer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # reports and fails nothing, see the head of this file
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [webgl, webgl1, webgpu]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Another pixi.js
+        if: inputs.pixi != ''
+        env:
+          PIXI: ${{ inputs.pixi }}
+        run: |
+          pnpm --filter pixi-marrow add --save-dev "pixi.js@$PIXI"
+          node -p "'pixi.js ' + require('./packages/pixi-marrow/node_modules/pixi.js/package.json').version"
+
+      - name: Fixture cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fixtures/.cache
+          key: fixtures-${{ hashFiles('fixtures/manifest.json') }}
+
+      - name: Build library
+        run: pnpm build
+
+      - name: What draws
+        run: google-chrome --version || true
+
+      - name: Pixel check, in software
+        env:
+          RENDERER: ${{ matrix.renderer }}
+          # A runner that needs other flags sets them here. CHROME_ARGS replaces the flags of
+          # `--software`, and CHROME_EXTRA_ARGS adds to them, as `--no-sandbox` would.
+          CHROME_EXTRA_ARGS: ''
+        run: |
+          set -o pipefail
+          pnpm check:render --software --renderer="$RENDERER" 2>&1 | tee render.log
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '```'
+            grep -E '^check-render|^[a-z]+-check|FAIL|FOUND' render.log | cut -c1-400 | tail -n 80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pictures of the failing cases
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-software-${{ matrix.renderer }}${{ inputs.pixi != '' && format('-pixi-{0}', inputs.pixi) || '' }}
+          path: |
+            .shots/render/
+            render.log
+          # `.shots` starts with a dot, and the action leaves such folders out unless it is told
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
