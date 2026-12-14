@@ -3,7 +3,9 @@
  * for a skeleton that does not change. What it must not do is show an old picture: a view that
  * skips work it had to do shows the frame before. So these scenes let skeletons rest and wake,
  * change them while they rest, and compare every frame with the official runtime, which does
- * all of its work in every frame.
+ * all of its work in every frame. A slot can rest too while its skeleton plays: the scenes whose
+ * name starts with `sleep-fade` change the alpha and the tint of skeletons while attachment keys
+ * hide slots and show them again, and while a clip cuts them.
  *
  * The scenes whose name starts with `lazy` are about the code of the mesh mode, which loads on
  * demand. Each runs on a page of its own with the default options alone, see `lazyCase` of
@@ -273,9 +275,89 @@ function destroyScene(rigs) {
     );
 }
 
+/**
+ * Skeletons whose alpha or tint changes while an attachment key hides a slot, and the slot shows
+ * again later. The batched mode writes the tint of the display object into every vertex and keeps
+ * the vertices of a hidden slot, so a slot that shows again must not draw with the tint it was
+ * written with.
+ *
+ * The owl closes its eyes for two frames at 0.47 seconds of `blink` and again at 1.83 seconds:
+ * two slots that show nothing in between. Every owl blinks at the steps 2 and 3, changes while its
+ * eyes are open, and blinks again from step 33 on. The steps around both blinks are captured, and
+ * all steps between them are drawn.
+ */
+function fadeScene(rigs) {
+    const owl = use(rigs, '4.2/owl-pro', 'blink');
+    const at = (name, cx, cy) => spine(name, 'a', owl, { cx, cy, size: 240, time: 0.4 });
+    const fade = count(5).map((i) => ({ step: 5 + i, op: 'set', name: 'fade', alpha: round(0.85 - i * 0.14, 2) }));
+
+    return scene(
+        'sleep-fade-keys',
+        'four skeletons blink, change their alpha or their tint while the eyelids are hidden, and blink again: one fades, one gets a tint, one goes to alpha 0 and one comes back from alpha 0.3',
+        '4.2',
+        { a: owl },
+        [at('fade', 132, 140), at('tint', 380, 140), at('gone', 132, 372), at('back', 380, 372)],
+        {
+            steps: 38,
+            captures: [0, 2, 3, 4, 5, 7, 9, 10, 20, 32, 33, 34, 35, 36, 37],
+            events: [
+                { step: 0, op: 'set', name: 'back', alpha: 0.3 },
+                ...fade,
+                { step: 6, op: 'set', name: 'tint', tint: 0x60a0ff },
+                { step: 7, op: 'set', name: 'gone', alpha: 0 },
+                { step: 8, op: 'set', name: 'back', alpha: 1 },
+            ],
+        },
+    );
+}
+
+/**
+ * Skeletons with a clip whose alpha or tint changes in a frame in which the pose cut triangles.
+ * The batched mode cuts them in the update, before Pixi knows the tint of the frame, so the cut
+ * triangles must get that tint when the skeleton is written into its batch.
+ *
+ * The hero of `portal` comes out of a clip between 1.1 and 1.4 seconds. Both instances are there
+ * from step 2 on, and every change is at a step at which the clip cuts the hero. The tints and
+ * the alphas multiply a color by 0 or by 1: the many layers of the portal then round the same
+ * way on both sides, and what is left is what a wrong tint draws.
+ */
+function fadeClipScene(rigs) {
+    const hero = use(rigs, '4.2/spineboy-pro', 'portal');
+
+    return scene(
+        'sleep-fade-clip',
+        'two skeletons change their alpha and their tint in frames in which a clip cuts them',
+        '4.2',
+        { a: hero },
+        [
+            spine('c0', 'a', hero, { cx: 180, cy: 256, size: 330, time: 1.05 }),
+            spine('c1', 'a', hero, { cx: 340, cy: 256, size: 330, time: 1.07 }),
+        ],
+        everyFrame(9, {
+            events: [
+                { step: 2, op: 'set', name: 'c1', alpha: 0 },
+                { step: 3, op: 'set', name: 'c0', tint: 0xff0000 },
+                { step: 4, op: 'set', name: 'c1', alpha: 1 },
+                { step: 5, op: 'set', name: 'c0', tint: 0xffffff },
+                { step: 6, op: 'set', name: 'c1', tint: 0x00ffff },
+                { step: 7, op: 'set', name: 'c0', alpha: 0 },
+            ],
+        }),
+    );
+}
+
 /** The scenes about skeletons that rest and wake. Every frame of each is compared. */
 export function sleepScenes(rigs) {
-    return [wakeScene, parentScene, neighbourScene, hiddenScene, changeScene, destroyScene].map((make) => make(rigs));
+    return [
+        wakeScene,
+        parentScene,
+        neighbourScene,
+        hiddenScene,
+        changeScene,
+        destroyScene,
+        fadeScene,
+        fadeClipScene,
+    ].map((make) => make(rigs));
 }
 
 /**

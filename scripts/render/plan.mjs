@@ -1,11 +1,12 @@
 /**
  * What the render check runs: the rigs of fixtures/manifest.json that have page images, with the
- * placement, the skins and the animations of each. Every skeleton is read with the built core, so
- * the plan needs no browser.
+ * placement, the skins and the animations of each. Then the rigs of games, see `gameRigs`. Every
+ * skeleton is read with the built core, so the plan needs no browser.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { listGameRigs, measureFrame } from './plan-games.mjs';
 
 /**
  * What an animation can key, most telling for a picture first. The choice covers these. Only a
@@ -128,7 +129,133 @@ function sliderFeatures(model, infos) {
 }
 
 /**
- * The rigs to run, in manifest order.
+ * The plan of one rig.
+ *
+ * @param source The id, the version, the name and the files of the rig. `skeleton` is the binary
+ * skeleton as bytes, or the text of a JSON skeleton. `files` are the paths the page asks the
+ * server for, under the folder of the version.
+ * @param size Width and height of the picture in pixels. A rig that would be small gets twice that.
+ * @param animations How many animations, or Infinity for all of them.
+ */
+async function planRig(core, source, size, animations) {
+    const model = await core.importSkeleton(source.skeleton);
+    const info = core.describeSkeleton(model);
+    const skins = chooseSkins(model);
+    const chosen = chooseAnimations(info.animations, animations);
+    const physics = info.features.includes('physics');
+    const played = sliderFeatures(model, info.animations);
+    const captures = physics ? [...CAPTURES, LATE_CAPTURE] : CAPTURES;
+    // with two skins, both at once too: the second wins where both store an attachment under one name
+    const worn = skins.length === 2 ? [...skins, [...skins]] : skins;
+    const sequences = worn.flatMap((skin, skinIndex) =>
+        // the second skin and the combined one play the first animation only
+        (skinIndex === 0 ? chosen : chosen.slice(0, 1)).map((animation) => ({
+            skin,
+            animation: animation.name,
+            duration: animation.duration,
+            dt: stepOf(animation),
+            captures: animation.duration > 0 ? captures : CAPTURES.slice(0, 2),
+        })),
+    );
+
+    // A file of a game can state no bounds: its setup pose then draws nothing. Its frame is measured
+    const stated = model.width > 0 && model.height > 0;
+    const frame =
+        FRAMES[source.rig] ??
+        (stated ? [model.x, model.y, model.width, model.height] : await measureFrame(core, model, sequences));
+    const placed = placement(frame, size);
+
+    return {
+        id: source.id,
+        version: source.version,
+        rig: source.rig,
+        // Spine 4.1 has no official Pixi v8 runtime
+        official: source.version === '4.1' ? null : source.version,
+        files: source.files,
+        size: placed.size,
+        placement: { x: placed.x, y: placed.y, scale: placed.scale },
+        // the part of the skeleton the placement frames: x, y, width and height in its own units
+        frame,
+        // what drives the cost of the rig: bones, slots, constraints, vertices and so on
+        counts: info.counts,
+        features: info.features,
+        // constraints with state, or that play an animation of their own: the report counts their frames
+        physics,
+        slider: info.features.includes('slider'),
+        // with additive slots the alpha of a transparent target differs from the official one by design
+        additive: info.features.includes('additiveBlend'),
+        // only normal and additive slots: the whole skeleton fits one draw call
+        oneDraw: !info.features.includes('multiplyBlend') && !info.features.includes('screenBlend'),
+        sequences,
+        // every animation with its seconds: a scene picks its animations by name
+        durations: Object.fromEntries(info.animations.map((animation) => [animation.name, animation.duration])),
+        skins: model.skins.map((skin) => skin.name),
+        steady: steadyAnimations(info.animations, chosen, played),
+        // what the sliders key through the animations they play, on top of every animation
+        sliderFeatures: played,
+        steadySkin: skins[0],
+        rewriters: REWRITERS,
+        proof: PROOF_SLOTS[source.rig] ?? null,
+    };
+}
+
+/**
+ * The rigs of games, after the official examples: every skeleton under `fixtures/bzzz`, which is
+ * in the repo, and under `fixtures/local`, which is the folder for rigs of your own. They are
+ * drawn and judged like the official examples. Such a rig has one skeleton file and one atlas, so
+ * the comparisons of JSON with binary and of the two kinds of alpha have nothing to draw.
+ *
+ * The server of the page serves the cache of the official examples, and after it the folder
+ * `made`. So each rig is copied there: `<version>/game/<id>` holds its skeleton, its atlas and
+ * its page images.
+ *
+ * @param notes Gets one line for each skeleton that cannot be drawn, with the cause.
+ */
+async function gameRigs(core, { root, made, size, animations, only, notes }) {
+    const rigs = [];
+
+    for (const found of listGameRigs(root, core)) {
+        if (only && !found.id.includes(only)) continue;
+        if (found.why) {
+            notes.push(`${found.id} is not drawn: ${found.why}`);
+            continue;
+        }
+        const model = await core.importSkeleton(found.skeleton);
+        const served = (file) => `game/${found.folder}/${basename(file)}`;
+
+        for (const file of [found.skel, found.json, found.atlas, ...found.pages]) {
+            if (file === null) continue;
+            const copy = join(made, model.version, served(file));
+
+            mkdirSync(dirname(copy), { recursive: true });
+            cpSync(file, copy);
+        }
+        rigs.push(
+            await planRig(
+                core,
+                {
+                    id: found.id,
+                    version: model.version,
+                    rig: found.rig,
+                    skeleton: found.skeleton,
+                    files: {
+                        skel: served(found.skel),
+                        json: found.json === null ? null : served(found.json),
+                        atlas: served(found.atlas),
+                        pma: null,
+                    },
+                },
+                size,
+                animations,
+            ),
+        );
+    }
+
+    return rigs;
+}
+
+/**
+ * The rigs to run: the official examples in manifest order, then the rigs of games.
  *
  * @param options.root The repo root.
  * @param options.size Width and height of the picture in pixels. A rig that would be small gets twice that.
@@ -136,8 +263,19 @@ function sliderFeatures(model, infos) {
  * @param options.only A part of `<version>/<rig>` to keep, or null for every rig.
  * @param options.pkg The folder of the built pixi-marrow whose core reads the skeletons. Default:
  * the package of the working tree.
+ * @param options.made A folder the page server serves after the cache, for the copies of the rigs
+ * of games. Without it the plan holds the official examples only.
+ * @param options.notes A list that gets a line for each rig of a game that cannot be drawn.
  */
-export async function planRigs({ root, size, animations, only, pkg = join(root, 'packages/pixi-marrow') }) {
+export async function planRigs({
+    root,
+    size,
+    animations,
+    only,
+    pkg = join(root, 'packages/pixi-marrow'),
+    made = null,
+    notes = [],
+}) {
     const core = await import(pathToFileURL(join(pkg, 'dist/core.js')).href);
     const manifest = JSON.parse(readFileSync(join(root, 'fixtures/manifest.json'), 'utf8'));
     const rigs = [];
@@ -155,66 +293,27 @@ export async function planRigs({ root, size, animations, only, pkg = join(root, 
         };
 
         for (const file of [entry.json, entry.atlas, ...entry.images, ...(entry.pma?.images ?? [])]) cached(file);
-        const model = await core.importSkeleton(new Uint8Array(readFileSync(cached(entry.skel))));
-        const info = core.describeSkeleton(model);
-        const frame = FRAMES[entry.rig] ?? [model.x, model.y, model.width, model.height];
-        const placed = placement(frame, size);
-        const skins = chooseSkins(model);
-        const chosen = chooseAnimations(info.animations, animations);
-        const physics = info.features.includes('physics');
-        const played = sliderFeatures(model, info.animations);
-        const captures = physics ? [...CAPTURES, LATE_CAPTURE] : CAPTURES;
-        // with two skins, both at once too: the second wins where both store an attachment under one name
-        const worn = skins.length === 2 ? [...skins, [...skins]] : skins;
-        const sequences = worn.flatMap((skin, skinIndex) =>
-            // the second skin and the combined one play the first animation only
-            (skinIndex === 0 ? chosen : chosen.slice(0, 1)).map((animation) => ({
-                skin,
-                animation: animation.name,
-                duration: animation.duration,
-                dt: stepOf(animation),
-                captures: animation.duration > 0 ? captures : CAPTURES.slice(0, 2),
-            })),
+        rigs.push(
+            await planRig(
+                core,
+                {
+                    id,
+                    version: entry.version,
+                    rig: entry.rig,
+                    skeleton: new Uint8Array(readFileSync(cached(entry.skel))),
+                    files: {
+                        skel: basename(entry.skel.path),
+                        json: basename(entry.json.path),
+                        atlas: basename(entry.atlas.path),
+                        pma: entry.pma ? basename(entry.pma.atlas.path) : null,
+                    },
+                },
+                size,
+                animations,
+            ),
         );
-
-        rigs.push({
-            id,
-            version: entry.version,
-            rig: entry.rig,
-            // Spine 4.1 has no official Pixi v8 runtime
-            official: entry.version === '4.1' ? null : entry.version,
-            files: {
-                skel: basename(entry.skel.path),
-                json: basename(entry.json.path),
-                atlas: basename(entry.atlas.path),
-                pma: entry.pma ? basename(entry.pma.atlas.path) : null,
-            },
-            size: placed.size,
-            placement: { x: placed.x, y: placed.y, scale: placed.scale },
-            // the part of the skeleton the placement frames: x, y, width and height in its own units
-            frame,
-            // what drives the cost of the rig: bones, slots, constraints, vertices and so on
-            counts: info.counts,
-            features: info.features,
-            // constraints with state, or that play an animation of their own: the report counts their frames
-            physics,
-            slider: info.features.includes('slider'),
-            // with additive slots the alpha of a transparent target differs from the official one by design
-            additive: info.features.includes('additiveBlend'),
-            // only normal and additive slots: the whole skeleton fits one draw call
-            oneDraw: !info.features.includes('multiplyBlend') && !info.features.includes('screenBlend'),
-            sequences,
-            // every animation with its seconds: a scene picks its animations by name
-            durations: Object.fromEntries(info.animations.map((animation) => [animation.name, animation.duration])),
-            skins: model.skins.map((skin) => skin.name),
-            steady: steadyAnimations(info.animations, chosen, played),
-            // what the sliders key through the animations they play, on top of every animation
-            sliderFeatures: played,
-            steadySkin: skins[0],
-            rewriters: REWRITERS,
-            proof: PROOF_SLOTS[entry.rig] ?? null,
-        });
     }
+    if (made !== null) rigs.push(...(await gameRigs(core, { root, made, size, animations, only, notes })));
 
     return rigs;
 }

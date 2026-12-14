@@ -194,7 +194,10 @@
  * tint and hide. The proofs of the scenes swap two instances in the draw order and hold a frame
  * back.
  * --only keeps the rigs and scenes whose id holds the text: `--only=scene/` runs the scenes
- * alone, `--only=4.` the rigs alone. --render-mode=mesh or batched draws one mode of ours.
+ * alone, `--only=4.` the official examples alone. `--only=bzzz/` runs the rigs of the game in
+ * `fixtures/bzzz`, and `--only=local/` the rigs of your own in `fixtures/local`. A rig of a game
+ * has one skeleton file and one atlas: the comparisons that need a JSON twin or an atlas with
+ * premultiplied alpha do not run for it. --render-mode=mesh or batched draws one mode of ours.
  * --trust-mode runs the batched comparisons on a runtime that reports no mode, and takes the mode
  * that was asked for as the mode that drew. It is for work on this tool: such a run proves
  * nothing about a batched mode. --dist names a folder with the `package.json` and the `dist` of a
@@ -464,18 +467,23 @@ async function runPage(browser, origin, renderer, { official, call, plan, option
 /**
  * The rigs and the scenes of this run. A rig runs `run` of the page, a scene runs `scene`.
  *
- * @param made A folder for the fixtures a scene writes. `pkg` is the folder of the built
- * pixi-marrow whose core reads the skeletons.
+ * @param made A folder for the fixtures a scene writes and for the copies of the rigs of games.
+ * `pkg` is the folder of the built pixi-marrow whose core reads the skeletons.
  */
 async function planJobs(made, pkg) {
     // a scene picks its rigs by id, so the plan holds every rig and --only filters afterwards
+    const notes = [];
     const planned = await planRigs({
         root,
         size: Number(args.size ?? 512),
         animations: args.animations === 'all' ? Number.POSITIVE_INFINITY : Number(args.animations ?? 3),
         only: null,
         pkg,
+        made,
+        notes,
     });
+
+    for (const note of notes) console.log(`check-render: note: ${note}`);
     const chosen = (id) => !args.only || id.includes(args.only);
     // the tooling proof needs the official runtime, which Spine 4.1 does not have
     const rigs = planned.filter((rig) => chosen(rig.id) && (!selfTest || rig.official));

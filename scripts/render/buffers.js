@@ -17,10 +17,12 @@ const LISTED = 3;
  * The draw calls of every captured frame, counted on the GPU interface.
  *
  * `stats.drawCalls` must say what the GPU interface saw, in every frame. A rig with normal and
- * additive slots only is one draw call while it shows no clip. A clipping attachment that cuts a
- * visible slot adds a range for the slots it cuts and two draws of its mask: one before those
- * slots to mark the area, one after them to clear it. The slots before and after it are ranges of
- * their own. So with `m` masks such a rig takes `m` to `2m + 1` ranges and `2m` mask draws.
+ * additive slots only is one draw call while it shows no clip. A frame in which the rig shows
+ * nothing takes no draw call: a symbol of a game can start or end an animation with every slot
+ * hidden. A clipping attachment that cuts a visible slot adds a range for the slots it cuts and
+ * two draws of its mask: one before those slots to mark the area, one after them to clear it. The
+ * slots before and after it are ranges of their own. So with `m` masks such a rig takes `m` to
+ * `2m + 1` ranges and `2m` mask draws.
  */
 export function drawCallCase(ctx) {
     const { plan, draws } = ctx;
@@ -34,7 +36,7 @@ export function drawCallCase(ctx) {
 
         if (typeof frame.stat === 'number' && frame.stat !== frame.gpu) {
             wrong.push(`${at(frame)}: stats.drawCalls says ${frame.stat}, the GPU interface saw ${frame.gpu}`);
-        } else if (plan.oneDraw && masks === 0 && frame.gpu !== 1) {
+        } else if (plan.oneDraw && masks === 0 && frame.gpu !== 1 && !(frame.gpu === 0 && frame.covered === 0)) {
             wrong.push(`${at(frame)}: ${frame.gpu} draw calls without a clip mask, expected 1`);
         } else if (plan.oneDraw && (ranges < masks || ranges > masks * 2 + 1)) {
             wrong.push(

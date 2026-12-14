@@ -117,7 +117,7 @@ export async function premultipliedReadingCase(env, core) {
             );
         }
         const texture = new PIXI.Texture({ source: new PIXI.ImageSource({ resource: bitmap }) });
-        const asset = await lib.MarrowAsset.from({
+        const asset = await lib.MarrowAsset.fromData({
             model: await core.importSkeleton(SPOT_SKELETON),
             atlas: core.importAtlas(SPOT_ATLAS.join('\n')),
             textures: [texture],

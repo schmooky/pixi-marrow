@@ -51,7 +51,8 @@ function roles(plan, official, ours, proof, run, officialHere = null, baked = fa
     if (official) {
         add('official', official, skel, atlas);
         add('twin', official, skel, atlas);
-        add('official-json', official, json, atlas);
+        // a rig of a game has one skeleton file
+        if (json) add('official-json', official, json, atlas);
         if (pma) add('official-pma', official, skel, pma);
         if (proof) {
             add('shift', official, skel, atlas, { setup: shifted });
@@ -68,7 +69,7 @@ function roles(plan, official, ours, proof, run, officialHere = null, baked = fa
         const mode = 'mesh';
 
         add('ours', ours, skel, atlas, { mode });
-        add('ours-json', ours, json, atlas, { mode });
+        if (json) add('ours-json', ours, json, atlas, { mode });
         add('ours-plain', ours, skel, atlas, { mode, cuts: 'off' });
         add('ours-polygons', ours, skel, atlas, { mode, cuts: 'polygons' });
         if (pma) add('ours-pma', ours, skel, pma, { mode });
@@ -247,12 +248,20 @@ async function runSequence(ctx, sequence, withProof, baked = false) {
         if (frames.has('official')) ctx.draws.official.push(frames.get('official').solid.draws);
         if (frames.has('ours-batched')) ctx.draws.batched.push(frames.get('ours-batched').solid.draws);
         if (frames.has('ours')) {
-            const { solid, stats } = frames.get('ours');
+            const { solid, clear, stats } = frames.get('ours');
+            // the pixels of the picture that the rig changed: 0 in a frame in which it shows nothing
+            const covered = coverage(clear.pixels, BACKGROUNDS.clear);
 
             // what the GPU interface saw, next to what the stats of the display object say
-            ctx.draws.ours.push({ ...at, gpu: solid.draws, stat: stats?.drawCalls, masks: stats?.maskDraws ?? 0 });
+            ctx.draws.ours.push({
+                ...at,
+                gpu: solid.draws,
+                stat: stats?.drawCalls,
+                masks: stats?.maskDraws ?? 0,
+                covered,
+            });
+            drawn = Math.max(drawn, covered);
         }
-        if (frames.has('ours')) drawn = Math.max(drawn, coverage(frames.get('ours').clear.pixels, BACKGROUNDS.clear));
         measureOverdraw(ctx, live, frames);
     }
     // without an official picture to compare with, an empty picture of ours would pass unseen
