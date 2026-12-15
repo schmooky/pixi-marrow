@@ -193,18 +193,38 @@ describe('the handle of a bone', () => {
         const read = new Float64Array(4);
 
         spine.update(FRAME);
-        const quiet = await settles((i) => {
-            const handle = spine.bone('bone-near');
+        // one small run for each member. A getter returns a double, which is an object where V8
+        // calls the getter out of line. V8 inlines callees up to a budget of bytecode per run, and
+        // the counters of coverage make the bytecode larger. One run that calls every member can
+        // spend that budget before the last getter, so the test would measure V8 and not the handle.
+        const runs: Record<string, (i: number) => void> = {
+            'bone and the setters': (i) => {
+                const handle = spine.bone('bone-near');
 
-            handle.rotation = i % 360;
-            handle.x = 100 + (i % 7);
-            read[0] = handle.worldX;
-            read[1] = handle.worldY;
-            read[2] = handle.worldRotation;
-            read[3] = handle.worldMatrix(out).tx;
-        });
+                handle.rotation = i % 360;
+                handle.x = 100 + (i % 7);
+            },
+            worldX: (i) => {
+                near.rotation = i % 360;
+                read[0] = near.worldX;
+            },
+            worldY: (i) => {
+                near.rotation = i % 360;
+                read[1] = near.worldY;
+            },
+            worldRotation: (i) => {
+                near.rotation = i % 360;
+                read[2] = near.worldRotation;
+            },
+            worldMatrix: (i) => {
+                near.x = 100 + (i % 7);
+                read[3] = near.worldMatrix(out).tx;
+            },
+        };
+        const results: Record<string, string> = {};
 
-        expect(quiet).toBe('quiet');
+        for (const [name, run] of Object.entries(runs)) results[name] = await settles(run);
+        expect(results).toEqual(Object.fromEntries(Object.keys(runs).map((name) => [name, 'quiet'])));
         expect(near.x).toBeGreaterThanOrEqual(100);
         expect([...read].every(Number.isFinite)).toBe(true);
     });
