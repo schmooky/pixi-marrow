@@ -66,7 +66,7 @@ function waitingFor({ meshCode, drawn, wanted }: ReportSource['view']['mode']): 
     const batch = drawn ? 'draws in a batch' : 'cannot draw in a batch: it draws nothing';
 
     if (wanted === 'canvas') {
-        return 'The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. A load that failed is tried again after a pause';
+        return "The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. A load that failed is tried again after a pause. preloadMarrowCode(['canvas']) loads it ahead";
     }
 
     if (meshCode === 'loaded') {

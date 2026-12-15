@@ -19,6 +19,23 @@ const app = new Application();
 
 await app.init({ resizeTo: window });
 
+/** Shows the error on the loading screen with a button that tries again. */
+declare function showRetry(message: string): void;
+
+// #region preload
+import { type MarrowCode, MarrowError, preloadMarrowCode } from 'pixi-marrow';
+
+// only the Canvas renderer needs the canvas mode
+const parts: MarrowCode[] = app.renderer.name === 'canvas' ? ['canvas', 'attach'] : ['attach'];
+
+try {
+    await preloadMarrowCode(parts);
+} catch (error) {
+    if (!(error instanceof MarrowError) || error.code !== 'not-loaded') throw error;
+    showRetry(error.message);
+}
+// #endregion
+
 // #region instances
 /** Makes an instance of a skeleton that plays on its own. */
 function makeInstance(id: SkeletonId): MarrowSpine {

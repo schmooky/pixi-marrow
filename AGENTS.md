@@ -79,7 +79,7 @@ Every folder of the table has files. Each entry point also has one file in `src`
 
 `src/render` turns a pose into a picture (`SkeletonView`) in one of two modes. The batched mode feeds Pixi's batch pipe through batchers of our own, so skeletons share draw calls. The mesh mode draws Pixi meshes with our shader, for large rigs. `src/api` is the public display object (`MarrowSpine`) on top of a pose engine and a view.
 
-The Canvas renderer of Pixi has a third mode, the canvas mode. No option asks for it: the renderer that is about to draw a view decides. It draws the vertex ranges of the template with images and clip paths of a 2D context. Its code is the files `src/render/canvas-*.ts`, one chunk that loads on demand. `docs/DESIGN.md` section 7.7 has the design.
+The Canvas renderer of Pixi has a third mode, the canvas mode. No option asks for it: the renderer that is about to draw a view decides. It draws the vertex ranges of the template with images and clip paths of a 2D context. Its code is the files `src/render/canvas-*.ts`, one chunk that loads on demand. `preloadMarrowCode(['canvas'])` loads it ahead, on the loading screen of a game. `docs/DESIGN.md` section 7.7 has the design.
 
 `src/pose` has two engines behind one interface: `legacy` plays 4.1 and 4.2 skeletons, `v43` plays 4.3 skeletons. The official runtimes mix animations differently, so the two engines do not share a player. Each engine ports the constraint solvers and the update order of its own official runtime.
 

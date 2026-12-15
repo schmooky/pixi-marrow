@@ -92,6 +92,7 @@ export interface MarrowAssetsOptions {
   renderMode?: "auto" | "mesh" | "batched";
   name?: string;
 }
+export type MarrowCode = "canvas" | "mesh" | "attach" | "idle" | "bake";
 export declare class MarrowError extends Error {
   override readonly name: string;
   readonly code: MarrowErrorCode;
@@ -285,6 +286,7 @@ export interface PoseEngine {
   takeEvents(): PoseEvent[];
 }
 export type PoseEngineFactory = () => PoseEngine;
+export declare function preloadMarrowCode(parts: readonly MarrowCode[]): Promise<void>;
 export interface QueueOptions extends PlayOptions {
   delay?: number;
 }

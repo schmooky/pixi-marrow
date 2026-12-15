@@ -20,6 +20,8 @@ export type {
     UpdateProbe,
 } from './api/options';
 export type { PacingStatus } from './api/pacing';
+export type { MarrowCode } from './api/preload';
+export { preloadMarrowCode } from './api/preload';
 export type {
     BakeMode,
     OffscreenMode,

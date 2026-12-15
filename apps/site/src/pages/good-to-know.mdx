@@ -70,7 +70,7 @@ Pixi uses WebGL1 where a browser has no WebGL2. The batched mode, the mesh mode 
 
 The Canvas renderer of Pixi draws with the 2D context of the browser. It uses no GPU program. Pixi takes it with `preference: 'canvas'`, or where a browser has no WebGL and no WebGPU.
 
-pixi-marrow draws a skeleton there in the canvas mode, and `stats.renderMode` is then `canvas`. No option asks for the mode: the renderer that draws the skeleton decides. The code of the mode loads on demand, so a game on WebGL or WebGPU never loads it. The first frames on a Canvas renderer draw no skeleton until the code is there. When the code does not load, the console warns once, and the runtime tries again after 1 to 64 seconds.
+pixi-marrow draws a skeleton there in the canvas mode, and `stats.renderMode` is then `canvas`. No option asks for the mode: the renderer that draws the skeleton decides. The code of the mode loads on demand, so a game on WebGL or WebGPU never loads it. The first frames on a Canvas renderer draw no skeleton until the code is there. When the code does not load, the console warns once, and the runtime tries again after 1 to 64 seconds. A loading screen loads the code ahead with `preloadMarrowCode(['canvas'])`, as [Load the code ahead](/guide/assets/#load-the-code-ahead) shows.
 
 The pose is the same as on WebGL, to the bit. The picture is close and not equal, because a 2D context smooths every edge.
 

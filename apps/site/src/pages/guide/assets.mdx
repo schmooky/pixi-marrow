@@ -42,6 +42,26 @@ An atlas named like `hero@0.5x.webp.atlas` counts as resolution 0.5 in WebP, so 
 
 `MarrowSpine.load` and `MarrowAsset.load` reject with a `MarrowError`, also for a wrong option. Pixi wraps what fails inside `Assets.load`. So that promise rejects with a plain `Error`, which has no `code`. Its message holds the text of the `MarrowError`.
 
+## Load the code ahead
+
+Some code of pixi-marrow loads while the game runs, the first time a display object needs it. Until it arrives, that display object waits. On the Canvas renderer, a skeleton draws nothing until the code of the canvas mode is there. The wait is one request to the server, and longer on a slow network. So the loading screen closes, and the skeletons show some frames later.
+
+`preloadMarrowCode` loads these parts on the loading screen, before the first frame needs them:
+
+<Snippet source={source} regions="preload" />
+
+| Part | What a display object does while the part is missing |
+|---|---|
+| `canvas` | It draws nothing on the Canvas renderer. A game on WebGL or WebGPU never needs this part. |
+| `mesh` | It draws in a batch where it should draw with meshes, and nothing where the GPU cannot batch it. |
+| `attach` | It hides each attached container. |
+| `idle` | At rest, it draws live and not as one image. |
+| `bake` | It plays without baked frames. |
+
+When a chunk does not load, the promise rejects with a `MarrowError` with the code `not-loaded`. The message names the parts. The loading screen can show the error and call `preloadMarrowCode` again. Without a preload, the runtime warns once in the console and tries again after a pause of 1 to 64 seconds. A skeleton that waits on the Canvas renderer draws when any load brings the code, also during that pause.
+
+A second call asks the server again, and the browser decides whether it fetches the chunk again. The HTML standard says that it does. Some browsers keep the failure of a module until the page loads again. So when the second call fails too, reload the page.
+
 ## Destroy and unload
 
 An asset counts who holds it. It unloads its page images when nobody holds it any more. There are two kinds of holders:

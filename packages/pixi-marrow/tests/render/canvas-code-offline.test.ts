@@ -101,7 +101,7 @@ describe('a view whose code for the canvas mode does not load', () => {
 
         expect(mode?.value).toBe('batched, nothing drawn');
         expect(mode?.reason).toBe(
-            'the Canvas renderer of Pixi draws the skeleton. It has a 2D context and no batch or mesh for a skeleton, so the option renderMode does not apply. The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. A load that failed is tried again after a pause',
+            "the Canvas renderer of Pixi draws the skeleton. It has a 2D context and no batch or mesh for a skeleton, so the option renderMode does not apply. The code of the canvas mode loads on demand, and until it is there the skeleton draws nothing. A load that failed is tried again after a pause. preloadMarrowCode(['canvas']) loads it ahead",
         );
         expect(mode?.data).toMatchObject({ mode: 'batched', wanted: 'canvas', reason: 'canvas' });
         spine.destroy();

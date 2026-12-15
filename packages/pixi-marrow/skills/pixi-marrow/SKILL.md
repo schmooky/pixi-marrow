@@ -21,7 +21,7 @@ Your job with this skill: ship Spine code that plays what the animator made, at 
 - A game moves from `@esotericsoftware/spine-pixi-v8` or from `pixi-spine`.
 - A slot game draws Spine symbols with `pixi-reels/spine`.
 
-pixi-marrow does not cover the Spine editor, exports of Spine 4.0 or older or PixiJS v7. Say so when a task needs one of them. On the Canvas renderer of Pixi a skeleton draws in the canvas mode. It shares no draw call there, and a mesh that bends costs one image for each triangle.
+pixi-marrow does not cover the Spine editor, exports of Spine 4.0 or older or PixiJS v7. Say so when a task needs one of them. On the Canvas renderer of Pixi a skeleton draws in the canvas mode. It shares no draw call there, and a mesh that bends costs one image for each triangle. Its code loads on demand, so load it on the loading screen with `preloadMarrowCode(['canvas'])`, or the first frames show no skeleton.
 
 ## Workflow for any pixi-marrow task
 

@@ -520,7 +520,9 @@ Why a third mode and not another backend below the two modes:
 
 How a view gets there. The display object of each mode has `onRender`, which Pixi calls with the renderer before it collects the object. For a Canvas renderer it calls `DrawGate.useCanvas(true)`. The view then asks for the chunk, hides the body of the batched mode and draws nothing until the chunk is there. For a GPU renderer it calls `useCanvas(false)`, and the view goes back to the mode of its option. `ModeReason` has the value `canvas`, which comes before every other reason.
 
-When the chunk does not load, the console warns once. The import is tried again after a pause that doubles from 1 to 64 seconds.
+When the chunk does not load, the console warns once. The import is tried again after a pause that doubles from 1 to 64 seconds. A view waits for the arrival of the code and not for its own import. So a load by `preloadMarrowCode` during a pause draws every view that waits, also a view at rest.
+
+`preloadMarrowCode` loads the chunk ahead, on the loading screen of a game. It also loads the other chunks that a display object asks for while the game runs. It rejects with `not-loaded` when a chunk does not load, and it does not warn. A loading screen can show that error and try again. A game on WebGL or WebGPU does not name the canvas mode, so it still never loads it.
 
 How it draws, in `src/render/canvas-draw.ts`:
 
@@ -888,6 +890,8 @@ These parts load on demand:
 - The cuts of overdraw load with the outlines.
 - The canvas mode loads with the first render on a Canvas renderer.
 - The idle cache, the baked playback, the code of `attach` and the report each load with their first use.
+
+`preloadMarrowCode` loads the mesh mode, the canvas mode, the code of `attach`, the idle cache and the baked playback before their first use. A game calls it on its loading screen, so that no frame waits for a request.
 
 ## 12. Repo setup
 

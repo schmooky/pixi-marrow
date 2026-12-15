@@ -44,28 +44,47 @@ export interface CanvasCode {
 export const CANVAS_RETRY_MS = 1000;
 
 let loaded: CanvasCode | undefined;
-let loading: Promise<void> | undefined;
-/** The pause before the next try. 0 while no load has failed. */
+/** The import that is under way. */
+let attempt: Promise<void> | undefined;
+/** Resolves when the code is there, whichever call loaded it. Undefined until a view asked for it. */
+let arrival: Promise<void> | undefined;
+let arrive: (() => void) | undefined;
+/** The pause before the next try. 0 while no load of a view has failed. */
 let pause = 0;
 
-/** Imports the chunk. After a load that failed it warns, the first time, and tries again after a pause. */
-function load(): Promise<void> {
-    return import('./canvas-paint').then(
+/**
+ * Imports the chunk once. Resolves when the code is there, and at once when it was loaded before.
+ * Rejects with the cause when the chunk did not load, and the next call tries again. A call while
+ * an import is under way gets that import. Views that wait for the code draw when it arrives.
+ *
+ * @example
+ * await tryCanvasCode(); // rejects when the network fails
+ */
+export function tryCanvasCode(): Promise<void> {
+    if (loaded !== undefined) return Promise.resolve();
+    attempt ??= import('./canvas-paint').then(
         ({ canvasMode }) => {
             loaded = canvasMode;
+            arrive?.();
         },
         (cause: unknown) => {
-            if (pause === 0) {
-                console.warn(
-                    'pixi-marrow: the code of the canvas mode did not load. No skeleton draws without it.',
-                    cause,
-                );
-            }
-            pause = Math.min(pause * 2 || CANVAS_RETRY_MS, CANVAS_RETRY_MS * 64);
-
-            return new Promise<void>((resolve) => setTimeout(resolve, pause)).then(load);
+            attempt = undefined;
+            throw cause;
         },
     );
+
+    return attempt;
+}
+
+/** The tries of the views. After a load that failed it warns, the first time, and tries again after a pause. */
+function retry(): void {
+    tryCanvasCode().catch((cause: unknown) => {
+        if (pause === 0) {
+            console.warn('pixi-marrow: the code of the canvas mode did not load. No skeleton draws without it.', cause);
+        }
+        pause = Math.min(pause * 2 || CANVAS_RETRY_MS, CANVAS_RETRY_MS * 64);
+        setTimeout(() => loaded ?? retry(), pause);
+    });
 }
 
 /**
@@ -79,17 +98,24 @@ export function canvasCode(): CanvasCode | undefined {
 }
 
 /**
- * Loads the code of the canvas mode. Resolves when it is there, and at once when it was loaded
- * before. It never rejects and asks for the chunk once, however often it is called. After a load
- * that failed, the console warns once, and the chunk is asked for again after a pause, see
- * {@link CANVAS_RETRY_MS}. A view draws nothing on a Canvas renderer while the code is missing.
+ * Loads the code of the canvas mode for the views. Resolves when it is there, and at once when it
+ * was loaded before. It never rejects and asks for the chunk once, however often it is called.
+ * After a load that failed, the console warns once, and the chunk is asked for again after a
+ * pause, see {@link CANVAS_RETRY_MS}. A load by {@link tryCanvasCode} during a pause resolves it
+ * too. A view draws nothing on a Canvas renderer while the code is missing.
  *
  * @example
  * await loadCanvasCode();
  * console.log(canvasCode() !== undefined); // true
  */
 export function loadCanvasCode(): Promise<void> {
-    loading ??= load();
+    if (loaded !== undefined) return Promise.resolve();
+    if (arrival === undefined) {
+        arrival = new Promise<void>((resolve) => {
+            arrive = resolve;
+        });
+        retry();
+    }
 
-    return loading;
+    return arrival;
 }

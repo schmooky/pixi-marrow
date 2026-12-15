@@ -16,7 +16,7 @@ npm install pixi-marrow pixi.js
 
 | Import | Use it for |
 |---|---|
-| `pixi-marrow` | `MarrowSpine`, `MarrowAsset`, `Track`, `MarrowError`, `registerMarrowAssets` |
+| `pixi-marrow` | `MarrowSpine`, `MarrowAsset`, `Track`, `MarrowError`, `registerMarrowAssets`, `preloadMarrowCode` |
 | `pixi-marrow/core` | Readers and pose engines without Pixi. Runs in Node |
 | `pixi-marrow/optimize` | `generateNames`, `buildAtlasOutlines` and the command line tool |
 | `pixi-marrow/bake` | Animations baked at build time or in the game |
@@ -37,6 +37,8 @@ hero.position.set(400, 500);
 ```
 
 Loads of the same files share one asset. For many copies, load the asset once with `MarrowAsset.load` and call `new MarrowSpine(asset)` for each copy. With Pixi `Assets`, call `registerMarrowAssets()` once and load the files with `Assets.load`. Then call `MarrowSpine.from({ skeleton, atlas })` with the aliases.
+
+On the loading screen, `await preloadMarrowCode(parts)` loads code that loads on demand. Name `canvas` on the Canvas renderer, and `mesh`, `attach`, `idle` or `bake` when the game uses them. It rejects with `not-loaded` when a chunk does not load.
 
 ## Play
 
