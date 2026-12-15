@@ -6,7 +6,7 @@ This file ships in the npm package `pixi-marrow`. It tells a coding agent how to
 
 pixi-marrow is a Spine runtime for PixiJS v8. It plays skeletons that the Spine editor exported as 4.1, 4.2 or 4.3, on WebGL2, WebGPU, WebGL1 and the Canvas renderer of Pixi. On WebGL1, `skinning: 'gpu'` and instancing draw nothing. `MarrowSpine` is a Pixi `Container`.
 
-The package needs `pixi.js` <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. `pixi-marrow/debug` also needs the optional peer `pixi-silk`. The package has no other dependency. Its types need TypeScript <!-- fact:floor.typescript -->5.4<!-- /fact --> or later. The command line tool needs Node <!-- fact:floor.node -->24<!-- /fact --> or later. This guide came with version <!-- fact:version.full -->1.0.0-rc.0<!-- /fact --> of the package.
+The package needs `pixi.js` <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. `pixi-marrow/debug` also needs the optional peer `pixi-silk`. The package has no other dependency. Its types need TypeScript <!-- fact:floor.typescript -->5.4<!-- /fact --> or later. The command line tool needs Node <!-- fact:floor.node -->24<!-- /fact --> or later. This guide came with version <!-- fact:version.full -->1.0.0-rc.1<!-- /fact --> of the package.
 
 ```bash
 npm install pixi-marrow pixi.js

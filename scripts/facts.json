@@ -1,7 +1,7 @@
 {
   "version": {
-    "full": "1.0.0-rc.0",
-    "short": "1.0.0-rc.0",
+    "full": "1.0.0-rc.1",
+    "short": "1.0.0-rc.1",
     "stage": "before-1.0",
     "promise": "Before 1.0, a minor version can change an API."
   },

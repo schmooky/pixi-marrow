@@ -12,7 +12,7 @@ The example on the page `/reels/` of the pixi-marrow docs has a symbol class of 
 npm install pixi-reels gsap pixi-marrow pixi.js
 ```
 
-pixi-reels needs `gsap` as a peer. It takes `pixi-marrow` as an optional peer, with a range of versions. Read the range of your pixi-reels first: `npm info pixi-reels peerDependencies`. This skill came with pixi-marrow <!-- fact:version.full -->1.0.0-rc.0<!-- /fact -->. When the range does not hold the installed pixi-marrow, take a pixi-marrow version inside the range or a newer pixi-reels. Tell the user which one you took.
+pixi-reels needs `gsap` as a peer. It takes `pixi-marrow` as an optional peer, with a range of versions. Read the range of your pixi-reels first: `npm info pixi-reels peerDependencies`. This skill came with pixi-marrow <!-- fact:version.full -->1.0.0-rc.1<!-- /fact -->. When the range does not hold the installed pixi-marrow, take a pixi-marrow version inside the range or a newer pixi-reels. Tell the user which one you took.
 
 Import the Spine classes from `pixi-reels/spine`, so that a game without Spine leaves pixi-marrow out of its bundle.
 
