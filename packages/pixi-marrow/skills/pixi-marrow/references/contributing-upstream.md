@@ -6,7 +6,7 @@ Ask the user before you file an issue or open a pull request. Show the draft fir
 
 ## Before you file
 
-1. Update to the newest version on npm. Only the newest version gets fixes. This skill came with version <!-- fact:version.full -->0.4.0<!-- /fact -->.
+1. Update to the newest version on npm. Only the newest version gets fixes. This skill came with version <!-- fact:version.full -->1.0.0-rc.0<!-- /fact -->.
 2. Read the `fix` and the `code` of the `MarrowError`. Most errors name the change that makes the call work.
 3. Search the open and the closed issues for the code, the warning or the feature.
 4. For a slow scene, run the diagnose hook first. A rule that fires has a fix of its own. See [performance.md](performance.md).
@@ -21,7 +21,7 @@ A bug is a wrong result, or a difference from the official Spine runtime. Open h
 |---|---|
 | What happens, and what did you expect | Which animation and which frame shows it. Name the official runtime when it does otherwise |
 | Steps that show it | The smallest code, as TypeScript. Attach the skeleton and the atlas if the user may share them |
-| Versions | pixi-marrow, pixi.js and the Spine editor that exported the skeleton, such as pixi-marrow <!-- fact:version.full -->0.4.0<!-- /fact -->, pixi.js <!-- fact:floor.pixi -->8.23.0<!-- /fact --> and Spine 4.2.43 |
+| Versions | pixi-marrow, pixi.js and the Spine editor that exported the skeleton, such as pixi-marrow <!-- fact:version.full -->1.0.0-rc.0<!-- /fact -->, pixi.js <!-- fact:floor.pixi -->8.23.0<!-- /fact --> and Spine 4.2.43 |
 | Renderer | `WebGL2`, `WebGPU`, `Both`, or `No renderer, pixi-marrow/core in Node` |
 | Browser and device | Such as `Chrome 142 on a Pixel 8` |
 | Error message | The whole text of the `MarrowError`, with its code and its fix |

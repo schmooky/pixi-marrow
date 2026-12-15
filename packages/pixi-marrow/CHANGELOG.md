@@ -1,5 +1,136 @@
 # pixi-marrow
 
+## 1.0.0-rc.0
+
+### Major Changes
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The package needs Node 24 or later for its command line tool and for the entry points that run in Node. Before, it was Node 20. Node 20 reached its end of life on 2026-04-30, and Node 22 reaches it on 2027-04-30. The command line tool stops with one line on an older Node. A game in a browser is not affected.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - pixi-marrow 1.0. From this version on, the public API follows semantic versioning: a change that breaks a game waits for the next major version.
+  
+  - The promise covers every export of every entry point, as `api.md` lists them. Members with the tag `@experimental` are outside it. The page "Versions and support" names them.
+  - The page "Versions and support" states the supported ranges of PixiJS, Node, TypeScript and Spine data, and how an API goes away.
+  - The 0.x versions get no fixes from now on.
+  
+  Read the other changes of this release before an update from 0.4. Some calls now throw for values that they took before, and some types are stricter.
+
+### Minor Changes
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - `MarrowAsset.from` is gone. It was deprecated: call `MarrowAsset.fromData`, which takes the same argument. `MarrowAsset.get` and `MarrowAsset.fromCache` both stay, and do the same.
+  
+  - `MarrowAsset.load` never throws from the call: a wrong argument rejects the promise with a `MarrowError`, before any request. It checks the keys of its options, so a key with a typo, such as `outline`, rejects. An `atlas` that is no string and a `renderMode` that is none reject too, also for an asset that is shared.
+  - Outlines with damaged content that are passed to `MarrowSpine.from` or `MarrowAsset.fromCache` leave no rejection that nobody handles. The console warns once, the regions keep their quads, and `asset.optimized` still rejects for a game that reads it.
+  - The warning of outlines that were not read has a new text: `pixi-marrow: the outlines were not read, so every region keeps its quad:`.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The display object holds against wrong use.
+  
+  - `removeChildren()` keeps the children the object draws its skeleton with. Their labels start with `marrow-`. Before, the skeleton was gone for good, and an object with the idle cache threw on each frame.
+  - The private members of `MarrowSpine`, `Bone`, `Slot`, `Track` and `MarrowAsset` are real private members of JavaScript. A subclass in a game can name its own members `idle`, `draw`, `watch`, `pose` or `rest`. The declarations no longer list them.
+  - After `destroy()`, the setters of `timeScale`, `defaultMix`, `physics` and `renderMode` throw a `MarrowError` with the code `destroyed`, and so do `resetPhysics`, `physicsTranslate` and `physicsRotate`. Before, they did nothing.
+  - `destroy({ children: true })` destroys the containers of `attach` too.
+  - `attach` and `follow` throw for the display object itself and for a parent of it. Before, the call filled the stack.
+  - `attach` and `follow` throw for a container that another display object holds. Before, the two objects took the container from each other.
+  - An attached container that the game gives another parent, or takes out, is let go of, as `detach` does. Before, the object took it back at the next change of the slots.
+  - The options `ticker`, `label` and `perf` are checked: `ticker: {}`, `label: 5` and `perf: 5` throw a `MarrowError` before anything is made.
+  - A skin that is named twice in `skins` counts once.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - `play`, `queue`, `stop`, `update` and the `Track` check their arguments before they change anything. A call that throws leaves the tracks as they were.
+  
+  - `play` and `queue` check the fields of the option `entry` before anything plays. Before, a wrong field threw after the animation had started, and the caller had no `Track`.
+  - `stop` checks its options as `play` does, and throws a `MarrowError` with the code `invalid-option`. That is for options that are no object and for a key that is no option. It is also for a `track` that is no whole number from 0 and a `mix` that is no finite number from 0. Before, `stop(1)` stopped every track, `stop({ mix: Infinity })` left `finished` pending, and skeletons of Spine 4.2 and 4.3 did not agree.
+  - `Track.configure`, the setters of a `Track` and the option `entry` throw for a number that is NaN or infinite.
+  - `update(seconds)` throws for seconds below 0 and for a value that is no number. Before, `update(-0.5)` made the object leave out later updates. The ticker of `autoUpdate` passes 0 for a time below 0, so it never throws.
+  - A value below 0 throws for `mix`, `speed`, `Track.speed`, `timeScale`, `defaultMix` and `setMix`. The official runtime does not play time backward: use `reverse`. A `delay` below 0 stays valid, and its TSDoc says what it does.
+  - `Track.stop()` does nothing once another animation took the place of its animation. Its TSDoc says that it stops the whole track, with what is queued there.
+  - Options that are no object, such as `null` or a list, throw a `MarrowError` in place of a `TypeError`.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The public types are tighter, and the parts of the API that can change in a minor version say so.
+  
+  - `TrackFields` gives each field of the official `TrackEntry` its type. A flag is a boolean, `mixBlend` is one of `setup`, `first`, `replace` and `add`, and every other field is a number. Before, `configure({ loop: 'yes' })` compiled.
+  - The option `bake` takes the animation names of the names type: `new MarrowSpine<HeroNames>(asset, { bake: ['runn'] })` does not compile. `MarrowSpineOptions` and `BakeMode` have a type parameter for that, with a default.
+  - The option `skeleton` of a load no longer takes any object. A promise that nobody awaited, a `Response`, a `File` or a list does not compile. Parsed JSON still does, also with the type `object`.
+  - `MarrowEvent` has `audioPath`: the path of the audio file of the event, or null.
+  - The tag `@experimental` marks what is outside the semantic versioning promise: `MarrowSpine.engine`, `MarrowAsset.createEngine`, `ResolvedPerf.given`, `TrackFields`, and the classes `SpineLinks` and `SpinePhysics`.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The `pixi-marrow` command line tool prints its usage for `--help` and `-h` and its version for `--version` and `-v`, with exit code 0. A flag that a command does not have ends with one line and exit code 2. So do a flag without its value and an argument too many. Every error is one line without a stack trace, and the tool says so on a Node below 20. `CliHost` has a new optional field `version`. The file of `pixi-marrow outlines` states the size and a hash of the alpha of each page image under `pages`.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - `decodePng` refuses an image of more than 8192 by 8192 pixels before it unpacks anything. It stops to unpack at the number of bytes that the size of the image needs. So a small file can no longer make it use gigabytes of memory. A third argument, `maxPixels`, sets another limit. `pixi-marrow outlines` reads a page image up to the size that its atlas states.
+
+### Patch Changes
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A bone handle of a hidden skeleton gives the pose of the tracks. A skeleton that nothing draws plays without a pose, and `hero.bone(name).worldX` gave the pose from before it was hidden. The handle now lets the pose engine catch up before it reads or writes the pose. The new `PoseEngine.catchUp` does the same for code that reads the arrays of `engine.state`.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A skeleton at a scale of 0 no longer throws from `update()` with `idleCache: 'auto'`. Before, a skeleton that rested at scale 0 threw `A placement of scale 0 has no inverse.` on each frame. That stopped the Pixi ticker, and the skeleton stayed hidden after the scale returned.
+  
+  - A skeleton at a scale of 0, or at a scale whose inverse is no finite number, gets no idle image. It draws again in the frame the scale returns.
+  - The idle cache computes the place of an image before it changes the view. So a step that throws leaves the skeleton visible.
+  - A skeleton whose view the game took out with `removeChild` gets no idle image, and `update()` throws nothing for it.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The agent skill and the guide for agents in the package take each version and floor from `scripts/facts.json`. They state Node 20 for the command line tool and TypeScript 5.4 for the types. They follow the API of this version, and the reels reference names the classes of pixi-reels 6.1.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The package now states the Node it supports, and its entry files carry a licence notice.
+  
+  - `engines` asks for Node 24 or later. Node 22 reaches its end of life on 2027-04-30. The command line tool and the Node entry points are tested on Node 24 and 26. On an older Node the install warns, and it stops only when `engine-strict` is set. A browser bundle is not affected.
+  - Each entry file of `dist` starts with a comment that names the package, its version and the Spine Runtimes License Agreement. In the bundle of a game, esbuild keeps the comment one time. Rolldown drops it with the entry module.
+  - The description of the package on npm names the Canvas renderer too.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The reader of an outlines file refuses a polygon without area, which would cut a whole region away. It also reads the page sizes that `pixi-marrow outlines` now writes, and refuses a file whose page sizes are not the sizes of the atlas. An attached container of a skeleton at rest now shows when the code that draws it arrives, without another update.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - Two kinds of update allocated after warm-up, and no longer do. The 4.1 and 4.2 engine asks its physics constraints whether they rest with the code of the update itself. The 4.3 engine makes no view of a deform for each slot of a slider rig.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A skeleton that rested while hidden shows the right pose after `stop`, `clearTrack` or any other command. After `advance`, a pose engine catches up before a command reads or writes the pose. It applies every timeline of the animation but the event timelines. A track that is cleared while `deform` is false leaves the deform that the official runtime leaves.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The pose engines refuse input that the official runtime cannot run, with a `MarrowError` of the code `invalid-option` and before they change anything. They refuse a number that is not finite and a track index above 1023. They refuse an update too long for the physics to end, and a track entry that does not play or wait in the engine. A physics constraint with a step below one millionth of a second throws when the engine is made: an update did not end before. A chain of some thousand bones no longer ends with a RangeError, and a skin that the 4.3 engine refuses leaves the skin it had.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - An update allocates nothing after warm-up, also in a function that V8 keeps in its Maglev tier. Such a function allocated a number on the heap for each read of a typed array, through `Number(array[i])`. A legacy skeleton with physics on bones that inherit in part allocated about 5 bytes per update. One that the game moved before each update allocated about 3 bytes. The source reads elements with a unary plus now, and the source check refuses `Number(array[i])`. The heap test has both cases.
+  
+  The same reads in `bone().worldX`, `worldY`, the local values of a bone and `slot().alpha` use the unary plus too.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - Skeletons of Spine 4.3 play as the official runtime 4.3.14 plays them. Version 4.3.14 changed the official slider and the official clipping, and pixi-marrow follows both.
+  
+  - A slider counts the slots of the deform and sequence timelines of its animation as slots it writes. Before, the pose of such a slot could come from the update before. A looped slider on an animation without length no longer divides by 0.
+  - A clipping polygon that goes around more than once is not convex. The clipping now cuts it as the official runtime does.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - Four cases in which a pose engine left out work that the official runtime does now equal it. In 4.1 and 4.2, the first is a path constraint whose slot bone is posed after it. The second is a constraint on a bone that no skin lists, and the third is a path that a caller took from another slot. In 4.3, it is a physics constraint whose mix a slider writes.
+  
+  With `deform` set to false, the deform of a path stays, so path constraints pose their bones as before.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The readers stored some values as the file has them, and the runtime then read outside its arrays or drew nothing. Such a file now throws a `MarrowError` at the import.
+  
+  - A mesh has at most 65,536 vertices in every format. Its triangles and its hull must fit its vertices.
+  - A sequence has a count and a setup index that are not below 0, and at most 32,767 digits. Its start must give each frame a region name of its own.
+  - A deform key of a binary 4.3 file must stay inside its attachment.
+  - An atlas page needs a size above 0, and each number of a region must be a 32-bit integer.
+  - `sniffSkeleton` throws a `MarrowError` for parsed JSON that is no object. Before, it threw a `TypeError`.
+  - `importSkeleton` takes the version of JSON text from the parsed file, not from the first field with the name `spine`.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A damaged skeleton file could make `importSkeleton`, `describeSkeleton` or the first update run without an end. The readers now throw a `MarrowError` for such a file.
+  
+  - A JSON deform key whose `vertices` is not a list.
+  - A physics constraint in a JSON file whose FPS is below 0, above 1,000,000 or no number. An FPS of 0 plays as in the official runtime: the physics make no step.
+  - Weights with a count of bones below 0. `describeSkeleton` also ends on a model that has such a count.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A damaged file of some hundred bytes could make a reader keep hundreds of megabytes. A binary 4.1 or 4.2 file could also give a pose that is not a number. The readers now check each count against what the file holds.
+  
+  - A binary count of keys, curves or triangles cannot ask for more than the bytes that remain in the file.
+  - A binary timeline cannot hold more Bezier curves than it declares, and it cannot declare more than its keys can use.
+  - A JSON list of keys or of names must be a list, and the vertex count of an attachment must fit its `vertices`.
+  - A binary 4.1 or 4.2 timeline without keys throws a `MarrowError`. Before, its animation had a duration that is not a number.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A batched skeleton that outlived its render group or its stage threw a `TypeError` in its next update. This occurred when the group was destroyed without `{ children: true }`. The skeleton now lets go of the destroyed batcher and draws in the batch of its next render group. A batched skeleton that shows no slot now adds nothing to the bounds of a parent: a rotated one made them infinite. A batcher keeps no skeleton and no texture of a build that is over.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - The cache of tinted copies of the Canvas renderer held up to 32,768 small canvases, and then read all of them for each new copy. It now holds 4,096 canvases at most and drops one without a scan of the others. It is emptied when its Canvas renderer is destroyed.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - On the Canvas renderer, a skeleton that was posed once did not appear when the code of the canvas mode arrived later. It now draws when the code arrives. So does a skeleton that no renderer can batch, when the code of the mesh mode arrives. A chunk of the canvas mode that did not load was imported again in every update, and the console said nothing. The console now warns once, and the import is tried again after a pause that grows from 1 to 64 seconds.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - In the batched mode, a slot that showed again kept an old tint and an old alpha of its display object. This occurred when the object or a parent changed its alpha or its tint while the slot was hidden. The triangles of a clip had the same fault in the frame in which the tint changed. A slot that shows again now gets the tint of that moment. A skeleton whose tint stays the same writes nothing more than before.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - A file of baked clips is checked before a clip of it plays. The rate, the number of frames and the duration must fit each other and the arrays. Two arrays cannot share bytes. A clip holds 100000 frames at most, so `bakeAnimation` throws for a rate above that. The bake budget no longer drops a clip that a display object still plays.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - `diagnose`, `serializeTree` and `watch` throw a `MarrowError` for a root that was destroyed. A report no longer fails for a container that a skeleton left. `installDevtools` refuses `every` below 1, and its ticker waits for a root with one warning. `MarrowDebug` draws nothing while it is hidden, stays out of the bounds of its skeleton and shows 16 event labels at most.
+
+- [#66](https://github.com/schmooky/pixi-marrow/pull/66) [`bc10f74`](https://github.com/schmooky/pixi-marrow/commit/bc10f74523f0204fa2e8aa6274122a82d748dfd2) Thanks [@igaming-bulochka](https://github.com/igaming-bulochka)! - `pixi-marrow typegen` and `generateNames` write a file that is safe to compile whatever the skeleton holds. An editor version or a name can no longer end its comment or its string and add code to the file. That holds for `*/`, a quote, a line break and a hidden character.
+
 ## 0.4.0
 
 ### Minor Changes

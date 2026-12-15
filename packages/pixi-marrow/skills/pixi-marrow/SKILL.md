@@ -25,7 +25,7 @@ pixi-marrow does not cover the Spine editor, exports of Spine 4.0 or older or Pi
 
 ## Workflow for any pixi-marrow task
 
-1. **Check the version.** Run `npm ls pixi-marrow pixi.js`. This skill is for pixi-marrow <!-- fact:version.short -->0.4<!-- /fact --> on pixi.js <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. <!-- fact:version.promise -->Before 1.0, a minor version can change an API.<!-- /fact --> Read the `CHANGELOG.md` of a package with another version.
+1. **Check the version.** Run `npm ls pixi-marrow pixi.js`. This skill is for pixi-marrow <!-- fact:version.short -->1.0.0-rc.0<!-- /fact --> on pixi.js <!-- fact:floor.pixiShort -->8.23<!-- /fact --> or later. <!-- fact:version.promise -->Before 1.0, a minor version can change an API.<!-- /fact --> Read the `CHANGELOG.md` of a package with another version.
 2. **Find the ask in the [goal map](#goal-map).** It names the call and the docs page. Read the page, or its Markdown twin, before you write code.
 3. **Check every signature.** Grep the installed types: `node_modules/pixi-marrow/dist/index.d.ts`, and `dist/diagnose.d.ts`, `dist/bake.d.ts`, `dist/debug.d.ts`, `dist/core.d.ts`. `node_modules/pixi-marrow/AGENTS.md` is the short guide of the package. Inside the pixi-marrow repo, read `packages/pixi-marrow/src/` and `packages/pixi-marrow/api.md`. Never write an API from memory.
 4. **Write it to the [house rules](#house-rules).**

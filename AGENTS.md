@@ -7,7 +7,7 @@ Instructions for AI coding agents and for people working in this repo. Read it b
 pixi-marrow is a Spine runtime for PixiJS v8. It has its own pose core and its own render path, and it plays Spine 4.1, 4.2 and 4.3 skeletons. The design and the reason for each choice are in `docs/DESIGN.md`.
 
 <!-- facts:status -->
-Version 0.4, published as `pixi-marrow`. Before 1.0, a minor version can change an API. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
+Version 1.0.0-rc.0, published as `pixi-marrow`. Before 1.0, a minor version can change an API. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
 <!-- /facts:status -->
 
 ```
@@ -260,7 +260,7 @@ The workflow has three jobs. `gates` checks the version and the changelog, then 
 1. Merge the pull requests of the release. Each change to the library brings its changeset in `.changeset/`.
 2. For a pre-release, run `pnpm changeset pre enter rc` first, on the branch of step 3. For the stable release that follows, run `pnpm changeset pre exit` first.
 3. On a branch from an up-to-date `main`, run `GITHUB_TOKEN="$(gh auth token)" pnpm version-packages`. The changelog plugin needs the token to link pull requests and authors. The script moves the version, writes the changelog and updates the lockfile. Then it runs `pnpm facts`: the version is a fact that the docs repeat, and `pnpm check:facts` fails a release pull request with an old copy.
-4. Read the new section of `packages/pixi-marrow/CHANGELOG.md`. The version in `packages/pixi-marrow/package.json` moved, and so did its copies in the docs. Outside the pre-release mode, the changesets are gone from `.changeset/`. Name the branch `changeset-release/main`, which the changeset gate lets pass.
+4. Read the new section of `packages/pixi-marrow/CHANGELOG.md`. The version in `packages/pixi-marrow/package.json` moved, and so did its copies in the docs. Outside the pre-release mode, the changesets are gone from `.changeset/`. In the pre-release mode, Changesets 3 moves them to `.changeset/pre/`, and the stable release that follows reads them from there. Name the branch `changeset-release/main`, which the changeset gate lets pass.
 5. Commit it as `chore: release pixi-marrow <version>` and open the release pull request. Merge it when CI passes. Then wait for the CI run of the merge commit.
 6. Run the workflow Release on `main` with the version as `version`, and leave `dry-run` set. The run does every job, asks npm if it trusts the run and packs the tarball. It publishes nothing.
 7. Run it again with `dry-run` off. The run waits for the approval of the owner. Then it publishes under the tag that the version asks for, makes the git tag and makes the GitHub Release.
