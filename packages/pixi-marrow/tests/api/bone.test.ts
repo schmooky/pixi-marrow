@@ -4,7 +4,7 @@ import { type MarrowAsset, MarrowError, MarrowSpine } from '../../src/index';
 import { LOCAL_STRIDE } from '../../src/pose/state';
 import { loadAttachCode } from '../../src/render/attach-code';
 import type { CoverSlot } from '../render/cover-rig';
-import { settle } from '../render/heap';
+import { optimizationStatus, optimizeNow, settle } from '../render/heap';
 import { coverAsset } from './cover-asset';
 import { FRAME, fixtureAsset } from './helpers';
 
@@ -24,16 +24,18 @@ const FIELDS = ['x', 'y', 'rotation', 'scaleX', 'scaleY'] as const;
 /**
  * Whether a function stops allocating, see `settle`. The handle is so little code that the
  * windows of one try can end before the JavaScript engine has compiled it, when the machine is
- * busy with other tests. Until then every number it reads is an object. So this tries again
- * after a pause.
+ * busy with other tests. Until then every number it reads is an object. So after a try that
+ * failed, the run is compiled at once, see `optimizeNow`, and tried again after a pause. The
+ * message of a failure names the state of the run in V8.
  */
-async function settles(run: (i: number) => void): Promise<boolean> {
+async function settles(run: (i: number) => void): Promise<string> {
     for (let attempt = 0; attempt < 40; attempt++) {
-        if (settle(run, 30) > 0) return true;
+        if (settle(run, 30) > 0) return 'quiet';
+        optimizeNow(run);
         await new Promise((next) => setTimeout(next, 25));
     }
 
-    return false;
+    return `allocates, V8 status ${optimizationStatus(run)}`;
 }
 
 function thrownBy(run: () => unknown): MarrowError {
@@ -202,7 +204,7 @@ describe('the handle of a bone', () => {
             read[3] = handle.worldMatrix(out).tx;
         });
 
-        expect(quiet).toBe(true);
+        expect(quiet).toBe('quiet');
         expect(near.x).toBeGreaterThanOrEqual(100);
         expect([...read].every(Number.isFinite)).toBe(true);
     });

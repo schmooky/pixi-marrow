@@ -75,3 +75,48 @@ function neverOptimize(target: (...args: never[]) => unknown): void {
 }
 
 neverOptimize(settle);
+
+/** A V8 intrinsic as a function, or undefined where the runner does not allow them. On CI that is an error. */
+function intrinsic(body: string): ((target: unknown) => number) | undefined {
+    try {
+        return new Function('target', body) as (target: unknown) => number;
+    } catch {
+        if (process.env.CI)
+            throw new Error('heap: V8 intrinsics are not allowed. Run the tests with the config of the package.');
+
+        return undefined;
+    }
+}
+
+const prepare = intrinsic('%PrepareFunctionForOptimization(target);');
+const optimizeNext = intrinsic('%OptimizeFunctionOnNextCall(target);');
+const status = intrinsic('return %GetOptimizationStatus(target);');
+
+/**
+ * Compiles `run` with the optimizing compiler at once, from the feedback it has. V8 otherwise
+ * compiles it when it is hot, on a thread of its own. A busy machine can leave the run for long in
+ * a tier that calls small functions out of line, and a double that crosses a call is an object.
+ * A run that a test calls in a loop is the hot code of a game, so this measures the code that a
+ * game runs.
+ *
+ * @example
+ * optimizeNow((i) => read(i));
+ */
+export function optimizeNow(run: (i: number) => void): void {
+    prepare?.(run);
+    run(0);
+    optimizeNext?.(run);
+    run(1);
+}
+
+/**
+ * The bits of V8 that say how a function runs, for the message of a test that fails. Bit 4 says
+ * that it is optimized, bit 5 that Maglev made it, bit 6 that TurboFan made it and bit 7 that it
+ * is interpreted.
+ *
+ * @example
+ * expect(quiet, `V8 status ${optimizationStatus(run)}`).toBe(true);
+ */
+export function optimizationStatus(run: (i: number) => void): string {
+    return status === undefined ? 'unknown' : `0b${status(run).toString(2)}`;
+}
