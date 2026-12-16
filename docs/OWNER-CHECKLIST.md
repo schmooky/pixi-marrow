@@ -64,6 +64,8 @@ gh workflow run release.yml --ref main -f version=0.4.0 -f dry-run=true -f trust
 
 ## 4. Prove the pipeline with a pre-release
 
+Done on 2026-12-14 with 1.0.0-rc.0 and on 2026-12-15 with 1.0.0-rc.1. The steps stay for the next pre-release.
+
 A version with a pre-release part goes to the dist-tag `next` and never to `latest`. Section 8 of `AGENTS.md` has the full path. In short:
 
 ```bash
@@ -143,32 +145,36 @@ gh api repos/schmooky/pixi-marrow/private-vulnerability-reporting --jq .enabled
 
 ## 7. Correct the data of the repository
 
-The description still names WebGL2 and WebGPU only, and the homepage is empty.
+The description names WebGL2 and WebGPU only, and the homepage is empty. On the page of the repository, select the gear next to **About**. Then fill in the fields.
+
+| Field | Value |
+|---|---|
+| Description | Fast Spine runtime for PixiJS v8. Plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas. Poses equal the official runtimes to the bit, and small skeletons share draw calls. |
+| Website | `https://pixi-marrow.schmooky.dev` |
+| Topics | `spine`, `spine2d`, `spine-runtime`, `spine-runtimes`, `spine-animation`, `pixi`, `pixijs`, `pixi-js`, `pixijs-v8`, `skeletal-animation`, `2d-animation`, `webgl`, `webgl2`, `webgpu`, `canvas`, `typescript`, `game-development`, `html5-game`, `igaming`, `slot-games` |
+
+The same with the command line tool:
 
 ```bash
 gh repo edit schmooky/pixi-marrow \
-  --description "Fast Spine runtime for PixiJS v8. Plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas, and batches small skeletons into one draw call." \
-  --homepage "https://pixi-marrow.schmooky.dev"
+  --description "Fast Spine runtime for PixiJS v8. Plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas. Poses equal the official runtimes to the bit, and small skeletons share draw calls." \
+  --homepage "https://pixi-marrow.schmooky.dev" \
+  --remove-topic webgpu-shaders \
+  --add-topic canvas,html5-game,slot-games
 ```
 
 GitHub shows the licence as "Other". That stays. The Spine Runtimes License is no licence that GitHub knows by name.
 
-## 8. Move the stale dist-tag `next`
+## 8. Move the dist-tag `next` after a stable release
 
-The dist-tag `next` points at `0.1.0-next.1`, which is older than every release. A person who installs `pixi-marrow@next` gets that version.
-
-Remove the tag now. The release workflow sets it again with the first pre-release.
-
-```bash
-npm dist-tag rm pixi-marrow next
-npm view pixi-marrow dist-tags
-```
-
-After a stable release that follows pre-releases, `next` is behind `latest` again. Then move it to the stable version.
+After a stable release that follows pre-releases, `next` is behind `latest`. A person who installs `pixi-marrow@next` gets the old pre-release. The workflow cannot move a tag: npm trusts it to publish only. Move the tag by hand.
 
 ```bash
 npm dist-tag add pixi-marrow@1.0.0 next
+npm view pixi-marrow dist-tags
 ```
+
+The second command must show `1.0.0` under `latest` and under `next`. The next pre-release moves `next` again.
 
 ## 9. Work through the open dependency updates
 
@@ -209,5 +215,5 @@ gh label create dependencies --repo schmooky/pixi-marrow --description "A depend
 ## 10. After the first green runs
 
 - The software legs of `render.yml` report and fail nothing. Remove `continue-on-error` from the job `software` when the legs passed for some weeks.
-- The licence banner of the entry files names the Spine Runtimes License Agreement. It is in the files of the tarball. In the bundle of a game, esbuild keeps it and Rolldown drops it. Ask for a legal reading of the banner and of the licence terms before 1.0.
+- The licence banner of the entry files names the Spine Runtimes License Agreement. It is in the files of the tarball. In the bundle of a game, esbuild keeps it and Rolldown drops it. Ask for a legal reading of the banner and of the licence terms.
 - The tags `pixi-marrow@0.1.0-next.0` and `pixi-marrow@0.1.0-next.1` stay as history. Every new tag is `v<version>`.

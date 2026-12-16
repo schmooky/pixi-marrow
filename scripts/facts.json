@@ -1,9 +1,9 @@
 {
   "version": {
-    "full": "1.0.0-rc.1",
-    "short": "1.0.0-rc.1",
-    "stage": "before-1.0",
-    "promise": "Before 1.0, a minor version can change an API."
+    "full": "1.0.0",
+    "short": "1.0",
+    "stage": "stable",
+    "promise": "An API changes or goes away only in a major version."
   },
   "rules": {
     "count": 26,

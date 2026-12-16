@@ -1080,42 +1080,41 @@ The run after the skipping work, on WebGL2:
 
 ### 16.4 Exit checklist for 1.0.0
 
-This section is the list of what version 1.0.0 needs. Version 1.0.0 is ready when each row says "Done". Change a row when its state changes, and write the date.
+This section is the list of what version 1.0.0 needed, and the state of each item on the day of the release. A row is "Done" when the work is on `main` and its check passes there. A row is "Limit" when 1.0.0 ships without it, and the changelog of 1.0.0 and the page "Good to know" state it.
 
-An audit read version 0.4.0 on 2026-12-14. It found 4 blockers, 15 high findings, 34 medium findings and 48 low findings. Its verdict was that the package was not ready for 1.0.0. The branch `fix/audit-1.0` holds the fixes.
+An audit read version 0.4.0 on 2026-12-14. It found 4 blockers, 15 high findings, 34 medium findings and 48 low findings. Its verdict was that the package was not ready for 1.0.0. Pull request #66 brought the fixes to `main`.
 
-A row is "Done" only when the work is on `main` and its check passes there. A row is "Fixed" when the work and its check pass on the branch.
+| Item | State on 2026-12-15 |
+|---|---|
+| The blockers | Done. A hidden slot showed a stale tint after a fade. An idle image at scale 0 froze the app. Two kinds of damaged file hung a reader or the first update. Each fix has a test that failed first. The pixel check has two scenes for the stale tint. |
+| The high findings | Done. Each fix has a test that failed first. |
+| The medium and low findings | Done, or stated as a limit on the page "Good to know". Two stay open. On the Canvas renderer, a bent mesh that is not opaque shows the edges of its triangles. An inverse clip under a mask of a parent draws wrong, because of a fault in the stencil pipe of Pixi. |
+| The security promise and the fuzz gate | Done. The readers throw a `MarrowError` for each damaged file that the fuzz found. `SECURITY.md` promises no hang, bounded memory and no read outside the data. The workflow `fuzz.yml` passes for each pull request. Its night run starts from `main`. |
+| The newest official runtimes | Done. The parity suite compares with the newest official `spine-core` of each version, and the pixel check with the newest official `spine-pixi-v8`. Version 4.3.14 changed the slider and the clipping of 4.3, and the runtime follows both. |
+| The API freeze | Done. `MarrowAsset.from` is gone. `TrackFields`, `BakeMode` and the type of the skeleton data are strict. Members outside the promise carry the tag `@experimental`, and the policy page names them. The owner released 1.0.0 with this list. |
+| The policies | Done. The page `apps/site/src/pages/policy.mdx` states the rules. It says what a version number means and how an API goes away. It also states the supported ranges, the rule for Spine 4.3 data and the end of fixes for 0.x. `SECURITY.md` states the same supported versions. The owner released 1.0.0 with these rules. |
+| Browsers and devices | Limit. Each check runs in Chrome on a desktop. No check runs on Safari, on Firefox or on a phone. The partners who ran the candidate in their games gave the go for 1.0.0. |
+| Numbers for phones | Limit. No numbers and no budgets. They wait for spine-benchmark. The only phone measured is a Galaxy A05, for the idle cache. |
+| Fixtures of a final Spine 4.3 | Limit. All fixtures of 4.3 come from one beta export, 4.3.75-beta. The rule for a format that moves is on the policy page. |
+| The PixiJS range | Limit. Each run of CI tests pixi.js 8.23.0, which is the floor and the newest version. The workflow `pixi-next.yml` tests the newest pixi.js and its newest pre-release each Monday. It had no run yet on the day of the release. The runtime reads private fields of Pixi. |
+| A lost WebGPU device | Limit. The runtime does not watch for it, and the docs say so. A lost WebGL context has code and a check. |
+| The floors of TypeScript and Node | Done. The manifest states `engines` with Node 24. `pnpm check:consumer` installs the packed package into a new project. It compiles with TypeScript 5.4 and with the newest version. CI runs it on Node 24 and 26. |
+| Licence notices | Open. The build writes a licence notice into each entry file of `dist`. A bundler can drop it from the bundle of a game. `docs/OWNER-CHECKLIST.md` has the question for a legal reading. |
+| The holes in the gates | Done. Each fix brought its test. The pixel check has scenes for a fade with an attachment switch, with and without a clip. It draws the symbol rigs of `fixtures/bzzz` against the official runtime, as it draws the official examples. The heap test allows 64 bytes of noise in a window, down from 2,048. Its cases include physics on bones that inherit in part and a skeleton that the game moves before each update. Those two found allocation in the Maglev tier of V8, and the source check now refuses its cause. |
+| The pixel check on a runner | Done. The workflow `render.yml` runs the check. A macOS runner with a GPU judges, and a Linux runner with software rendering only reports. It passes on `main`, and the releases of 1.0.0-rc.0 and 1.0.0-rc.1 ran it for their commits. |
+| A release through the workflow, with provenance | Done. 1.0.0-rc.0 on 2026-12-14 and 1.0.0-rc.1 on 2026-12-15 went to npm through `release.yml`, with provenance. The ruleset of `main` is the file `.github/rulesets/main.json`. Only the owner can import it, and `docs/OWNER-CHECKLIST.md` has each step. |
+| A release candidate in a real game | Done. 1.0.0-rc.0 and 1.0.0-rc.1 ran in the games of the partners, and they gave the go for 1.0.0 on 2026-12-15. |
+| The docs | Done. The docs take the version, the floors, the counts and the versions of the official runtimes from `scripts/facts.json`. `pnpm check:links` checks every link and anchor of the built site. |
+| The words "before 1.0" | Done. The site, the README, the skill and the guides take these words from the facts `version.stage` and `version.promise`, so they changed with the version. `SECURITY.md` states no stage. |
 
-| Item | State on 2026-12-14 | Done when |
-|---|---|---|
-| The blockers | Fixed. A hidden slot showed a stale tint after a fade. An idle image at scale 0 froze the app. Two kinds of damaged file hung a reader or the first update. Each fix has a test that failed first. The pixel check has two scenes for the stale tint. | The branch is on `main`. |
-| The high findings | Fixed. Each fix has a test that failed first. | The branch is on `main`. |
-| The medium and low findings | Fixed, or stated as a limit on the page "Good to know". Two stay open. On the Canvas renderer, a bent mesh that is not opaque shows the edges of its triangles. An inverse clip under a mask of a parent draws wrong, because of a fault in the stencil pipe of Pixi. | The branch is on `main`. |
-| The security promise and the fuzz gate | Fixed. The readers throw a `MarrowError` for each damaged file that the fuzz found. `SECURITY.md` promises no hang, bounded memory and no read outside the data. The workflow `fuzz.yml` runs `pnpm fuzz` for each pull request and each night. It did not run on a runner yet. | The fuzz job passes on `main`. |
-| The newest official runtimes | Fixed. The parity suite compares with the newest official `spine-core` of each version, and the pixel check with the newest official `spine-pixi-v8`. Version 4.3.14 changed the slider and the clipping of 4.3, and the runtime follows both. | The branch is on `main`. |
-| The API freeze | Decided, not confirmed. `MarrowAsset.from` is gone. `TrackFields`, `BakeMode` and the type of the skeleton data are strict. Members outside the promise carry the tag `@experimental`, and the policy page names them. The page "Good to know" lists the capabilities that games ask for and that the runtime does not have. | The owner confirms the experimental members and the list of capabilities. |
-| The policies | Written, not confirmed. The page `apps/site/src/pages/policy.mdx` states the rules. It sets what a version number means and how an API goes away. It also sets the supported ranges, the rule for Spine 4.3 data and the end of fixes for 0.x. `SECURITY.md` states the same supported versions. | The owner confirms each rule of the page. |
-| Browsers and devices | Open. Each check runs in Chrome on a desktop. No check runs on Safari, on Firefox or on a phone. | The pixel check or a smoke test ran on Safari for macOS and for iOS, on Firefox and on Chrome for Android. The docs name the results. |
-| Numbers for phones | Open. No numbers and no budgets. They wait for spine-benchmark. The only phone measured is a Galaxy A05, for the idle cache. | At least two phones gave numbers. Or the notes of 1.0.0 and the docs state this limit in plain words. |
-| Fixtures of a final Spine 4.3 | Open. All fixtures of 4.3 come from one beta export, 4.3.75-beta. The rule for a format that moves is on the policy page. | Fixtures from a final 4.3 editor pass the parity suite. |
-| The PixiJS range | Open. Each run of CI tests pixi.js 8.23.0, which is the floor and the newest version. The workflow `pixi-next.yml` runs the tests and the pixel check each week on the newest pixi.js and on its newest pre-release. The runtime reads private fields of Pixi. | That job ran on a runner and passed. |
-| A lost WebGPU device | Open. The runtime does not watch for it, and the docs say so. A lost WebGL context has code and a check. | The runtime handles it and a check proves it. Or the limit stays, and the notes of 1.0.0 state it. |
-| The floors of TypeScript and Node | Fixed. The manifest states `engines` with Node 24. `pnpm check:consumer` installs the packed package into a new project. It compiles with TypeScript 5.4 and with the newest version. CI runs it on Node 24 and 26. | The jobs of the consumer check pass on `main`. |
-| Licence notices | Open. The build writes a licence notice into each entry file of `dist`. A bundler can drop it from the bundle of a game. | A legal reading says what is needed, and the build does it. `docs/OWNER-CHECKLIST.md` has the question. |
-| The holes in the gates | Fixed. Each fix brought its test. The pixel check has scenes for a fade with an attachment switch, with and without a clip. It draws the symbol rigs of `fixtures/bzzz` against the official runtime, as it draws the official examples. The heap test allows 64 bytes of noise in a window, down from 2,048. Its cases now include physics on bones that inherit in part and a skeleton that the game moves before each update. Those two found allocation in the Maglev tier of V8, and the source check now refuses its cause. | The branch is on `main`. |
-| The pixel check on a runner | Open. The workflow `render.yml` runs the check. A macOS runner with a GPU judges, and a Linux runner with software rendering only reports. `ci.yml` requires it for a pull request that changes the picture, and `release.yml` runs it before a publish. | The job passes on `main`, and a release ran it for its commit. |
-| A release through the workflow, with provenance | Open. `release.yml` publishes through npm trusted publishing, with provenance. On 2026-12-14 a run with `trust-only` showed that npm trusts the workflow. No version went through it yet: all versions up to 0.4.0 went to npm by hand. The ruleset of `main` is the file `.github/rulesets/main.json`, and only the owner can import it. `docs/OWNER-CHECKLIST.md` has each step. | One pre-release goes through the workflow from start to end, with provenance. `main` has the ruleset. |
-| A release candidate in a real game | Open. The first publish was on 2026-11-13, and four releases followed in four weeks. The canvas mode was six days old on the day of the audit. No issue came from outside. | A version `1.0.0-rc` ran in one real game or more, for a period that the owner sets, before the final tag. |
-| The docs | Fixed. The docs take the version, the floors, the counts and the versions of the official runtimes from `scripts/facts.json`. `pnpm check:links` checks every link and anchor of the built site, and found none dead. The pages and this document were read against the code of the branch. | The pages are read again against `main` when the branch is there. |
-| The words "before 1.0" | Partly done. The site, the README, the skill and the guide for agents take these words from the facts `version.stage` and `version.promise`. So they change when the version becomes 1.0.0. Two files hold them by hand: section 8 of `AGENTS.md`, and the part "Supported versions" of `SECURITY.md`. | The pull request of the release of 1.0.0 gives those two files the words for 1.0. |
+What stays after 1.0.0:
 
-What is left, in this order:
-
-1. Merge the branch into `main` when its CI passes. That is the first run of the new workflows on a runner.
-2. Do the steps of the owner in `docs/OWNER-CHECKLIST.md`: the lock of the environment `npm`, the ruleset of `main` and the private reports of vulnerabilities.
-3. Publish `1.0.0-rc.0` through the workflow.
-4. Widen the tests to other browsers, to final 4.3 exports and to the next PixiJS. State the numbers for phones and a lost WebGPU device as limits when they stay open.
-5. Keep the candidate in a real game for the period that the owner sets. Then tag 1.0.0.
+1. Smoke tests on Safari for macOS and for iOS, on Firefox and on Chrome for Android. The docs name the results.
+2. Numbers from at least two phones.
+3. Fixtures from a final Spine 4.3 editor in the parity suite.
+4. A green run of `pixi-next.yml`.
+5. A watch for a lost WebGPU device, with a check.
+6. The legal reading of the licence notice.
 
 ## 17. Risks
 
