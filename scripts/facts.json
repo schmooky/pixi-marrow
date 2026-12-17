@@ -1,7 +1,7 @@
 {
   "version": {
-    "full": "1.0.0",
-    "short": "1.0",
+    "full": "1.1.0",
+    "short": "1.1",
     "stage": "stable",
     "promise": "An API changes or goes away only in a major version."
   },

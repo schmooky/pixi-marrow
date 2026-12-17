@@ -33,7 +33,7 @@ costs close to nothing.
 ---
 
 <!-- facts:status -->
-Version 1.0, published as `pixi-marrow`. An API changes or goes away only in a major version. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
+Version 1.1, published as `pixi-marrow`. An API changes or goes away only in a major version. Skeletons of Spine 4.1, 4.2 and 4.3 load, play and draw in PixiJS v8 with every constraint solved: IK, transform, path, physics and sliders. The poses equal the official cores to the bit, and the picture matches the official Pixi runtime. Small skeletons share draw calls, and a skeleton at rest costs close to nothing.
 <!-- /facts:status -->
 
 ## Contents

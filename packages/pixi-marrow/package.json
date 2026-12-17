@@ -1,6 +1,6 @@
 {
   "name": "pixi-marrow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A fast Spine runtime for PixiJS v8 with its own pose core. Plays Spine 4.1, 4.2 and 4.3 skeletons on WebGL2, WebGPU, WebGL1 and Canvas.",
   "license": "LicenseRef-LICENSE",
   "type": "module",
