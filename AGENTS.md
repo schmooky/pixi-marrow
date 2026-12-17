@@ -198,7 +198,9 @@ pnpm check:render
 
 It draws rigs with pixi-marrow and with the official Pixi runtime in headless Chrome, on WebGL2, WebGL1 and WebGPU, and compares the pixels. The rigs are the official examples, the rigs of `fixtures/bzzz` and the rigs of `fixtures/local`. `--renderer=webgl1` asks Pixi for a WebGL1 context. It also compares pixi-marrow with its overdraw cuts on and off. Images of failing cases land in `.shots/render/`.
 
-CI runs it in the job `gpu` of `render.yml`, on macOS runners, where Chrome draws with the GPU through Metal. One leg runs for each renderer. This job is the judge, and the gate `pixels` requires it. A pull request that changes nothing of the picture skips it, and the gate passes. A failing leg uploads `.shots/render/` as an artifact.
+CI runs it in the job `gpu` of `render.yml`, on macOS runners, where Chrome draws with the GPU through Metal. One leg runs for each renderer. This job is the judge, and the gate `pixels` requires it. A failing leg uploads `.shots/render/` as an artifact.
+
+A pull request or a push to `main` that changes nothing of the picture skips the pixel check, and the gate passes. A move of the version alone changes no picture. So a release pull request and its merge skip it, and the release workflow runs it on the commit that it publishes.
 
 `pnpm check:render --software` starts Chrome with SwiftShader, which draws on the CPU. The job `software` runs it on Linux runners, and it reports only: it fails no pull request.
 
