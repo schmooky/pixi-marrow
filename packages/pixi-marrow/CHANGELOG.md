@@ -1,5 +1,13 @@
 # pixi-marrow
 
+## 1.1.0
+
+### Minor Changes
+
+- [#72](https://github.com/schmooky/pixi-marrow/pull/72) [`585d713`](https://github.com/schmooky/pixi-marrow/commit/585d713e3b4cf10e8a78ed4d839445a08ae820d7) Thanks [@feddorovich](https://github.com/feddorovich)! - `AnimationInfo` has `events`: the name and the time of each event key of the animation. A game can read when an event fires before the animation plays, as the official `EventTimeline` gives it.
+  
+  `generateNames` of `pixi-marrow/optimize` takes a `NamesSource`: only the fields that it reads. An object that a build script writes by hand needs no `events` in its animations. `describeSkeleton` throws a `MarrowError` with the code `invalid-data` for an event key that points past the events of the model.
+
 ## 1.0.0
 
 The first stable version. Its limits:

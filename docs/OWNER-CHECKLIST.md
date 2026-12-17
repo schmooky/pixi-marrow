@@ -169,12 +169,14 @@ GitHub shows the licence as "Other". That stays. The Spine Runtimes License is n
 
 After a stable release that follows pre-releases, `next` is behind `latest`. A person who installs `pixi-marrow@next` gets the old pre-release. The workflow cannot move a tag: npm trusts it to publish only. Move the tag by hand.
 
+Use the version under `latest`. On 2026-12-17 that is 1.1.0, and `next` is still at `1.0.0-rc.1`:
+
 ```bash
-npm dist-tag add pixi-marrow@1.0.0 next
+npm dist-tag add pixi-marrow@1.1.0 next
 npm view pixi-marrow dist-tags
 ```
 
-The second command must show `1.0.0` under `latest` and under `next`. The next pre-release moves `next` again.
+The second command must show `1.1.0` under `latest` and under `next`. The next pre-release moves `next` again.
 
 ## 9. Work through the open dependency updates
 
