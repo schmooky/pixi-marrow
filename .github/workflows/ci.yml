@@ -228,7 +228,10 @@ jobs:
           done
 
   changes:
-    # Says if a pull request changes what the picture is made from. A push to main always does.
+    # Says if the commits change what the picture is made from: the commits of a pull request, or
+    # the commits of a push to main. A move of the version alone changes no picture. So a release
+    # pull request and its merge skip the pixel check: the release workflow runs it on the commit
+    # that it publishes.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -243,15 +246,32 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
         run: |
-          render=true
+          # the library, its build, the check itself, the rigs, the dependencies and these workflows
+          paths='^(packages/pixi-marrow/(src|bin)/|packages/pixi-marrow/[^/]+\.(json|mjs)$|scripts/render/|scripts/(check-render|fixtures)\.mjs$|fixtures/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/(ci|render)\.yml$)'
+          range=''
           if [ "$EVENT" = "pull_request" ]; then
-            # the library, its build, the check itself, the rigs, the dependencies and these workflows
-            paths='^(packages/pixi-marrow/(src|bin)/|packages/pixi-marrow/[^/]+\.(json|mjs)$|scripts/render/|scripts/(check-render|fixtures)\.mjs$|fixtures/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/(ci|render)\.yml$)'
-            if ! git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE "$paths"; then render=false; fi
+            range="$BASE_SHA...$HEAD_SHA"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          fi
+          # without a range, as for a push whose commit before it git cannot find, the check runs
+          render=true
+          if [ -n "$range" ]; then
+            files=$(git diff --name-only "$range" | grep -E "$paths" || true)
+            if [ -z "$files" ]; then
+              render=false
+            elif [ "$files" = "packages/pixi-marrow/package.json" ]; then
+              # the lines of the manifest that changed, but the version
+              other=$(git diff -U0 "$range" -- "$files" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' \
+                | grep -vE '^[-+][[:space:]]*"version":' || true)
+              if [ -z "$other" ]; then render=false; fi
+            fi
           fi
           echo "render=$render" >> "$GITHUB_OUTPUT"
-          echo "The pixel check runs: $render"
+          echo "The pixel check runs: $render (${range:-no range})"
 
   render:
     needs: changes
@@ -260,7 +280,7 @@ jobs:
 
   pixels:
     # The gate of the pixel check, see the head of this file. It passes when the legs with a GPU
-    # passed, and when the pull request changes nothing that the picture is made from.
+    # passed, and when the commits change nothing that the picture is made from.
     needs: [changes, render]
     if: always()
     runs-on: ubuntu-latest

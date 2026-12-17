@@ -30,7 +30,7 @@ pnpm check
 | `ci` | Lint, types, source rules, tests with coverage, build, facts, rules, API snapshot, publish contents, size and dead code. | `pnpm check` |
 | `site` | The typecheck, the build and the link check of the docs site. | `pnpm site:build && pnpm check:links` |
 | `consumer` | The tarball in a project of its own, on Node 24 and 26, and the command line tool on Windows. | `pnpm check:consumer` |
-| `pixels` | The pixel check against the official Pixi runtime, on runners with a GPU. It runs when a pull request changes what the picture is made from. | `pnpm check:render` |
+| `pixels` | The pixel check against the official Pixi runtime, on runners with a GPU. It runs when a pull request or a push to `main` changes what the picture is made from. A move of the version alone does not. | `pnpm check:render` |
 | `fuzz` | 120 seconds of damaged files from a fixed seed. | `pnpm build && pnpm fuzz --seconds=120 --seed=1` |
 | `changeset-gate` | A change of the published package brings a changeset. | `pnpm changeset` |
 | `pr-title` | The title follows commitlint. | |
