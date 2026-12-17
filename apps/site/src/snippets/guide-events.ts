@@ -13,6 +13,19 @@ coin.on('event', (event: MarrowEvent, track: Track) => {
 coin.play('collect');
 // #endregion
 
+function flyToCounter(target: MarrowSpine, seconds: number): void {
+    console.log('fly to the counter in', seconds, 'seconds', target.label);
+}
+
+// #region times
+// the coin must reach the counter when its collect animation fires onCollect
+const collect = coin.info.animations.find((animation) => animation.name === 'collect');
+const arrival = collect?.events.find((key) => key.name === 'onCollect')?.time ?? 0;
+
+flyToCounter(coin, arrival);
+coin.play('collect');
+// #endregion
+
 // #region life
 coin.on('start', (track: Track) => console.log('start', track.animation));
 coin.on('complete', (track: Track) => console.log('one loop done', track.animation));

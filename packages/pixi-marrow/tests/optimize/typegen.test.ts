@@ -13,8 +13,8 @@ const info: SkeletonInfo = {
     events: [],
     constraints: [],
     animations: [
-        { name: 'idle', duration: 1, timelines: 1, features: [] },
-        { name: 'run', duration: 1, timelines: 1, features: [] },
+        { name: 'idle', duration: 1, timelines: 1, features: [], events: [] },
+        { name: 'run', duration: 1, timelines: 1, features: [], events: [] },
     ],
     counts: {
         bones: 2,
@@ -48,6 +48,19 @@ describe('generateNames', () => {
                 '',
             ].join('\n'),
         );
+    });
+
+    it('takes an object with only the names, as a build script may write by hand', () => {
+        const names = {
+            editorVersion: '4.2.40',
+            bones: ['root'],
+            slots: ['body'],
+            skins: ['default'],
+            events: ['onMiddle'],
+            animations: [{ name: 'idle' }],
+        };
+
+        expect(generateNames(names, { typeName: 'N' })).toContain('    animations: "idle";');
     });
 
     it('leaves the source out of the header when none is given', () => {
@@ -104,7 +117,7 @@ describe('generateNames with hostile text', () => {
         slots: hostile,
         skins: hostile,
         events: hostile,
-        animations: hostile.map((name) => ({ name, duration: 1, timelines: 1, features: [] })),
+        animations: hostile.map((name) => ({ name, duration: 1, timelines: 1, features: [], events: [] })),
     };
     const source = generateNames(hostileInfo, { typeName: 'Names', source: `art/a\n${PWN}//${LS}${PWN} */.json` });
     const lines = source.split('\n');

@@ -120,6 +120,8 @@ After:
 
 The events have the official names: `start`, `interrupt`, `end`, `dispose`, `complete` and `event`. They are Pixi events of the display object, with types. A wrong event name does not compile. In `event`, the event comes first and the track second.
 
+The official runtime gives the time of each event key in the `EventTimeline` of the animation. In pixi-marrow, `hero.info.animations` has `events` for each animation, with the `name` and `time` of each key. Use it to start a motion that must end at an event, for example a flight to the center of the screen.
+
 The official runtime also takes a listener on one entry. pixi-marrow has no such listener. Compare the track in the listener, or wait for the animation to end:
 
 <Snippet source={source} regions="finished" />

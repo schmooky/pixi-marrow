@@ -76,6 +76,7 @@ hero.on('event', (event, track) => console.log(event.name, event.string, track.a
 - `play` takes the name first. The track and the loop are options. The default track is 0, and the default is no loop.
 - In the `event` listener the event comes first and the track second. The official order is `(entry, event)`. Swap the arguments.
 - The event fields are `name`, `int`, `float`, `string`, `volume`, `balance` and `time`. The official `event.data.name` and `event.stringValue` are `event.name` and `event.string`.
+- To know the time of an event key before it fires, read `hero.info.animations`. Each animation has `events`, with the `name` and `time` of each key. The official runtime gives the same times in the `EventTimeline` of the animation.
 - There is no listener on one entry. Compare `track` in the listener, or `await win.finished`.
 
 ## The mapping table

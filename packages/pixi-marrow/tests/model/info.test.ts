@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { MarrowError } from '../../src/base/errors';
 import type { MeshAttachmentData, RegionAttachmentData } from '../../src/model/attachments';
 import { describeSkeleton } from '../../src/model/info';
 import type { SkeletonModel } from '../../src/model/model';
-import type { TimelineData, TimelineKind } from '../../src/model/timelines';
+import type { EventKey, TimelineData, TimelineKind } from '../../src/model/timelines';
 
 const WHITE = Float64Array.of(1, 1, 1, 1);
 
@@ -307,9 +308,67 @@ describe('describeSkeleton', () => {
                     'constraints',
                     'physics',
                 ],
+                events: [],
             },
-            { name: 'walk', duration: 1, timelines: 2, features: ['bones', 'colors'] },
-            { name: 'empty', duration: 0, timelines: 0, features: [] },
+            { name: 'walk', duration: 1, timelines: 2, features: ['bones', 'colors'], events: [] },
+            { name: 'empty', duration: 0, timelines: 0, features: [], events: [] },
         ]);
+    });
+
+    it('lists the event keys of each animation with their times', () => {
+        const key = (time: number, event: number): EventKey => ({
+            time,
+            event,
+            int: 0,
+            float: 0,
+            string: '',
+            volume: 1,
+            balance: 0,
+        });
+        const events = (...keys: EventKey[]): TimelineData => ({
+            kind: 'event',
+            target: -1,
+            frames: Float32Array.from(keys, ({ time }) => time),
+            curves: null,
+            events: keys,
+        });
+        const info = describeSkeleton(
+            model({
+                events: [
+                    { name: 'onMiddle', int: 0, float: 0, string: '', audioPath: null, volume: 1, balance: 0 },
+                    { name: 'onEnd', int: 0, float: 0, string: '', audioPath: null, volume: 1, balance: 0 },
+                ],
+                animations: [
+                    { name: 'in', duration: 0.6, timelines: [timeline('rotate'), events(key(0.25, 0), key(0.5, 1))] },
+                    { name: 'idle', duration: 1, timelines: [timeline('rotate')] },
+                ],
+            }),
+        );
+
+        expect(info.animations.map(({ name, events }) => ({ name, events }))).toEqual([
+            {
+                name: 'in',
+                events: [
+                    { name: 'onMiddle', time: 0.25 },
+                    { name: 'onEnd', time: 0.5 },
+                ],
+            },
+            { name: 'idle', events: [] },
+        ]);
+        expect(JSON.parse(JSON.stringify(info))).toEqual(info);
+    });
+
+    it('throws for an event key that points past the events of the skeleton', () => {
+        const stray: TimelineData = {
+            kind: 'event',
+            target: -1,
+            frames: Float32Array.of(0.25),
+            curves: null,
+            events: [{ time: 0.25, event: 3, int: 0, float: 0, string: '', volume: 1, balance: 0 }],
+        };
+        const broken = model({ animations: [{ name: 'in', duration: 1, timelines: [stray] }] });
+
+        expect(() => describeSkeleton(broken)).toThrow(MarrowError);
+        expect(() => describeSkeleton(broken)).toThrow(/event 3/);
     });
 });

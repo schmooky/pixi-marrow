@@ -137,6 +137,7 @@ pixi-marrow has no call for these. Most are in the official Pixi runtime. Each l
 | A hook between the animation and the world transforms | Write a bone with `hero.bone(name)` before the update. An animation that keys the bone writes it again in each update, and no call prevents that. |
 | Listeners on one track entry | Listen on the display object. Each listener gets the `Track` of the event. |
 | `Track.duration` | `hero.info.animations` lists the length of each animation. |
+| The `EventTimeline` of an animation, to read the time of an event key | `hero.info.animations` lists the event keys of each animation, with the name and the time of each key. |
 | A setter on `Track.time`, to move the playhead | `track.configure({ trackTime: 1.5 })` sets the official field. |
 | A read of the track that plays now | Keep the `Track` that `play` returned. |
 | An API for constraints, such as the mix of an IK constraint | None. `hero.engine` gives the pose engine, and it is experimental. [Versions and support](/policy/#outside-the-promise) says what that means. |

@@ -13,5 +13,5 @@ export type { CliHost } from './optimize/cli';
 export { runCli } from './optimize/cli';
 export type { PngImage } from './optimize/png';
 export { decodePng } from './optimize/png';
-export type { NamesOptions } from './optimize/typegen';
+export type { NamesOptions, NamesSource } from './optimize/typegen';
 export { generateNames, typeNameFor } from './optimize/typegen';

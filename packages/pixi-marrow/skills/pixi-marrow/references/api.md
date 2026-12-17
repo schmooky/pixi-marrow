@@ -110,7 +110,7 @@ The runtime emits the reports of an update after the update, so a listener can c
 
 ## Names and facts
 
-`hero.info` is a `SkeletonInfo`: `version`, `editorVersion`, `bones`, `slots`, `skins`, `events`, `constraints`, `animations`, `counts` and `features`. Each entry of `animations` has `name`, `duration`, `timelines` and `features`. `hero.asset.info` is the same object.
+`hero.info` is a `SkeletonInfo`: `version`, `editorVersion`, `bones`, `slots`, `skins`, `events`, `constraints`, `animations`, `counts` and `features`. Each entry of `animations` has `name`, `duration`, `timelines`, `features` and `events`. `events` lists the event keys of the animation, each with `name` and `time` in seconds. `hero.asset.info` is the same object.
 
 ## Bones
 

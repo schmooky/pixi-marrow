@@ -48,7 +48,14 @@ export type {
     TransformProperty,
     TransformTo,
 } from './model/constraints';
-export type { AnimationFeature, AnimationInfo, SkeletonCounts, SkeletonFeature, SkeletonInfo } from './model/info';
+export type {
+    AnimationEventInfo,
+    AnimationFeature,
+    AnimationInfo,
+    SkeletonCounts,
+    SkeletonFeature,
+    SkeletonInfo,
+} from './model/info';
 export { describeSkeleton } from './model/info';
 export type {
     AnimationData,

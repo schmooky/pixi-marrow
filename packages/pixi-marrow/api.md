@@ -457,12 +457,17 @@ export interface AnimationData {
   duration: number;
   timelines: TimelineData[];
 }
+export interface AnimationEventInfo {
+  name: string;
+  time: number;
+}
 export type AnimationFeature = "bones" | "colors" | "attachments" | "deform" | "sequences" | "drawOrder" | "events" | "inherit" | "constraints" | "physics";
 export interface AnimationInfo {
   name: string;
   duration: number;
   timelines: number;
   features: AnimationFeature[];
+  events: AnimationEventInfo[];
 }
 export declare const ATLAS_FILTERS: readonly AtlasFilter[];
 export declare const ATLAS_REGION_STRIDE = 11;
@@ -979,11 +984,14 @@ export interface CliHost {
   version?: string;
 }
 export declare function decodePng(bytes: Uint8Array, name?: string, maxPixels?: number): Promise<PngImage>;
-export declare function generateNames(info: SkeletonInfo, options: NamesOptions): string;
+export declare function generateNames(info: NamesSource, options: NamesOptions): string;
 export interface NamesOptions {
   typeName: string;
   source?: string;
 }
+export type NamesSource = Pick<SkeletonInfo, "editorVersion" | "skins" | "bones" | "slots" | "events"> & {
+  animations: readonly Pick<AnimationInfo, "name">[];
+};
 export interface OutlinesOptions {
   margin?: number;
   maxVertices?: number;

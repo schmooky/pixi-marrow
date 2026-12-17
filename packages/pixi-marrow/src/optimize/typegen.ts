@@ -1,5 +1,10 @@
 import { MarrowError } from '../base/errors';
-import type { SkeletonInfo } from '../model/info';
+import type { AnimationInfo, SkeletonInfo } from '../model/info';
+
+/** The fields of a {@link SkeletonInfo} that {@link generateNames} reads. A `SkeletonInfo` has each of them. */
+export type NamesSource = Pick<SkeletonInfo, 'editorVersion' | 'skins' | 'bones' | 'slots' | 'events'> & {
+    animations: readonly Pick<AnimationInfo, 'name'>[];
+};
 
 /** Options for {@link generateNames}. */
 export interface NamesOptions {
@@ -42,7 +47,7 @@ const union = (names: readonly string[]): string =>
  * const source = generateNames(describeSkeleton(model), { typeName: 'HeroNames', source: 'hero.skel' });
  * // export type HeroNames = { animations: "idle" | "run"; skins: "default"; ... };
  */
-export function generateNames(info: SkeletonInfo, options: NamesOptions): string {
+export function generateNames(info: NamesSource, options: NamesOptions): string {
     if (!/^[A-Za-z_$][\w$]*$/.test(options.typeName)) {
         throw new MarrowError('invalid-data', `"${options.typeName}" is not a valid type name.`, {
             fix: 'Use letters, digits, _ and $, and do not start with a digit.',

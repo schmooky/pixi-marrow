@@ -24,6 +24,12 @@ An event carries a name and the values the animator set: `int`, `float` and `str
 
 An event fires in the update in which the playhead passes it. At 60 frames a second the playhead moves about 0.017 seconds a frame, so an event fires within one frame of its time.
 
+Some motions must start before the key fires. A coin that flies to the counter must arrive when its animation reaches `onCollect`. `info` lists the event keys of each animation, with the name and the time of each key. The game reads them before the animation plays:
+
+<Snippet source={source} regions="times" />
+
+A time is in seconds from the start of the animation. It equals the time in the `EventTimeline` of the official runtime. When the animator moves the key, the flight changes with it.
+
 ## The life of a track
 
 Besides the keys of the animator, the runtime reports what happens to each animation on a track.
