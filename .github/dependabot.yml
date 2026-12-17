@@ -34,6 +34,11 @@ updates:
       # The official Spine cores are the specification of the parity suite, one pinned version per
       # Spine version. A person moves them, with `pnpm parity:ref`.
       - dependency-name: '@esotericsoftware/*'
+      # The types of Node follow the floor of the package, Node 24. With a newer major, code can call
+      # an API that Node 24 lacks, and the typecheck does not see it. A person moves them with the
+      # floor.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
