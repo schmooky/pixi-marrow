@@ -9,7 +9,7 @@
     "capture": "node capture.mjs"
   },
   "devDependencies": {
-    "playwright-core": "^1.66.0",
-    "vite": "^8.4.3"
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
   }
 }
